@@ -207,7 +207,7 @@ public class CordyCallWatchService extends Service {
                 && ("call_end".equals(event) || "call_accepted".equals(event))) {
             final String id = callId;
             main.post(() -> {
-                if (id.equals(activeCallId)) cancelIncoming();
+                if (id.equals(activeCallId)) cancelIncoming(CordyCallWatchService.this);
             });
         }
     }

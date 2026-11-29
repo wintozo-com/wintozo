@@ -79,7 +79,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         // Пока приложение на экране, входящий звонок рисует WebView —
         // нативный сервис не должен показывать дублирующее уведомление.
@@ -87,7 +87,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onPause() {
+    public void onPause() {
         CordyCallWatchService.setAppForeground(false);
         super.onPause();
     }

@@ -63,19 +63,4 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Create GitHub Release
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v2.0.1.14-win
-          name: WinChat v2.0.1.14 (Windows)
-          files: |
-            dist-electron/*.exe
-          body: |
-            **WinChat v2.0.1.14 для Windows**
 
-            Windows 10 1809+ | x64
-            Portable + Installer
-          make_latest: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
