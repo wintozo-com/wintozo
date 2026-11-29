@@ -15,23 +15,10 @@
   overflow: hidden;
   color: #f2fff9;
   background:
-    radial-gradient(circle at 18% 22%, rgba(74, 107, 255, 0.26), transparent 42%),
-    radial-gradient(circle at 82% 76%, rgba(255, 212, 94, 0.16), transparent 46%),
-    radial-gradient(circle at 50% 50%, rgba(40, 92, 190, 0.24), transparent 55%),
+    radial-gradient(circle at 18% 22%, rgba(74, 107, 255, 0.22), transparent 44%),
+    radial-gradient(circle at 82% 76%, rgba(255, 212, 94, 0.12), transparent 48%),
+    radial-gradient(circle at 50% 50%, rgba(40, 92, 190, 0.2), transparent 58%),
     linear-gradient(135deg, #061227 0%, #0b2144 48%, #06102a 100%);
-  background-size: 180% 180%, 200% 200%, 190% 190%, 180% 180%;
-  animation: uc-gradient-flow 16s ease-in-out infinite;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-@keyframes uc-gradient-flow {
-  0%,
-  100% {
-    background-position: 0% 50%, 100% 50%, 50% 50%, 0% 50%;
-  }
-  50% {
-    background-position: 100% 30%, 0% 70%, 60% 40%, 100% 50%;
-  }
 }
 
 /* Внутри карточки настроек: оверлей не выходит за пределы настроек. */
@@ -95,22 +82,16 @@
   }
 }
 
-/* Мягкое сияние, переливающееся по фону карточки. */
+/* Статичное сияние: красиво, но без вращения и тяжёлого blur. */
 .uc-stage::before {
   content: "";
   position: absolute;
   z-index: 0;
-  inset: -60%;
+  inset: 0;
   pointer-events: none;
-  background: conic-gradient(
-    from 180deg,
-    rgba(74, 107, 255, 0.2),
-    rgba(255, 212, 94, 0.2),
-    rgba(110, 170, 255, 0.18),
-    rgba(74, 107, 255, 0.2)
-  );
-  filter: blur(70px);
-  animation: uc-aurora-spin 22s linear infinite;
+  background:
+    radial-gradient(circle at 50% 8%, rgba(74, 107, 255, 0.2), transparent 58%),
+    radial-gradient(circle at 50% 96%, rgba(255, 212, 94, 0.12), transparent 62%);
 }
 .uc-stage::after {
   content: "";
@@ -118,12 +99,7 @@
   z-index: 1;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(4, 12, 32, 0.1), rgba(4, 10, 26, 0.5));
-}
-@keyframes uc-aurora-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  background: linear-gradient(180deg, rgba(4, 12, 32, 0.06), rgba(4, 10, 26, 0.48));
 }
 
 /* ---------- ёлки и снег — остаются и в стиле Cordy 8 ---------- */
@@ -164,8 +140,7 @@
   background-size: 290px 260px;
   background-position: 60px 40px;
   animation-duration: 19s;
-  opacity: 0.5;
-  filter: blur(0.4px);
+  opacity: 0.42;
 }
 @keyframes uc-snow-fall {
   to {
@@ -454,7 +429,6 @@
 }
 .uc-hero--cordy .uc-hero-glow {
   opacity: 1;
-  animation: uc-hero-breathe 3.2s ease-in-out infinite;
 }
 @keyframes uc-hero-breathe {
   0%,
@@ -513,7 +487,6 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  will-change: opacity, transform, filter;
 }
 .uc-hero-digit--seven {
   z-index: 2;
@@ -532,7 +505,6 @@
     drop-shadow(0 2px 0 #a41322)
     drop-shadow(0 7px 0 #750817)
     drop-shadow(0 16px 28px rgba(0, 0, 0, 0.45));
-  animation: uc-hero-red-shimmer 5.8s ease-in-out infinite;
   transition:
     opacity 1s ease,
     transform 1.2s cubic-bezier(0.16, 1, 0.3, 1),
@@ -557,7 +529,6 @@
     drop-shadow(0 16px 28px rgba(0, 0, 0, 0.45));
   opacity: 0;
   transform: translateY(24px) scale(0.74) rotate(-8deg);
-  animation: uc-hero-gold-shimmer 2.8s ease-in-out infinite;
   transition:
     opacity 1.05s ease 0.12s,
     transform 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.12s,
@@ -618,7 +589,6 @@
 }
 .uc-hero--cordy .uc-hero-halo {
   opacity: 1;
-  animation: uc-hero-breathe 3.6s ease-in-out infinite;
 }
 
 .uc-hero-ring {
@@ -767,7 +737,6 @@
 }
 .uc-hero-ch {
   display: inline-block;
-  will-change: transform, opacity, filter;
 }
 .uc-hero-name--cordy {
   opacity: 0;

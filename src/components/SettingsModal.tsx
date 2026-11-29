@@ -45,6 +45,7 @@ import {
   subscribeDevMode,
 } from "../lib/devMode";
 import { devLog } from "../lib/devLogs";
+import "./cordy-settings.css";
 
 interface Props {
   me: Profile;
@@ -306,9 +307,9 @@ export default function SettingsModal({
       />
       <div
         className={cn(
-          "ny-settings-surface animate-scale-in relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden shadow-2xl sm:max-h-[90dvh]",
+          "cordy-settings ny-settings-surface animate-scale-in relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden shadow-2xl sm:max-h-[90dvh]",
           you
-            ? "you-gate-card rounded-t-[28px] sm:rounded-[36px]"
+            ? "cordy-settings--you you-gate-card rounded-t-[28px] sm:rounded-[36px]"
             : "rounded-t-[26px] bg-white sm:rounded-[28px]"
         )}
       >

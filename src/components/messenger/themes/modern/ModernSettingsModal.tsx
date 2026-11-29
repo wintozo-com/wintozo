@@ -48,6 +48,7 @@ import {
 } from "../../../../lib/devMode";
 import { devLog } from "../../../../lib/devLogs";
 import "./settings-new-ui.css";
+import "../../../cordy-settings.css";
 
 interface Props {
   me: Profile;
@@ -309,8 +310,8 @@ export default function SettingsModal({
       />
       <div
         className={cn(
-          "ny-settings-surface nys-surface animate-scale-in relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden shadow-2xl sm:max-h-[90dvh]",
-          you ? "you-gate-card" : "modern-modal"
+          "cordy-settings ny-settings-surface nys-surface animate-scale-in relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden shadow-2xl sm:max-h-[90dvh]",
+          you ? "cordy-settings--you you-gate-card" : "modern-modal"
         )}
       >
         <UpdateCenterHost />

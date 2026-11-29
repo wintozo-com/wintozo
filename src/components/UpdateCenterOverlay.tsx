@@ -19,9 +19,10 @@ import {
   subscribeBeta,
   type BetaInfo,
 } from "../lib/beta";
-import { APP_VERSION, isVersion8 } from "../lib/checkVersion";
+import { APP_VERSION, isVersion7, isVersion8 } from "../lib/checkVersion";
 import {
   getDeviceInfo,
+  installOta,
   reportDeviceStatus,
   requestOta7Overlay,
   searchOta,
@@ -121,7 +122,6 @@ export default function UpdateCenterOverlay({ onClose, ota, embedded = false }: 
 
   /* Обновление до 8.x показывает новое имя Cordy 8. */
   const targetVersion = found?.version ?? ota?.version ?? null;
-  const cordyMode = isVersion8(targetVersion);
   const heroDigit = (targetVersion ?? APP_VERSION).match(/^(\d+)/)?.[1] ?? "8";
 
   useEffect(() => {
@@ -195,18 +195,24 @@ export default function UpdateCenterOverlay({ onClose, ota, embedded = false }: 
     }
   }
 
-  /** Переход в отдельный экран обновления, где показывается анимированная 7. */
-  function openBetaUpdate() {
-    if (!betaFound) return;
-    requestOta7Overlay(betaFound);
+  /** OTA 7.x — новогодний экран; 8.x — обычный системный установщик. */
+  function installOrShowUpdate(ota: OtaInfo) {
+    if (isVersion7(ota.version)) {
+      requestOta7Overlay(ota);
+    } else {
+      void installOta(ota.url, ota.version);
+    }
     onClose();
   }
 
-  /** Найденное обновление 8.x открывает отдельный экран установки. */
+  function openBetaUpdate() {
+    if (!betaFound) return;
+    installOrShowUpdate(betaFound);
+  }
+
   function handlePrimary() {
-    if (cordyMode && found) {
-      requestOta7Overlay(found);
-      onClose();
+    if (found) {
+      installOrShowUpdate(found);
       return;
     }
     void checkForUpdates();
@@ -292,7 +298,11 @@ export default function UpdateCenterOverlay({ onClose, ota, embedded = false }: 
                 ) : (
                   <Check size={19} />
                 )}
-                <span>Проверить обновления</span>
+                <span>
+                  {found && isVersion8(found.version)
+                    ? "Установить обновление"
+                    : "Проверить обновления"}
+                </span>
               </button>
             </div>
           </div>
@@ -366,7 +376,10 @@ export default function UpdateCenterOverlay({ onClose, ota, embedded = false }: 
                           <p className="uc-beta-found-version">{betaFound.version}</p>
                         )}
                         <button className="uc-beta-install" onClick={openBetaUpdate}>
-                          <Download size={16} /> Доступно обновление
+                          <Download size={16} />
+                          {betaFound && isVersion8(betaFound.version)
+                            ? "Установить обновление"
+                            : "Доступно обновление"}
                         </button>
                       </div>
                     )}

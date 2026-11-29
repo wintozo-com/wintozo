@@ -4,11 +4,6 @@
    зерно, трещины с неровной геометрией, C заморожена внутри льда.
    ============================================================ */
 
-html.oobe-intro-active [data-oobe-intro-target] {
-  opacity: 0 !important;
-  transition: none !important;
-}
-
 /* Пока идёт заставка, переключатель мелодии в OOBE всё равно недосягаем
    (он внутри другого stacking context). Не путаем пользователя «живой», но
    некликабельной кнопкой — скрываем её до конца заставки. */
@@ -383,64 +378,6 @@ html.oobe-intro-active .ny7-melody {
 }
 .oobe-ice-hint.is-gone { opacity: 0; transform: translateX(-50%) translateY(12px); }
 
-/* ---------- Вылет логотипа и красная надпись ---------- */
-.oobe-ice-reveal { position: absolute; inset: 0; pointer-events: none; }
-.oobe-ice-logo-flight {
-  position: absolute;
-  left: 50%; top: 50%;
-  width: 148px; height: 148px;
-  z-index: 3;
-  transform: translate(-50%,-50%) translate(var(--fly-x),var(--fly-y)) scale(var(--fly-scale));
-  transition: transform 1150ms cubic-bezier(.22,.61,.36,1);
-  will-change: transform;
-}
-.oobe-ice-logo-pop {
-  display: block;
-  width: 100%; height: 100%;
-  border-radius: 50%;
-  box-shadow: 0 22px 55px -18px rgba(198,40,40,.55), 0 0 0 7px rgba(255,255,255,.7);
-  animation: ice-logo-pop 720ms cubic-bezier(.16,1,.3,1) both;
-}
-.oobe-ice-logo-pop img {
-  display: block;
-  width: 100%; height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #fff;
-}
-@keyframes ice-logo-pop {
-  0% { opacity: 0; transform: scale(.2) rotate(-18deg); filter: blur(7px); }
-  60% { opacity: 1; transform: scale(1.1) rotate(3deg); filter: blur(0); }
-  100% { opacity: 1; transform: scale(1) rotate(0); filter: blur(0); }
-}
-.oobe-ice-version {
-  position: absolute;
-  left: 50%; top: calc(50% + 108px);
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-family: "Product Sans Black", "Google Sans Black", "Arial Black", Impact, sans-serif;
-  font-size: clamp(38px, 8vw, 76px);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.045em;
-  background: linear-gradient(180deg, #ffab91 0%, #e53935 42%, #8e1b1b 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 8px 22px rgba(198,40,40,.38));
-  animation: ice-version-in 800ms 200ms cubic-bezier(.16,1,.3,1) both;
-}
-@keyframes ice-version-in {
-  from { opacity: 0; transform: translateX(-50%) translateY(34px) scale(.92); }
-  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
-}
-.oobe-ice-intro[data-phase="fly"] .oobe-ice-version { animation: ice-version-out 650ms ease both; }
-@keyframes ice-version-out {
-  from { opacity: 1; transform: translateX(-50%) translateY(0); }
-  to { opacity: 0; transform: translateX(-50%) translateY(22px); }
-}
-
 /* ---------- Тёмная тема ---------- */
 html.ny-dark .oobe-ice-intro,
 html[data-ny-theme="dark"] .oobe-ice-intro {
@@ -472,27 +409,11 @@ html[data-ny-theme="dark"] .oobe-ice-shard {
 }
 html.ny-dark .oobe-ice-progress,
 html[data-ny-theme="dark"] .oobe-ice-progress { background: rgba(160,205,245,.18); }
-html.ny-dark .oobe-ice-version,
-html[data-ny-theme="dark"] .oobe-ice-version {
-  /* Не `background`, а `background-image`: shorthand сбросил бы
-     background-clip: text и надпись стала бы красным прямоугольником. */
-  background-image: linear-gradient(180deg, #ffb3a7 0%, #ff4438 42%, #b41414 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(0 8px 26px rgba(255,60,50,.5));
-}
-html.ny-dark .oobe-ice-logo-pop,
-html[data-ny-theme="dark"] .oobe-ice-logo-pop {
-  box-shadow: 0 22px 60px -16px rgba(255,60,50,.5), 0 0 0 7px rgba(180,220,255,.28), 0 0 44px rgba(120,190,255,.3);
-}
-
 /* ---------- Адаптив и доступность ---------- */
 @media (max-width: 560px) {
   .oobe-ice-hit { width: min(88vw, 420px); }
   .oobe-ice-hint { bottom: -62px; }
   .oobe-ice-hint-text { font-size: 14px; }
-  .oobe-ice-logo-flight { width: 118px; height: 118px; }
-  .oobe-ice-version { top: calc(50% + 90px); font-size: clamp(34px, 9vw, 56px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -500,7 +421,6 @@ html[data-ny-theme="dark"] .oobe-ice-logo-pop {
   .oobe-ice-snow span,
   .oobe-ice-etched g,
   .oobe-ice-w-under { animation: none; }
-  .oobe-ice-logo-flight { transition-duration: 200ms; }
 }
 
 .oobe-ice-skip {

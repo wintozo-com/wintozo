@@ -55,6 +55,7 @@ import {
 } from "./components/AuthWinterFlow";
 import BootAnimation from "./components/BootAnimation";
 import BootAnimationYou from "./components/BootAnimation_you";
+import BootAnimationPoka from "./components/BootAnimationPoka";
 import YouBootPrompt from "./components/YouBootPrompt";
 import StoreApp from "./components/StoreApp";
 import {
@@ -144,6 +145,7 @@ export default function App() {
   const [bootStyle] = useState(() => (isYouOnlyApp ? "you" : getBootStyle()));
   /* Долгий первый запуск сохраняет выбранный пользователем стиль заставки. */
   const useYouBoot = bootStyle === "you" || isYouOnlyApp;
+  const usePokaBoot = bootStyle === "poka";
   /* Плашка «переключить заставку на You-стиль?» после активации темы. */
   const [youBootAsk, setYouBootAsk] = useState(false);
   /* Ивент «Память о Wintozo»: показывать ли legacy-экран выбора/старый UI */
@@ -754,6 +756,15 @@ export default function App() {
       );
     }
     /* Первый запуск после установки/обновления показывает выбранную заставку дольше. */
+    if (usePokaBoot) {
+      return (
+        <BootAnimationPoka
+          ready={!booting && !(session && !profile)}
+          long={longBoot}
+          onDone={() => setSplashDone(true)}
+        />
+      );
+    }
     return useYouBoot ? (
       <BootAnimationYou
         ready={!booting && !(session && !profile)}

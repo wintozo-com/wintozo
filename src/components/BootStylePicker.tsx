@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { BOOT_STYLES, type BootStyle } from "../lib/bootAnimation";
 import { cn } from "../utils/cn";
 import "./boot.css";
+import "./poka-boot.css";
 
 interface Props {
   value: BootStyle;
@@ -17,7 +18,7 @@ interface Props {
  */
 export default function BootStylePicker({ value, onChange, you = false }: Props) {
   return (
-    <div className="grid grid-cols-3 gap-2.5">
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
       {BOOT_STYLES.map((s) => {
         const on = value === s.id;
         return (
@@ -60,6 +61,15 @@ export default function BootStylePicker({ value, onChange, you = false }: Props)
                     <img src="/splash-icon.png" alt="" draggable={false} />
                   </span>
                   <span className="bootpick__you-brand">You</span>
+                </span>
+              )}
+
+              {s.id === "poka" && (
+                <span className="bootpick__poka">
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <i key={i} style={{ "--i": i } as CSSProperties} />
+                  ))}
+                  <img src="/logo.jpg" alt="" draggable={false} />
                 </span>
               )}
             </span>

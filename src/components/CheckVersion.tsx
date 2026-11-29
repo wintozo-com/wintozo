@@ -7,6 +7,7 @@ import {
   getDemoAvailableVersion,
   isOta7Dismissed,
   isUpdate7DemoActive,
+  isVersion7,
   isVersionNewer,
   shouldShowUpdateBanner,
   dismissUpdateBanner,
@@ -91,9 +92,10 @@ export default function CheckVersion() {
           return;
         }
 
-        /* Экран установки — только для реальной записи OTA. Одна версия
-           сервера не должна открывать его заново после обновления. */
-        if (res.ota) {
+        /* Новогодний экран — только для реальных OTA 7.x. Версии 8.x
+           (closed beta → open beta и т.п.) обновляются обычным установщиком
+           через центр обновлений, без блокирующего OTA-оверлея. */
+        if (res.ota && isVersion7(res.ota.version ?? APP_VERSION)) {
           const version7 = res.ota.version ?? APP_VERSION;
           if (!isOta7PromptDismissed(version7, res.ota)) {
             setOta7({ version: version7, ota: res.ota, url: res.ota.url });

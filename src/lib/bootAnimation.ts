@@ -7,13 +7,14 @@
      настоящий логотип и перетекающие формы Material 3 Expressive.
    ============================================================ */
 
-export type BootStyle = "classic" | "dots" | "you";
+export type BootStyle = "classic" | "dots" | "you" | "poka";
 
 /** Уникальный номер каждой boot-анимации. По умолчанию активна стандартная заставка «classic» (№3). */
 export const BOOT_STYLE_NUMBERS: Record<BootStyle, number> = {
   dots: 1,
   you: 2,
   classic: 3,
+  poka: 4,
 };
 
 export function getBootStyleNumber(style: BootStyle = getBootStyle()): number {
@@ -36,6 +37,11 @@ export const BOOT_STYLES: { id: BootStyle; name: string; description: string }[]
     name: "Cordy You",
     description: "Голубой фон и формы Material You",
   },
+  {
+    id: "poka",
+    name: "Пока WinChat!",
+    description: "Точки сходятся, WinChat рассыпается и прилетает Cordy",
+  },
 ];
 
 export const BOOT_STYLE_KEY = "winchat_boot_style";
@@ -45,7 +51,7 @@ const YOU_BOOT_ASKED_KEY = "winchat_you_boot_asked";
 export function getBootStyle(): BootStyle {
   try {
     const v = localStorage.getItem(BOOT_STYLE_KEY);
-    return v === "classic" || v === "dots" || v === "you" ? v : "classic";
+    return v === "classic" || v === "dots" || v === "you" || v === "poka" ? v : "classic";
   } catch {
     return "classic";
   }

@@ -4,9 +4,8 @@ import "./oobe-ice-intro.css";
 
 const MIN_HITS = 5;
 const MAX_HITS = 13;
-const LOGO_SIZE = 148;
 const BURST_MS = 1200;
-const FLIGHT_MS = 1150;
+const FADE_MS = 1150;
 
 function randHits() {
   return MIN_HITS + Math.floor(Math.random() * (MAX_HITS - MIN_HITS + 1));
@@ -45,8 +44,9 @@ const SHARDS = [
 const SNOW = Array.from({ length: 20 }, (_, i) => i);
 
 type Phase = "frozen" | "burst" | "fly";
-interface Flight { dx: number; dy: number; scale: number; }
-interface Props { onDone: () => void; }
+interface Props {
+  onDone: () => void;
+}
 
 /** Ветер, затию что лёд треснул — лаконичная подсказка без лишней графики. */
 const HINTS = ["Разбейте лёд", "Продолжайте", "Ещё чуть-чуть…"];
@@ -54,7 +54,6 @@ const HINTS = ["Разбейте лёд", "Продолжайте", "Ещё чу
 export default function OobeIceIntro({ onDone }: Props) {
   const [hits, setHits] = useState(0);
   const [phase, setPhase] = useState<Phase>("frozen");
-  const [flight, setFlight] = useState<Flight | null>(null);
   const hitsToBreak = useMemo(() => randHits(), []);
   const doneRef = useRef(onDone);
   const timers = useRef<number[]>([]);
@@ -74,27 +73,13 @@ export default function OobeIceIntro({ onDone }: Props) {
     setHits(next);
     if (next < hitsToBreak) return;
 
+    /* Лёд просто разбивается и растворяется — без логотипов и перелётов. */
     setPhase("burst");
     timers.current.push(
-      window.setTimeout(() => {
-        const target =
-          document.querySelector<HTMLElement>(".ny7-mark [data-oobe-intro-target]") ??
-          document.querySelector<HTMLElement>(".ny7-topbar [data-oobe-intro-target]") ??
-          document.querySelector<HTMLElement>("[data-oobe-intro-target]");
-        const rect = target?.getBoundingClientRect();
-        const startSize =
-          document.querySelector<HTMLElement>(".oobe-ice-logo-flight")?.getBoundingClientRect().width ||
-          LOGO_SIZE;
-        setFlight({
-          dx: rect ? rect.left + rect.width / 2 - window.innerWidth / 2 : 0,
-          dy: rect ? rect.top + rect.height / 2 - window.innerHeight / 2 : 0,
-          scale: rect && startSize > 0 ? rect.width / startSize : 1,
-        });
-        setPhase("fly");
-      }, BURST_MS),
+      window.setTimeout(() => setPhase("fly"), BURST_MS),
     );
     timers.current.push(
-      window.setTimeout(() => doneRef.current(), BURST_MS + FLIGHT_MS),
+      window.setTimeout(() => doneRef.current(), BURST_MS + FADE_MS),
     );
   }
 
@@ -202,25 +187,6 @@ export default function OobeIceIntro({ onDone }: Props) {
         </button>
       )}
 
-      {phase !== "frozen" && (
-        <div className="oobe-ice-reveal" aria-hidden="true">
-          <div
-            className="oobe-ice-logo-flight"
-            style={
-              {
-                "--fly-x": `${flight?.dx ?? 0}px`,
-                "--fly-y": `${flight?.dy ?? 0}px`,
-                "--fly-scale": flight?.scale ?? 1,
-              } as CSSProperties
-            }
-          >
-            <span className="oobe-ice-logo-pop">
-              <img src="/cordy-logo.svg" alt="" draggable={false} />
-            </span>
-          </div>
-          <span className="oobe-ice-version">Cordy 7.0</span>
-        </div>
-      )}
     </div>,
     document.body,
   );

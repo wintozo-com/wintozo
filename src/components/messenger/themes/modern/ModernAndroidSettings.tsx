@@ -15,7 +15,6 @@ import {
   Pencil,
   Download,
   ShieldCheck,
-  Sparkles,
   X,
 } from "lucide-react";
 import { isGlassGranted, isVerified, supabase, type Profile } from "../../../../lib/supabase";
@@ -78,6 +77,7 @@ import {
   subscribeDevMode,
 } from "../../../../lib/devMode";
 import { devLog } from "../../../../lib/devLogs";
+import "../../../cordy-settings.css";
 
 type View = "menu" | "winpro" | "updates" | "about" | "customization" | "security" | "dev";
 
@@ -370,16 +370,16 @@ export default function AndroidSettings({
   }
 
   return (
-    <div className="ny-settings-surface modern-phone-settings fixed inset-0 z-[80] flex flex-col animate-fade-in">
+    <div className={cn("cordy-settings ny-settings-surface modern-phone-settings fixed inset-0 z-[80] flex flex-col animate-fade-in", you && "cordy-settings--you")}>
       <UpdateCenterHost />
       <HappyYearGarland className="hy-modal-garland" bulbs={16} />
       {/* ================= ШАПКА ================= */}
-      <div className="hy-phone-settings-head relative z-10 shrink-0 border-b border-black/6 bg-white/75 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top,0px))] backdrop-blur-xl">
+      <div className="cordy-android-head hy-phone-settings-head relative z-10 shrink-0 border-b border-black/6 bg-white/75 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top,0px))] backdrop-blur-xl">
         <div className="mx-auto flex w-full max-w-md items-center justify-between">
           {view === "menu" ? (
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-ink text-white shadow-md shadow-ink/15">
-                <Sparkles className="h-4 w-4" />
+              <span className="cordy-android-brand-mark">
+                <img src="/cordy-logo.svg" alt="Cordy" draggable={false} />
               </span>
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-black/35">Cordy</p>
@@ -417,7 +417,8 @@ export default function AndroidSettings({
           {view === "menu" && (
             <div className="animate-fade-in">
               {/* Профиль: аватарка, никнейм, описание */}
-              <div className="flex flex-col items-center text-center">
+              <div className="cordy-android-hero">
+                <div className="flex flex-col items-center text-center">
                 <div className="relative">
                   <button
                     type="button"
@@ -527,9 +528,10 @@ export default function AndroidSettings({
                   </div>
                 )}
               </div>
+            </div>
 
-              {/* Четыре пункта настроек */}
-              <div className="mt-6 overflow-hidden rounded-2xl border border-black/8 bg-white/60">
+            {/* Четыре пункта настроек */}
+              <div className="cordy-android-menu">
                 {menuItems.map((item, i) => (
                   <button
                     key={item.id}
@@ -546,21 +548,26 @@ export default function AndroidSettings({
                       i > 0 && "border-t border-black/5"
                     )}
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/5 text-ink">
+                    <span className="cordy-android-menu-icon">
                       <item.icon className="h-5 w-5" />
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-bold text-ink">{item.label}</span>
-                      <span className="block truncate text-[11px] font-medium text-black/40">
-                        {item.sub}
-                      </span>
+                    <span className="cordy-android-menu-copy">
+                      <span className="cordy-android-menu-label">{item.label}</span>
+                      <span className="cordy-android-menu-sub">{item.sub}</span>
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-black/30" />
                   </button>
                 ))}
               </div>
 
-              {/* Ивент «Память о Wintozo» */}
+              <div className="cordy-android-foot">
+                 <img src="/cordy-logo.svg" alt="" draggable={false} />
+                 <span>Cordy Messenger</span>
+                 <i />
+                 <span>8.0</span>
+               </div>
+
+               {/* Ивент «Память о Wintozo» */}
               {onShowLegacy && (
                 <button
                   type="button"
@@ -609,9 +616,9 @@ export default function AndroidSettings({
                     </div>
                   </div>
 
-                  <div className="mt-4 rounded-2xl bg-paper p-4">
+                  <div className="cordy-android-panel mt-4 p-4">
                     <span className="mb-2 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-                      <Sparkles className="h-3.5 w-3.5" />
+                      <img src="/cordy-logo.svg" alt="" className="cordy-mini-logo" draggable={false} />
                       Секретные анимации
                     </span>
                     <div className="space-y-1.5">
@@ -674,7 +681,7 @@ export default function AndroidSettings({
           {/* ---------------- О ПРИЛОЖЕНИИ ---------------- */}
           {view === "about" && (
             <div className="animate-fade-in">
-              <div className="overflow-hidden rounded-2xl border border-black/8 bg-white/60">
+              <div className="cordy-android-panel">
                 {[
                   { label: "Устройство", value: deviceLabel() },
                   { label: "Версия Android", value: androidLabel() },
@@ -723,7 +730,7 @@ export default function AndroidSettings({
 
           {/* ---------------- КАСТОМИЗАЦИЯ ---------------- */}
           {view === "customization" && (
-            <div className="animate-fade-in">
+            <div className="cordy-android-panel animate-fade-in p-4">
               {currentId === CLASSIC_THEME_ID && <NyThemePicker className="mb-4" />}
               <BgMusicToggle className="mb-5" />
               <span className="mb-3 flex items-center gap-2 text-[12px] font-bold text-black/45">
@@ -896,7 +903,7 @@ export default function AndroidSettings({
                     you ? "text-[var(--you-on-surface-variant)]" : "text-black/45"
                   )}
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <img src="/cordy-logo.svg" alt="" className="cordy-mini-logo" draggable={false} />
                   Бут-анимация
                 </span>
                 <BootStylePicker
@@ -913,7 +920,7 @@ export default function AndroidSettings({
 
           {/* ---------------- БЕЗОПАСНОСТЬ ---------------- */}
           {view === "security" && (
-            <div className="animate-fade-in">
+            <div className="cordy-android-panel animate-fade-in p-4">
               <div>
                 <span className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
                   <Lock className="h-3.5 w-3.5" />

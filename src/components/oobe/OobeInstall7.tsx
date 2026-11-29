@@ -243,7 +243,6 @@ export default function OobeInstall7({
         <div className="ny7-brand">
           <span className="ny7-logo">
             <img
-              data-oobe-intro-target
               src="/cordy-logo.svg"
               alt="Cordy"
               width={52}
@@ -334,18 +333,6 @@ export default function OobeInstall7({
 
           {step === "welcome" && (
             <div className="ny7-step" key="welcome">
-              <div className="ny7-mark">
-                <span className="ny7-mark-ring" aria-hidden="true" />
-                <img
-                  data-oobe-intro-target
-                  src="/cordy-logo.svg"
-                  alt=""
-                  decoding="async"
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
-                />
-              </div>
               <h2>
                 Добро пожаловать
                 <br />в Cordy 8.0
