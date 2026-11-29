@@ -1,5 +1,5 @@
 -- ============================================================
---  Cordy 8.0.0-closed-beta — глобальный балансировщик регистраций
+--  Cordy 8.0.0-beta-closed-stable — глобальный балансировщик регистраций
 --  Проект: СЕРВЕР 1 (https://iksgubxxxspkjwsazrwq.supabase.co)
 --
 --  Выполнить в Dashboard → SQL Editor → New query → Run

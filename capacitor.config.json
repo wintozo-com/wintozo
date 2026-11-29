@@ -1,6 +1,6 @@
 {
   "appId": "org.wintozo.messenger",
-  "appName": "WinChat",
+  "appName": "Cordy Messenger",
   "webDir": "dist",
   "android": {
     "allowMixedContent": true,

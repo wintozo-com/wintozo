@@ -39,8 +39,8 @@ export const BOOT_STYLES: { id: BootStyle; name: string; description: string }[]
   },
   {
     id: "poka",
-    name: "Пока WinChat!",
-    description: "Точки сходятся, WinChat рассыпается и прилетает Cordy",
+    name: "WinChat 7.0 → Cordy 8.0",
+    description: "Точки сходятся, WinChat 7.0 рассыпается и появляется Cordy 8.0",
   },
 ];
 

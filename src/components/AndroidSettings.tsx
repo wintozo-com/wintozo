@@ -11,6 +11,7 @@ import {
   Loader2,
   Lock,
   LogOut,
+  Mic,
   Palette,
   Pencil,
   Download,
@@ -24,10 +25,14 @@ import Avatar from "./Avatar";
 import CrownBadge from "./Crown";
 import Verified from "./Verified";
 import BgMusicToggle from "./BgMusicToggle";
+import NyThemePicker from "./NyThemePicker";
+import { HappyYearGarland } from "./HappyYearDecor";
 import { cn } from "../utils/cn";
+import { registerAndroidBack } from "../lib/androidBack";
 import {
   ALL_THEMES,
   applyTheme,
+  CLASSIC_THEME_ID,
   getCurrentTheme,
   getThemeById,
   GLASS_THEME_ID,
@@ -74,11 +79,18 @@ import {
   subscribeDevMode,
 } from "../lib/devMode";
 import { devLog } from "../lib/devLogs";
+import {
+  audioInputLabel,
+  getSelectedAudioInput,
+  listAudioInputs,
+  requestAudioInputAccess,
+  saveSelectedAudioInput,
+} from "../lib/audioDevices";
 import "./cordy-settings.css";
 
-type View = "menu" | "winpro" | "updates" | "about" | "customization" | "security" | "dev";
+type View = "menu" | "winpro" | "updates" | "about" | "audio" | "customization" | "security" | "dev";
 
-interface Props {
+export interface AndroidSettingsProps {
   me: Profile;
   onClose: () => void;
   onSaved: (p: Profile) => void;
@@ -89,6 +101,8 @@ interface Props {
   initialView?: View;
   /** Режим Cordy You / Glass (настройки открыты из тематического режима). */
   youMode?: boolean;
+  /** Современная оболочка новогодней темы. */
+  variant?: "default" | "modern";
 }
 
 /**
@@ -106,7 +120,9 @@ export default function AndroidSettings({
   onShowLegacy,
   initialView = "menu",
   youMode = false,
-}: Props) {
+  variant = "default",
+}: AndroidSettingsProps) {
+  const modern = variant === "modern";
   const [view, setView] = useState<View>(initialView);
   /** Скрытый режим разработчика (4 нажатия на версию приложения). */
   const [devMode, setDevModeState] = useState<boolean>(() => isDevMode());
@@ -124,6 +140,12 @@ export default function AndroidSettings({
   /* --- WinPro --- */
   const winPro = hasWinPro(me);
   const [animId, setAnimId] = useState<string>(() => getAnimationId());
+
+  /* --- Микрофон для звонков --- */
+  const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
+  const [audioDeviceId, setAudioDeviceId] = useState<string>(() => getSelectedAudioInput());
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
 
   /* --- Кастомизация --- */
   const [currentId, setCurrentId] = useState<string>(
@@ -160,11 +182,40 @@ export default function AndroidSettings({
     };
   }, []);
 
+  /* Список микрофонов обновляем при открытии раздела. */
+  useEffect(() => {
+    if (view !== "audio") return;
+    let alive = true;
+    void listAudioInputs()
+      .then((list) => alive && setAudioInputs(list))
+      .catch(() => alive && setAudioError("Не удалось получить список микрофонов."));
+    return () => {
+      alive = false;
+    };
+  }, [view]);
+
   /* Скрытый режим разработчика: следим за флагом. */
   useEffect(() => subscribeDevMode(() => setDevModeState(isDevMode())), []);
   useEffect(() => {
     if (!devMode && view === "dev") setView("menu");
   }, [devMode, view]);
+
+  /* Клавиатура: подскроллим активное поле, когда WebView сжимается. */
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    let lastHeight = viewport.height;
+    const onResize = () => {
+      const shrunk = viewport.height < lastHeight - 80;
+      lastHeight = viewport.height;
+      if (!shrunk) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active?.tagName !== "INPUT" && active?.tagName !== "TEXTAREA") return;
+      requestAnimationFrame(() => active.scrollIntoView({ block: "center" }));
+    };
+    viewport.addEventListener("resize", onResize);
+    return () => viewport.removeEventListener("resize", onResize);
+  }, []);
 
   /* ===== Профиль: загрузка аватара и сохранение ===== */
   async function uploadAvatar(file: File) {
@@ -211,6 +262,20 @@ export default function AndroidSettings({
   }
 
   /* ===== О приложении ===== */
+  /* Back: сначала выходим из вложенного раздела, затем закрываем настройки. */
+  useEffect(
+    () =>
+      registerAndroidBack(60, () => {
+        if (view !== "menu") {
+          setView("menu");
+          return true;
+        }
+        onClose();
+        return true;
+      }),
+    [view, onClose]
+  );
+
   async function checkUpdates() {
     if (checking) return;
     setChecking(true);
@@ -331,6 +396,12 @@ export default function AndroidSettings({
       icon: Download,
     },
     { id: "about", label: "О приложении", sub: device?.appVersion || APP_VERSION, icon: Info },
+    {
+      id: "audio",
+      label: "Микрофон",
+      sub: audioInputLabel(audioInputs, audioDeviceId),
+      icon: Mic,
+    },
     { id: "customization", label: "Кастомизация", sub: "темы и палитры", icon: Palette },
     { id: "security", label: "Безопасность", sub: "пароль и WinPass", icon: ShieldCheck },
   ];
@@ -352,6 +423,7 @@ export default function AndroidSettings({
     winpro: "Статус WinPro",
     updates: "Обновления",
     about: "О приложении",
+    audio: "Микрофон",
     customization: "Кастомизация",
     security: "Безопасность",
     dev: "Режим разработчика",
@@ -367,35 +439,74 @@ export default function AndroidSettings({
   }
 
   return (
-    <div className={cn("cordy-settings ny-settings-surface fixed inset-0 z-[80] flex flex-col bg-paper animate-fade-in", you && "cordy-settings--you")}>
+    <div
+      className={cn(
+        "cordy-settings ny-settings-surface fixed inset-0 z-[80] flex flex-col bg-paper animate-fade-in",
+        you && "cordy-settings--you",
+        modern && "modern-phone-settings"
+      )}
+    >
       <UpdateCenterHost />
+      {modern && <HappyYearGarland className="hy-modal-garland" bulbs={16} />}
       {/* ================= ШАПКА ================= */}
-      <div className="cordy-android-head shrink-0 border-b border-black/5 px-4 pb-3 pt-4">
+      <div
+        className={cn(
+          "cordy-android-head shrink-0 border-b px-4 pb-3",
+          modern
+            ? "hy-phone-settings-head relative z-10 border-black/6 bg-white/75 pt-[max(1rem,env(safe-area-inset-top,0px))] backdrop-blur-xl"
+            : "cordy-android-safe-top border-black/5"
+        )}
+      >
         <div className="mx-auto flex w-full max-w-md items-center justify-between">
           {view === "menu" ? (
             <div className="flex items-center gap-2.5">
               <span className="cordy-android-brand-mark">
                 <img src="/cordy-logo.svg" alt="Cordy" draggable={false} />
               </span>
-              <span className="font-mono text-[12px] font-bold tracking-[0.16em] text-black/45 uppercase">
-                Настройки
-              </span>
+              {modern ? (
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-black/35">Cordy</p>
+                  <span className="text-[17px] font-extrabold tracking-tight text-ink leading-none">Настройки</span>
+                </div>
+              ) : (
+                <span className="font-mono text-[12px] font-bold tracking-[0.16em] text-black/45 uppercase">
+                  Настройки
+                </span>
+              )}
             </div>
           ) : (
             <button
               type="button"
               onClick={() => setView("menu")}
-              className="-ml-1 flex items-center gap-1.5 rounded-full p-2 text-ink transition hover:bg-black/5 active:scale-95"
+              className={cn(
+                "-ml-1 flex items-center text-ink transition hover:bg-black/5 active:scale-95",
+                modern
+                  ? "gap-2 rounded-2xl px-2 py-2"
+                  : "gap-1.5 rounded-full p-2"
+              )}
               aria-label="Назад"
             >
-              <ArrowLeft className="h-5 w-5" />
-              <span className="text-[15px] font-extrabold tracking-tight">{TITLES[view]}</span>
+              {modern ? (
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-black/[0.04]">
+                  <ArrowLeft className="h-4.5 w-4.5" />
+                </span>
+              ) : (
+                <ArrowLeft className="h-5 w-5" />
+              )}
+              <span className={modern ? "text-[16px] font-extrabold tracking-tight" : "text-[15px] font-extrabold tracking-tight"}>
+                {TITLES[view]}
+              </span>
             </button>
           )}
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 text-black/45 transition hover:bg-black/5 hover:text-ink active:scale-95"
+            className={cn(
+              "text-black/45 transition hover:bg-black/5 hover:text-ink active:scale-95",
+              modern
+                ? "flex h-10 w-10 items-center justify-center rounded-2xl border border-black/8 bg-white/70 shadow-sm hover:bg-white"
+                : "rounded-full p-2"
+            )}
             aria-label="Закрыть настройки"
           >
             <X className="h-5 w-5" />
@@ -404,7 +515,12 @@ export default function AndroidSettings({
       </div>
 
       {/* ================= КОНТЕНТ ================= */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-5">
+      <div
+        className={cn(
+          "cordy-android-safe-bottom min-h-0 flex-1 overflow-y-auto px-4 pt-5",
+          modern && "relative z-10"
+        )}
+      >
         <div className="mx-auto w-full max-w-md">
           {/* ---------------- ГЛАВНОЕ МЕНЮ ---------------- */}
           {view === "menu" && (
@@ -721,9 +837,85 @@ export default function AndroidSettings({
             </div>
           )}
 
+          {/* ---------------- МИКРОФОН ---------------- */}
+          {view === "audio" && (
+            <div className="cordy-android-panel animate-fade-in p-4">
+              <p className="mb-1 text-[17px] font-extrabold tracking-tight text-ink">Микрофон для звонков</p>
+              <p className="mb-4 text-[12px] font-semibold leading-relaxed text-black/45">
+                Выбранный микрофон используется в звонках и голосовых сообщениях на этом устройстве.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAudioLoading(true);
+                  setAudioError(null);
+                  void requestAudioInputAccess()
+                    .then((list) => setAudioInputs(list))
+                    .catch(() => setAudioError("Доступ к микрофону не получен. Разрешите его в браузере."))
+                    .finally(() => setAudioLoading(false));
+                }}
+                className="mb-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 py-3 text-[14px] font-bold text-white transition active:scale-[0.99]"
+              >
+                {audioLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+                <Mic className="h-4 w-4" />
+                Разрешить доступ и обновить список
+              </button>
+
+              {audioError && (
+                <p className="mb-3 rounded-xl bg-red-500/10 px-3 py-2 text-[12px] font-semibold text-red-600">
+                  {audioError}
+                </p>
+              )}
+
+              <div className="overflow-hidden rounded-2xl border border-black/6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveSelectedAudioInput("");
+                    setAudioDeviceId("");
+                  }}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition",
+                    !audioDeviceId ? "bg-accent/10" : "hover:bg-black/[0.03]"
+                  )}
+                >
+                  <span className="text-[14px] font-bold text-ink">Автоматически</span>
+                  {!audioDeviceId && <Check className="h-4 w-4 text-accent" />}
+                </button>
+                {audioInputs.map((device, i) => (
+                  <button
+                    key={device.deviceId || `mic-${i}`}
+                    type="button"
+                    onClick={() => {
+                      saveSelectedAudioInput(device.deviceId);
+                      setAudioDeviceId(device.deviceId);
+                    }}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition",
+                      i > 0 && "border-t border-black/5",
+                      audioDeviceId === device.deviceId ? "bg-accent/10" : "hover:bg-black/[0.03]"
+                    )}
+                  >
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-ink">
+                      {device.label || `Микрофон ${i + 1}`}
+                    </span>
+                    {audioDeviceId === device.deviceId && <Check className="h-4 w-4 shrink-0 text-accent" />}
+                  </button>
+                ))}
+                {audioInputs.length === 0 && (
+                  <p className="px-4 py-3 text-[12px] font-semibold text-black/45">
+                    Микрофоны не найдены. Нажмите «Разрешить доступ…».
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* ---------------- КАСТОМИЗАЦИЯ ---------------- */}
           {view === "customization" && (
             <div className="cordy-android-panel animate-fade-in p-4">
+              {modern && currentId === CLASSIC_THEME_ID && <NyThemePicker className="mb-4" />}
               <BgMusicToggle className="mb-5" />
               <span className="mb-3 flex items-center gap-2 text-[12px] font-bold text-black/45">
                 <Palette className="h-3.5 w-3.5" />

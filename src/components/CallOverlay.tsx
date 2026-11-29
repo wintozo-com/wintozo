@@ -1,32 +1,35 @@
-import { useEffect, useRef } from "react";
-import { LoaderCircle, Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { LoaderCircle, Mic, MicOff, Phone, PhoneOff } from "lucide-react";
 import Avatar from "./Avatar";
 import { chatSeed, type Profile } from "../lib/supabase";
 import { formatDuration } from "../lib/utils";
 import { cn } from "../utils/cn";
-import type { CallKind, CallStatus } from "../hooks/useCalls";
+import type { CallRole, CallStatus } from "../hooks/useCalls";
 
 interface Props {
   status: CallStatus;
-  kind: CallKind;
+  role?: CallRole | null;
   peer: Profile | null;
   title?: string | null;
   peerStream: MediaStream | null;
   localStream: MediaStream | null;
   elapsed: number;
   muted: boolean;
-  camOff: boolean;
   error: string | null;
+  iceState?: string;
+  callStats?: { outbound: number; inbound: number; pair: string };
+  onDismissError: () => void;
   onAccept: () => void;
   onDecline: () => void;
   onCancel: () => void;
   onEnd: () => void;
   onToggleMute: () => void;
-  onToggleCamera: () => void;
 }
 
-function CallAvatar({ peer, kind }: { peer: Profile | null; kind: CallKind }) {
-  const size = kind === "video" ? "xl" : "lg";
+const CALL_GRADIENT =
+  "radial-gradient(circle at 50% 18%, rgba(96,165,250,0.18), transparent 38%), radial-gradient(circle at 50% 90%, rgba(52,211,153,0.12), transparent 42%), #070b18";
+
+function CallAvatar({ peer }: { peer: Profile | null }) {
   const seed = peer
     ? chatSeed({
         id: peer.id,
@@ -40,61 +43,133 @@ function CallAvatar({ peer, kind }: { peer: Profile | null; kind: CallKind }) {
         lastMessage: null,
         updatedAt: "",
       })
-    : "winchat";
+    : "cordy";
   return (
-    <div className="relative flex h-40 w-40 items-center justify-center sm:h-44 sm:w-44">
-      <span className="absolute inset-0 animate-ping rounded-full bg-white/10" />
-      <span className="absolute inset-0 animate-ping rounded-full bg-white/10 [animation-delay:0.7s]" />
-      <Avatar profile={peer} name={peer?.nickname} avatarUrl={peer?.avatar_url} seed={seed} size={size} online={null} />
+    <div className="relative flex h-44 w-44 items-center justify-center sm:h-52 sm:w-52">
+      <span className="absolute inset-[-18px] rounded-full border border-white/[0.06]" />
+      <span className="absolute inset-[-8px] animate-pulse rounded-full bg-sky-400/[0.07]" />
+      <Avatar profile={peer} name={peer?.nickname} avatarUrl={peer?.avatar_url} seed={seed} size="xl" online={null} />
+    </div>
+  );
+}
+
+function StatusPill({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "active" }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold tracking-wide",
+        tone === "active"
+          ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
+          : "border-white/10 bg-white/[0.06] text-white/60"
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Аккуратный общий фон и карточка звонка. */
+function CallShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      className="animate-call-in fixed inset-0 z-[130] flex items-center justify-center overflow-hidden px-6 text-white"
+      style={{ background: CALL_GRADIENT }}
+    >
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-white/[0.04] to-transparent" />
+      <div className="relative flex h-full w-full max-w-md flex-col items-center justify-center gap-7 py-[max(24px,env(safe-area-inset-top))]">
+        {children}
+      </div>
     </div>
   );
 }
 
 export default function CallOverlay({
   status,
-  kind,
+  role,
   peer,
   title,
   peerStream,
   localStream,
   elapsed,
   muted,
-  camOff,
   error,
+  iceState,
+  callStats,
+  onDismissError,
   onAccept,
   onDecline,
   onCancel,
   onEnd,
   onToggleMute,
-  onToggleCamera,
 }: Props) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
-    const el = videoRef.current;
+    const el = audioRef.current;
     if (el) {
       el.srcObject = peerStream;
       if (peerStream) el.play().catch(() => undefined);
     }
-  }, [peerStream]);
+    // Элемент <audio> монтируется только в активном звонке, поэтому статус
+    // тоже должен перезапускать подключение потока.
+  }, [peerStream, status]);
 
   useEffect(() => {
-    const el = localVideoRef.current;
-    if (el) {
-      el.srcObject = localStream;
-      if (localStream) el.play().catch(() => undefined);
+    const resume = () => audioRef.current?.play().catch(() => undefined);
+    window.addEventListener("pointerdown", resume);
+    return () => window.removeEventListener("pointerdown", resume);
+  }, []);
+
+  /** Небольшой индикатор уровня выбранного микрофона. */
+  const [micLevel, setMicLevel] = useState(0);
+  const [micLabel, setMicLabel] = useState("—");
+  useEffect(() => {
+    const track = localStream?.getAudioTracks()[0];
+    if (!track) {
+      setMicLevel(0);
+      setMicLabel("—");
+      return;
     }
+    setMicLabel(track.label || "по умолчанию");
+    const AudioCtx =
+      window.AudioContext ||
+      (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const source = ctx.createMediaStreamSource(new MediaStream([track]));
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    source.connect(analyser);
+    const data = new Uint8Array(analyser.fftSize);
+    let raf = 0;
+    let frame = 0;
+    const tick = () => {
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (const v of data) {
+        const x = (v - 128) / 128;
+        sum += x * x;
+      }
+      if (++frame % 4 === 0) setMicLevel(Math.min(1, Math.sqrt(sum / data.length) * 7));
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => {
+      cancelAnimationFrame(raf);
+      source.disconnect();
+      void ctx.close();
+    };
   }, [localStream]);
 
   if (status === "idle") return null;
 
   const displayName = title ?? peer?.nickname ?? "Звонок";
-  const subtitle = title ? `@${peer?.username ?? ""}` : kind === "video" ? "Видеозвонок" : "Голосовой звонок";
+  const subtitle = title ? `@${peer?.username ?? ""}` : "Голосовой звонок";
+
   const endBtn = (
     <button
       onClick={onEnd}
-      className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500 text-white shadow-lg transition hover:bg-red-600 active:scale-95"
+      className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-red-600 text-white shadow-[0_10px_30px_rgba(239,68,68,0.35)] transition hover:brightness-110 active:scale-95"
       aria-label="Завершить звонок"
     >
       <PhoneOff className="h-6 w-6" />
@@ -104,167 +179,137 @@ export default function CallOverlay({
     <button
       onClick={onToggleMute}
       className={cn(
-        "flex h-14 w-14 items-center justify-center rounded-full transition active:scale-95",
-        muted ? "bg-white/15 text-white" : "bg-white/10 text-white hover:bg-white/20"
+        "flex h-16 w-16 items-center justify-center rounded-full border transition active:scale-95",
+        muted
+          ? "border-white/20 bg-white/15 text-white"
+          : "border-white/10 bg-white/[0.07] text-white/80 hover:bg-white/[0.12]"
       )}
       aria-label={muted ? "Включить микрофон" : "Выключить микрофон"}
     >
       {muted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
     </button>
   );
-  const camBtn = (
-    <button
-      onClick={onToggleCamera}
-      className={cn(
-        "flex h-14 w-14 items-center justify-center rounded-full transition active:scale-95",
-        camOff ? "bg-white/15 text-white" : "bg-white/10 text-white hover:bg-white/20"
-      )}
-      aria-label={camOff ? "Включить камеру" : "Выключить камеру"}
-    >
-      {camOff ? <VideoOff className="h-6 w-6" /> : <Video className="h-6 w-6" />}
-    </button>
-  );
 
-  /* ---------- Входящий звонок ---------- */
   if (status === "incoming") {
     return (
-      <div className="animate-fade-in fixed inset-0 z-[90] flex items-center justify-center overflow-hidden bg-ink px-6 text-white">
-        <div className="flex h-full w-full max-w-md flex-col items-center justify-center gap-6">
-          <CallAvatar peer={peer} kind={kind} />
-          <div className="text-center">
-            <p className="text-2xl font-extrabold tracking-tight">{displayName}</p>
-            <p className="mt-1.5 text-sm font-semibold text-white/60">{subtitle}</p>
-          </div>
-          <div className="flex items-center gap-4">
-            <button
-              onClick={onDecline}
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500 text-white shadow-lg transition hover:bg-red-600 active:scale-95"
-              aria-label="Отклонить звонок"
-            >
-              <PhoneOff className="h-6 w-6" />
-            </button>
-            <button
-              onClick={onAccept}
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg transition hover:bg-emerald-600 active:scale-95"
-              aria-label="Принять звонок"
-            >
-              {kind === "video" ? <Video className="h-6 w-6" /> : <Phone className="h-6 w-6" />}
-            </button>
-          </div>
+      <CallShell>
+        <StatusPill tone="active">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+          Входящий · otveter
+        </StatusPill>
+        <CallAvatar peer={peer} />
+        <div className="text-center">
+          <p className="text-[28px] font-extrabold tracking-tight text-white">{displayName}</p>
+          <p className="mt-1 text-sm font-semibold text-white/55">{subtitle}</p>
         </div>
-      </div>
-    );
-  }
-
-  /* ---------- Исходящий звонок (создание/ожидание) ---------- */
-  if (status === "outgoing") {
-    return (
-      <div className="animate-fade-in fixed inset-0 z-[90] flex items-center justify-center overflow-hidden bg-ink px-6 text-white">
-        <div className="flex h-full w-full max-w-md flex-col items-center justify-center gap-6">
-          <CallAvatar peer={peer} kind={kind} />
-          <div className="text-center">
-            <p className="text-2xl font-extrabold tracking-tight">{kind === "video" ? "Видеозвонок…" : "Звонок…"}</p>
-            <p className="mt-1.5 text-sm font-semibold text-white/60">Подключение…</p>
-          </div>
+        <div className="flex items-center gap-5">
           <button
-            onClick={onCancel}
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500 text-white shadow-lg transition hover:bg-red-600 active:scale-95"
-            aria-label="Отменить звонок"
+            onClick={onDecline}
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-red-600 text-white shadow-[0_10px_30px_rgba(239,68,68,0.35)] transition hover:brightness-110 active:scale-95"
+            aria-label="Отклонить звонок"
           >
             <PhoneOff className="h-6 w-6" />
           </button>
+          <button
+            onClick={onAccept}
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_10px_30px_rgba(16,185,129,0.35)] transition hover:brightness-110 active:scale-95"
+            aria-label="Принять звонок"
+          >
+            <Phone className="h-6 w-6" />
+          </button>
         </div>
-      </div>
+        <p className="text-[11px] font-semibold text-white/35">Нажмите зелёную кнопку, чтобы ответить</p>
+      </CallShell>
     );
   }
 
-  /* ---------- Соединение ---------- */
-  if (status === "connecting") {
+  if (status === "outgoing" || status === "connecting") {
     return (
-      <div className="animate-fade-in fixed inset-0 z-[90] flex items-center justify-center overflow-hidden bg-ink px-6 text-white">
-        <div className="flex h-full w-full max-w-md flex-col items-center justify-center gap-6">
-          <CallAvatar peer={peer} kind={kind} />
-          <LoaderCircle className="h-10 w-10 animate-spin text-white/80" />
-          <p className="text-sm font-semibold text-white/70">Подключение…</p>
+      <CallShell>
+        <StatusPill>
+          <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+          {status === "outgoing" ? "Исходящий · caller" : "Подключение"}
+        </StatusPill>
+        <CallAvatar peer={peer} />
+        <div className="text-center">
+          <p className="text-[26px] font-extrabold tracking-tight text-white">
+            {status === "outgoing" ? displayName : "Соединяем…"}
+          </p>
+          <p className="mt-1 text-sm font-semibold text-white/55">
+            {status === "outgoing" ? "Ожидаем ответа" : "Настраиваем соединение"}
+          </p>
         </div>
-      </div>
+        <LoaderCircle className="h-9 w-9 animate-spin text-sky-300/70" />
+        <button
+          onClick={onCancel}
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-red-600 text-white shadow-[0_10px_30px_rgba(239,68,68,0.35)] transition hover:brightness-110 active:scale-95"
+          aria-label="Отменить звонок"
+        >
+          <PhoneOff className="h-6 w-6" />
+        </button>
+      </CallShell>
     );
   }
 
-  /* ---------- Активный звонок ---------- */
   if (status === "active") {
-    if (kind === "video") {
-      return (
-        <div className="animate-fade-in fixed inset-0 z-[90] overflow-hidden bg-black text-white">
-          <video ref={videoRef} autoPlay playsInline className="absolute inset-0 h-full w-full object-cover" />
-          <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/60 to-transparent p-4">
-            <div className="flex items-center gap-3">
-              <Avatar
-                profile={peer}
-                name={peer?.nickname}
-                avatarUrl={peer?.avatar_url}
-                seed={
-                  peer
-                    ? chatSeed({
-                        id: peer.id,
-                        isGroup: false,
-                        title: peer.nickname,
-                        description: null,
-                        avatarUrl: peer.avatar_url,
-                        other: peer,
-                        members: [peer],
-                        ownerId: peer.id,
-                        lastMessage: null,
-                        updatedAt: "",
-                      })
-                    : "winchat"
-                }
-                size="lg"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[16px] font-extrabold text-white">{displayName}</p>
-                <p className="font-mono text-[12px] font-semibold text-white/60">{formatDuration(elapsed)}</p>
-              </div>
-            </div>
-          </div>
-          {peerStream && localStream && (
-            <div className="absolute right-4 top-20 h-20 w-28 overflow-hidden rounded-2xl shadow-xl ring-2 ring-white/30 sm:right-6 sm:top-24 sm:h-28 sm:w-36">
-              <video
-                ref={localVideoRef}
-                autoPlay
-                muted
-                playsInline
-                style={{ transform: "scaleX(-1)" }}
-                className="h-full w-full object-cover"
-              />
-            </div>
-          )}
-          <div className="absolute inset-x-0 bottom-8 flex items-center justify-center gap-4">
-            {muteBtn}
-            {camBtn}
-            {endBtn}
-          </div>
-        </div>
-      );
-    }
-
-    /* ---------- Активный голосовой звонок ---------- */
     return (
-      <div className="animate-fade-in fixed inset-0 z-[90] flex items-center justify-center overflow-hidden bg-ink px-6 text-white">
-        <div className="flex h-full w-full max-w-md flex-col items-center justify-between py-16">
-          <CallAvatar peer={peer} kind={kind} />
-          <p className="font-mono text-6xl font-bold tabular-nums text-white">{formatDuration(elapsed)}</p>
-          <div className="flex items-center gap-4">{muteBtn}{endBtn}</div>
+      <CallShell>
+        <audio ref={audioRef} autoPlay playsInline />
+        <StatusPill tone="active">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          На связи · {role === "caller" ? "caller" : "otveter"}
+        </StatusPill>
+        <CallAvatar peer={peer} />
+        <p className="text-center text-[28px] font-extrabold tracking-tight text-white">{displayName}</p>
+        <p className="-mt-4 font-mono text-5xl font-bold tabular-nums text-white/95">{formatDuration(elapsed)}</p>
+        <div className="-mt-4 flex flex-col items-center gap-2">
+          <div className="flex items-center gap-1" aria-label="Уровень микрофона">
+            {Array.from({ length: 10 }, (_, i) => (
+              <span
+                key={i}
+                className={cn(
+                  "h-3 w-1 rounded-full transition-colors duration-100",
+                  i / 10 < micLevel ? "bg-emerald-400" : "bg-white/15"
+                )}
+              />
+            ))}
+          </div>
+          <p className="max-w-[90%] truncate text-center text-[10px] font-semibold text-white/35">
+            микрофон: {micLabel} · ICE: {iceState || "—"} · аудио:{" "}
+            {peerStream
+              ? peerStream.getAudioTracks().map((t) => `${t.readyState}/${t.enabled ? "on" : "off"}`).join(", ") || "нет"
+              : "нет потока"}
+          </p>
+          <p className="text-center text-[10px] font-semibold text-white/35">
+            RTP ↑{callStats?.outbound ?? 0} ↓{callStats?.inbound ?? 0}
+            {callStats?.pair ? ` · пара${callStats.pair}` : ""}
+          </p>
         </div>
-      </div>
+        <div className="flex items-center gap-5">
+          {muteBtn}
+          {endBtn}
+        </div>
+      </CallShell>
     );
   }
 
   if (error) {
     return (
-      <div className="animate-fade-in fixed inset-0 z-[90] flex items-center justify-center overflow-hidden bg-ink px-6 text-white">
-        <p className="text-center text-sm font-bold text-red-400">{error}</p>
-      </div>
+      <CallShell>
+        <StatusPill>Ошибка звонка</StatusPill>
+        <p className="text-center text-sm font-bold text-red-300">{error}</p>
+        <p className="break-all text-center text-[11px] font-semibold leading-relaxed text-white/45">
+          адрес: {typeof window !== "undefined" ? window.location.origin : "—"} ·
+          безопасный контекст: {typeof window !== "undefined" && window.isSecureContext ? "да" : "нет"} ·
+          микрофон API: {typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia ? "есть" : "нет"}
+        </p>
+        <button
+          onClick={onDismissError}
+          className="mt-2 rounded-full border border-white/10 bg-white/[0.07] px-6 py-3 text-sm font-bold text-white transition hover:bg-white/[0.12]"
+        >
+          Понятно
+        </button>
+      </CallShell>
     );
   }
 

@@ -15,6 +15,10 @@ export const SUPABASE_KEY = "sb_publishable_uEwTj3pmRCCbVg4HaQFeOg_GFmVoaHl";
 export const SUPABASE_URL_2 = "https://bjsjvozhkjktowqizidj.supabase.co";
 export const SUPABASE_KEY_2 = "sb_publishable_pQsDC-YJAlRMTtK1KrZrfg_mANAtL7B";
 
+/** Отдельный сервер только для сигнализации звонков. */
+export const CALLS_SUPABASE_URL = "https://aldaxgqrzargwjmmhfqp.supabase.co";
+export const CALLS_SUPABASE_KEY = "sb_publishable_UJdsiEttWw7QvoXpwCl-Vw_MIJybEFw";
+
 devServerConnect(1, "system_info");
 
 /** Синтетическая почта из username — Supabase Auth требует email. */
@@ -126,6 +130,16 @@ export const supabase = new Proxy({} as SupabaseClient, {
     const value = Reflect.get(client, prop, client);
     return typeof value === "function" ? value.bind(client) : value;
   },
+});
+
+/**
+ * Клиент отдельного сервера звонков. Профили/чаты по-прежнему живут на
+ * сервере 1, а вся WebRTC-сигнализация уходит сюда — через таблицу
+ * `call_signals` и Realtime postgres_changes.
+ */
+export const callSupabase = createClient(CALLS_SUPABASE_URL, CALLS_SUPABASE_KEY, {
+  realtime: { params: { eventsPerSecond: 20 } },
+  auth: { persistSession: false, autoRefreshToken: false },
 });
 
 /** Сессия приложения — всегда сессия сервера 1 (общая база). */

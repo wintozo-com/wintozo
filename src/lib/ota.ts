@@ -278,8 +278,8 @@ export function showOta7IfAvailable(ota: OtaInfo | null): void {
 
 /* ============================================================
    Разбор аргументов /set ota
-   /set ota https://…apk 8.0.0-closed-beta --note В версии 8.0 добавлено...
-   /set ota @admin https://…apk 8.0.0-closed-beta --note "В версии 8.0..."
+   /set ota https://…apk 8.0.0-beta-closed-stable --note В версии 8.0 добавлено...
+   /set ota @admin https://…apk 8.0.0-beta-closed-stable --note "В версии 8.0..."
    плюс старый формат с описанием в кавычках.
    ============================================================ */
 
@@ -516,33 +516,32 @@ export async function installOta(
   }
 
   let installListener: PluginListenerHandle | null = null;
-  let listenerReady = false;
   try {
-    // Версия считается обновлённой только когда APK найден и установщик
-    // действительно открыт. При ошибке загрузки оставляем версию доступной.
+    // Версия считается обновлённой только когда системный установщик
+    // действительно открыт. Запрос разрешения — ещё не установка: если
+    // пользователь отказал, обновление должно остаться доступным.
+    const detach = () => {
+      const handle = installListener;
+      installListener = null;
+      if (handle) void handle.remove();
+    };
     const markWhenInstalled = (event: OtaStatusEvent) => {
-      if (event.state === "installing" || event.state === "permission") {
+      if (event.state === "installing") {
         markUpdatedTo(version || APP_VERSION);
+        detach();
+      } else if (event.state === "error") {
+        detach();
       }
-      if (
-        event.state === "installing" ||
-        event.state === "permission" ||
-        event.state === "error"
-      ) {
-        const handle = installListener;
-        installListener = null;
-        if (handle) void handle.remove();
-      }
+      // "permission" — ждём возвращения из системных настроек: плагин
+      // сам повторно откроет установщик и пришлёт "installing".
     };
     try {
       installListener = await WinChatOta.addListener("otaStatus", markWhenInstalled);
-      listenerReady = true;
     } catch {
-      listenerReady = false;
+      installListener = null;
     }
 
     await WinChatOta.install({ url });
-    if (!listenerReady) markUpdatedTo(version || APP_VERSION);
     return { started: true, fallback: false };
   } catch {
     const pendingHandle = installListener as PluginListenerHandle | null;

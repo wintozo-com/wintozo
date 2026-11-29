@@ -242,7 +242,7 @@ const GUI_ACTIONS: GuiAction[] = [
     icon: Terminal,
     fields: [
       { key: "url", label: "Ссылка на APK", placeholder: "https://update.com/winchat.apk" },
-      { key: "version", label: "Версия", placeholder: "8.0.0-closed-beta" },
+      { key: "version", label: "Версия", placeholder: "8.0.0-beta-closed-stable" },
     ],
     build: (v) => `/set ota ${v.url.trim()} beta ${v.version.trim()}`,
   },
@@ -253,7 +253,7 @@ const GUI_ACTIONS: GuiAction[] = [
     icon: Terminal,
     fields: [
       { key: "url", label: "Ссылка на APK", placeholder: "https://update.com/winchat.apk" },
-      { key: "version", label: "Версия", placeholder: "8.0.0-closed-beta" },
+      { key: "version", label: "Версия", placeholder: "8.0.0-beta-closed-stable" },
     ],
     build: (v) => `/set ota ${v.url.trim()} full ${v.version.trim()}`,
   },

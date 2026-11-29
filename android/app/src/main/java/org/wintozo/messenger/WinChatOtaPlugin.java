@@ -119,7 +119,7 @@ public class WinChatOtaPlugin extends Plugin {
             stopProgressPolling();
 
             DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-            request.setTitle("WinChat OTA");
+            request.setTitle("Cordy OTA");
             request.setDescription("Загрузка обновления");
             request.setMimeType("application/vnd.android.package-archive");
             request.setNotificationVisibility(

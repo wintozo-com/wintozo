@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { APP_VERSION } from "../lib/checkVersion";
+import { registerAndroidBack } from "../lib/androidBack";
 import {
   installOta,
   markOtaSeen,
@@ -111,6 +112,17 @@ export default function OtaUpdate7Overlay({ ota, version, url, onClose }: Props)
     };
   }, []);
 
+  /* Во время установки back не должен закрывать экран с прогрессом. */
+  useEffect(
+    () =>
+      registerAndroidBack(110, () => {
+        if (phase === "installing") return true;
+        onClose();
+        return true;
+      }),
+    [phase, onClose]
+  );
+
   /* Плавный «псевдопрогресс», пока нативный плагин не прислал проценты. */
   useEffect(() => {
     if (phase !== "installing" || status !== "downloading" || realProgress) return;
@@ -176,7 +188,7 @@ export default function OtaUpdate7Overlay({ ota, version, url, onClose }: Props)
         .ota7-root {
           position: fixed; inset: 0; z-index: 400;
           display: flex; align-items: center; justify-content: center;
-          padding: 24px 16px; overflow-y: auto;
+          padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px)); overflow-y: auto;
           background: linear-gradient(180deg, rgba(4,25,35,.8), rgba(3,22,30,.68)),
             url('/new-year-winter-scene.webp') center bottom / cover, #092b35;
           color: #f4fff8;
@@ -232,7 +244,7 @@ export default function OtaUpdate7Overlay({ ota, version, url, onClose }: Props)
         @keyframes ota7-float { 0%, 100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(18px,-24px,0); } }
 
         .ota7-close {
-          position: fixed; top: 46px; right: 18px; z-index: 3;
+          position: fixed; top: calc(46px + env(safe-area-inset-top, 0px)); right: 18px; z-index: 3;
           width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
           border: 1px solid rgba(255,255,255,.16); border-radius: 50%;
           background: rgba(255,255,255,.08); color: rgba(255,255,255,.8); cursor: pointer;
@@ -488,6 +500,16 @@ export default function OtaUpdate7Overlay({ ota, version, url, onClose }: Props)
           .ota7-progress-stage .ota7-logo-circle { width: 60px; height: 60px; }
           .ota7-ring { width: 140px; height: 140px; margin: 10px auto; }
           .ota7-desc-card { margin: 12px 0 14px; padding: 12px 14px; }
+        }
+        /* На телефоне снимаем только тяжёлый blur — гирлянда, снег и свечение остаются. */
+        @media (max-width: 640px) {
+          .ota7-root { backdrop-filter: none; -webkit-backdrop-filter: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ota7-root { backdrop-filter: none; -webkit-backdrop-filter: none; }
+          .ota7-bulb,
+          .ota7-flake,
+          .ota7-progress-fill::after { animation: none !important; }
         }
       `}</style>
 

@@ -5,8 +5,8 @@
  */
 import { supabase } from "./supabase";
 
-/** Текущая версия клиента: Cordy 8.0 closed beta. */
-export const APP_VERSION = "8.0.0-closed-beta";
+/** Текущая версия клиента: Cordy 8.0 beta closed stable. */
+export const APP_VERSION = "8.0.0-beta-closed-stable";
 
 /** Ссылка на APK в релизах GitHub. */
 export const DOWNLOAD_URL = "https://github.com/NikitaDev2015/wintozo/releases/latest";
@@ -49,7 +49,7 @@ export function getDemoAvailableVersion(): string {
    OOBE намеренно остаётся на ступени 7.0.0.
    ============================================================ */
 export const UPDATE8_ROUTE = "/update_8_active/";
-export const UPDATE8_DEMO_AVAILABLE = "8.0.0-closed-beta";
+export const UPDATE8_DEMO_AVAILABLE = "8.0.0-beta-closed-stable";
 
 let update8DemoActive =
   typeof window !== "undefined" &&
@@ -155,7 +155,7 @@ export function isVersion7(version: string | null | undefined): boolean {
   return getMajorVersion(version) === 7;
 }
 
-/** Версия начинается с 8 (8.0.0-closed-beta, 8.1, …). */
+/** Версия начинается с 8 (8.0.0-beta-closed-stable, 8.1, …). */
 export function isVersion8(version: string | null | undefined): boolean {
   return getMajorVersion(version) === 8;
 }
@@ -373,14 +373,14 @@ export interface ChangelogEntry {
 
 /** Что нового в текущих версиях (пополняется с каждым релизом). */
 export const CHANGELOGS: Record<string, ChangelogEntry> = {
-  "8.0.0-closed-beta": {
-    version: "8.0.0-closed-beta",
-    title: "Cordy 8.0 — новое имя WinChat",
+  "8.0.0-beta-closed-stable": {
+    version: "8.0.0-beta-closed-stable",
+    title: "Cordy 8.0 — новое имя мессенджера",
     items: [
       "Эпоха WinChat прошла. Встречайте обновленный WinChat только под названием Cordy Messenger!",
       "Полный ребрендинг: новый логотип Cordy, свежая типографика и зимняя палитра.",
-      "Новый OOBE 8: логотип и надпись WinChat 8.0 превращаются в Cordy 8.0.",
-      "Центр обновлений в стиле 8: золотая переливающаяся 8, ёлки, снег и отсчёт до Нового года.",
+      "Новый OOBE 8: WinChat 7.0 рассыпается и появляется Cordy 8.0.",
+      "Центр обновлений в стиле Cordy 8: ёлки, снег и спокойная анимация.",
       "Тот же аккаунт, все чаты и каналы на месте — просто теперь это Cordy.",
       "Стабильность, исправления и подготовка к большому релизу.",
     ],

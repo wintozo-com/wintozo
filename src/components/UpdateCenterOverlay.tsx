@@ -20,6 +20,7 @@ import {
   type BetaInfo,
 } from "../lib/beta";
 import { APP_VERSION, isVersion7, isVersion8 } from "../lib/checkVersion";
+import { registerAndroidBack } from "../lib/androidBack";
 import {
   getDeviceInfo,
   installOta,
@@ -133,6 +134,20 @@ export default function UpdateCenterOverlay({ onClose, ota, embedded = false }: 
   useEffect(() => {
     if (ota) setFound(ota);
   }, [ota]);
+
+  /* Back сначала закрывает меню «⋯», затем весь центр обновлений. */
+  useEffect(
+    () =>
+      registerAndroidBack(120, () => {
+        if (menuOpen) {
+          setMenuOpen(false);
+          return true;
+        }
+        onClose();
+        return true;
+      }),
+    [menuOpen, onClose]
+  );
 
   async function checkForUpdates() {
     if (checking) return;

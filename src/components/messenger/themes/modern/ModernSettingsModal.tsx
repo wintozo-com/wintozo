@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bug, Camera, Check, CircleAlert, Download, History, Info, Loader2, Lock, LogOut, Palette, Settings2, Sparkles, ShieldCheck, User, X } from "lucide-react";
+import { Bug, Camera, Check, CircleAlert, Download, History, Info, Loader2, Lock, LogOut, Mic, Palette, Settings2, Sparkles, ShieldCheck, User, X } from "lucide-react";
 import { isGlassGranted, isVerified, supabase, type Profile, type VerifyLevel } from "../../../../lib/supabase";
 import { filesUpload } from "../../../../lib/blobStorage";
 import { badgeCodes, BADGE_IMAGES, BADGE_LABELS } from "../../../../lib/badges";
@@ -23,6 +23,7 @@ import { ANIMATIONS, getAnimationId, saveAnimationId } from "../../../../lib/ani
 import { getBootStyle, saveBootStyle, type BootStyle } from "../../../../lib/bootAnimation";
 import BootStylePicker from "../../../BootStylePicker";
 import YouShapePicker from "../../../YouShapePicker";
+import AudioDevicePicker from "../../../AudioDevicePicker";
 import NyThemePicker from "../../../NyThemePicker";
 import BgMusicToggle from "../../../BgMusicToggle";
 import {
@@ -61,7 +62,7 @@ interface Props {
   youMode?: boolean;
 }
 
-type Tab = "profile" | "customization" | "security" | "winpro" | "updates" | "about" | "dev";
+type Tab = "profile" | "customization" | "security" | "winpro" | "updates" | "about" | "audio" | "dev";
 
 /** Получить уровень галочки для профиля (вынесено из компонента) */
 const badgeLevel = (p?: Profile | null): Exclude<VerifyLevel, "user"> => {
@@ -281,6 +282,7 @@ export default function SettingsModal({
     { id: "winpro", label: "WinPro", short: "WinPro", icon: Sparkles },
     { id: "updates", label: "Обновления", short: "Обновления", icon: Download },
     { id: "about", label: "О приложении", short: "О приложении", icon: Info },
+    { id: "audio", label: "Микрофон", short: "Микрофон", icon: Mic },
     ...(devMode ? [{ id: "dev" as Tab, label: "Разработчик", short: "Разработчик", icon: Bug }] : []),
   ];
 
@@ -471,6 +473,11 @@ export default function SettingsModal({
                 <span className="truncate text-black/70">{me.id}</span>
               </div>
             </div>
+          </div>
+
+          {/* ===== Микрофон ===== */}
+          <div className={showTab("audio")}>
+            <AudioDevicePicker />
           </div>
 
           {/* ===== Кастомизация ===== */}

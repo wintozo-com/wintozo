@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { supabase, isGlobalAdmin, type ChatItem, type Profile } from "../lib/supabase";
+import { callSupabase, supabase, type ChatItem, type Profile } from "../lib/supabase";
 import { uuid } from "../lib/utils";
+import { devLog } from "../lib/devLogs";
+import { getSelectedAudioInput } from "../lib/audioDevices";
+import { getIceServers } from "../lib/iceServers";
 
 /** Вид звонка: голосовой или с камерой. */
 export type CallKind = "voice" | "video";
@@ -15,44 +18,196 @@ export interface IncomingCall {
   kind: CallKind;
 }
 
-/** Сигнал через Supabase Realtime Broadcast. */
+/** Роль в звонке: инициатор или принимающий. Обе стороны говорят одновременно. */
+export type CallRole = "caller" | "otveter";
+
+/** Сигнал через отдельный сервер звонков. */
 export interface CallSignal {
-  type: "call_offer" | "call_answer" | "call_candidate" | "call_end";
+  type: "call_offer" | "call_answer" | "call_candidate" | "call_end" | "call_accepted";
+  id?: string;
   callId: string;
+  chatId?: string;
   from: string;
   to: string;
   kind?: CallKind;
+  /** Кто отправил сигнал: caller (звонит) или otveter (отвечает). */
+  role?: CallRole;
+  /** web — вкладка/приложение, native — Android-сервис входящего звонка. */
+  source?: "web" | "native";
   sdp?: string;
   candidate?: RTCIceCandidateInit;
+  /** Устройство/вкладка, отправившая сигнал: аккаунт может быть в нескольких сессиях. */
+  deviceId?: string;
+  /** Причина завершения: таймаут другой сессии не должен рвать принятый звонок. */
+  reason?: "decline" | "timeout" | "end" | "error";
 }
 
 /** Длительность «дозвона» до автоотмены/автоотка. */
 const CALL_TIMEOUT_MS = 60_000;
 
-/** Получить медиastream нужного вида (микрофон / микрофон + камера). */
+/** Подсказка для мобильного Chrome при открытии сайта по http://192.168.x.x. */
+const INSECURE_CALL_HINT =
+  "Звонки по http://192.168.x.x не работают: в Chrome откройте chrome://flags/#unsafely-treat-insecure-origin-as-secure, добавьте адрес сайта вместе с http:// и портом, перезапустите браузер и разрешите микрофон.";
+
+/** Строка таблицы call_signals → внутренний сигнал звонка. */
+function rowToSignal(row: Record<string, unknown>): CallSignal {
+  let candidate: RTCIceCandidateInit | undefined;
+  const rawCandidate = row.candidate;
+  if (typeof rawCandidate === "string") {
+    try {
+      candidate = JSON.parse(rawCandidate) as RTCIceCandidateInit;
+    } catch {
+      candidate = undefined;
+    }
+  } else if (rawCandidate && typeof rawCandidate === "object") {
+    candidate = rawCandidate as RTCIceCandidateInit;
+  }
+  return {
+    type: (row.event as CallSignal["type"]) ?? "call_end",
+    id: row.id ? String(row.id) : undefined,
+    callId: String(row.call_id ?? ""),
+    chatId: row.chat_id ? String(row.chat_id) : undefined,
+    from: String(row.from_user ?? ""),
+    to: String(row.to_user ?? ""),
+    kind: (row.kind as CallKind) ?? undefined,
+    role: (row.role as CallRole) ?? undefined,
+    source: row.source === "native" ? "native" : "web",
+    sdp: typeof row.sdp === "string" ? row.sdp : undefined,
+    candidate,
+    deviceId: typeof row.device_id === "string" ? row.device_id : undefined,
+    reason: (row.reason as CallSignal["reason"]) ?? undefined,
+  };
+}
+
+function callLog(message: string, level: "log" | "warn" | "error" | "debug" = "log") {
+  const line = `[CordyCall] ${message}`;
+  if (level === "error") console.error(line);
+  else if (level === "warn") console.warn(line);
+  else if (level === "debug") console.debug(line);
+  else console.log(line);
+  devLog(message, level === "log" ? "info" : level);
+}
+
+/** Стабильный id вкладки/устройства: отличает сессии одного аккаунта. */
+const CALL_DEVICE_KEY = "cordy_call_device_id";
+let cachedCallDeviceId: string | null = null;
+function callDeviceId(): string {
+  if (cachedCallDeviceId) return cachedCallDeviceId;
+  let id = "";
+  if (typeof window !== "undefined") {
+    try {
+      id = window.sessionStorage.getItem(CALL_DEVICE_KEY) ?? "";
+    } catch {
+      /* приватный режим — работаем без сохранения */
+    }
+  }
+  if (!id) {
+    id = uuid();
+    try {
+      window.sessionStorage.setItem(CALL_DEVICE_KEY, id);
+    } catch {
+      /* no-op */
+    }
+  }
+  cachedCallDeviceId = id;
+  return id;
+}
+
+/** Получить медиаstream нужного вида (микрофон / микрофон + камера). */
 async function acquireMedia(kind: CallKind): Promise<MediaStream> {
-  const audio: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true };
-  const stream =
-    kind === "video"
-      ? await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio,
-        })
-      : await navigator.mediaDevices.getUserMedia({ audio });
-  if (stream.getAudioTracks().length === 0) {
+  // Браузер разрешает микрофон/камеру только в безопасном контексте:
+  // https:// или localhost. Обычный http://192.168.x.x не подходит.
+  if (typeof window !== "undefined" && !window.isSecureContext) {
+    const err = new Error("insecure-context");
+    err.name = "InsecureContext";
+    throw err;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    const err = new Error("media-unavailable");
+    err.name = "MediaUnavailable";
+    throw err;
+  }
+  const selectedMic = getSelectedAudioInput();
+  const audio: MediaTrackConstraints = {
+    echoCancellation: true,
+    noiseSuppression: true,
+    // Раньше стоял `ideal`: Chrome молча подменял выбранный микрофон
+    // системным по умолчанию, из-за чего с ПК шла тишина.
+    ...(selectedMic ? { deviceId: { exact: selectedMic } } : {}),
+  };
+  let stream: MediaStream;
+  try {
+    stream =
+      kind === "video"
+        ? await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio,
+          })
+        : await navigator.mediaDevices.getUserMedia({ audio });
+  } catch (e) {
+    if (selectedMic && e instanceof DOMException && e.name === "OverconstrainedError") {
+      callLog(
+        `selected microphone unavailable (${e.message}), falling back to default`,
+        "warn"
+      );
+      stream =
+        kind === "video"
+          ? await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+              audio: { echoCancellation: true, noiseSuppression: true },
+            })
+          : await navigator.mediaDevices.getUserMedia({
+              audio: { echoCancellation: true, noiseSuppression: true },
+            });
+    } else {
+      throw e;
+    }
+  }
+  const track = stream.getAudioTracks()[0];
+  if (!track) {
     stream.getTracks().forEach((t) => t.stop());
     throw new Error("no-audio");
+  }
+  const settings = track.getSettings();
+  callLog(
+    `local audio: label="${track.label || "—"}" deviceId=${settings.deviceId ?? "—"} enabled=${track.enabled} muted=${track.muted} ready=${track.readyState} selected=${selectedMic || "auto"}`
+  );
+  if (selectedMic && settings.deviceId && settings.deviceId !== selectedMic) {
+    callLog(
+      `browser ignored selected microphone: wanted=${selectedMic} got=${settings.deviceId}`,
+      "warn"
+    );
+  }
+  if (track.muted || track.readyState !== "live") {
+    callLog("local microphone is muted or not live — other side will hear silence", "warn");
   }
   return stream;
 }
 
+/** Минимальный чат для звонка, когда приложение открыто не в этом диалоге. */
+function syntheticChat(chatId: string, peer: Profile): ChatItem {
+  return {
+    id: chatId,
+    isGroup: false,
+    title: peer.nickname || `@${peer.username}`,
+    description: null,
+    avatarUrl: peer.avatar_url,
+    other: peer,
+    members: [peer],
+    ownerId: null,
+    lastMessage: null,
+    updatedAt: "",
+  };
+}
+
 /**
- * Сессия звонка для одного чата.
+ * Глобальная сессия звонка: не привязана к открытому чату.
  *
- * Сигнализация — через Supabase Realtime Broadcast (канал `call:{chatId}`),
- * медиа — через WebRTC (RTCPeerConnection) между участниками личного чата.
+ * Сигнализация — через отдельный Supabase-сервер и таблицу `call_signals`,
+ * медиа — через WebRTC (RTCPeerConnection). Оверлей рендерится на уровне
+ * всего приложения, поэтому звонок видно из любого чата/экрана.
  */
-export function useCalls(chat: ChatItem, me: Profile) {
+export function useCalls(me: Profile | null) {
   const [status, setStatusState] = useState<CallStatus>("idle");
   const statusRef = useRef<CallStatus>("idle");
   const setStatus = useCallback((s: CallStatus) => {
@@ -67,6 +222,14 @@ export function useCalls(chat: ChatItem, me: Profile) {
     setKindState(k);
   }, []);
 
+  const [role, setRoleState] = useState<CallRole | null>(null);
+  const roleRef = useRef<CallRole | null>(null);
+  const setRole = useCallback((r: CallRole | null) => {
+    roleRef.current = r;
+    setRoleState(r);
+  }, []);
+
+  const [activeChat, setActiveChat] = useState<ChatItem | null>(null);
   const [incoming, setIncomingState] = useState<IncomingCall | null>(null);
   const incomingRef = useRef<IncomingCall | null>(null);
   const setIncoming = useCallback((v: IncomingCall | null) => {
@@ -92,26 +255,43 @@ export function useCalls(chat: ChatItem, me: Profile) {
   const [camOff, setCamOff] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [iceState, setIceState] = useState("");
+  const [callStats, setCallStats] = useState({ outbound: 0, inbound: 0, pair: "" });
 
   const callIdRef = useRef<string | null>(null);
+  const chatIdRef = useRef<string | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const pendingOfferRef = useRef<{ sdp: string; callId: string; kind: CallKind } | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
-  const channelRef = useRef<RealtimeChannel | null>(null);
+  const channelRef = useRef<RealtimeChannel[]>([]);
+  const broadcastChannelRef = useRef<RealtimeChannel | null>(null);
+  const broadcastReadyRef = useRef(false);
+  const mainBroadcastRef = useRef<RealtimeChannel | null>(null);
+  const mainBroadcastReadyRef = useRef(false);
+  const seenSignalsRef = useRef<Set<string>>(new Set());
+  const iceErrorsRef = useRef<Set<string>>(new Set());
   const timersRef = useRef<number[]>([]);
+  const acceptCallRef = useRef<(() => void) | null>(null);
 
-  const meRef = useRef(me);
+  const meRef = useRef<Profile | null>(me);
   meRef.current = me;
-  const chatRef = useRef(chat);
-  chatRef.current = chat;
-  const peerIdRef = useRef<string>(me.id);
-  peerIdRef.current = chat.other?.id ?? me.id;
+  const chatRef = useRef<ChatItem | null>(activeChat);
+  chatRef.current = activeChat;
+  const peerIdRef = useRef<string>("");
+
+  const rememberChat = useCallback((chat: ChatItem) => {
+    chatRef.current = chat;
+    chatIdRef.current = chat.id;
+    peerIdRef.current = chat.other?.id ?? "";
+    setActiveChat(chat);
+  }, []);
 
   /** Завершить медиа/сигнализацию текущей сессии. */
   const cleanup = useCallback(() => {
     callIdRef.current = null;
     pendingOfferRef.current = null;
     pendingCandidatesRef.current = [];
+    iceErrorsRef.current.clear();
     peerStreamRef.current = null;
     setPeerStream(null);
     const pc = pcRef.current;
@@ -123,41 +303,176 @@ export function useCalls(chat: ChatItem, me: Profile) {
     stream?.getTracks().forEach((t) => t.stop());
     setStatus("idle");
     setElapsed(0);
-  }, [setLocalStream, setPeerStream, setStatus]);
+    setIceState("");
+    setCallStats({ outbound: 0, inbound: 0, pair: "" });
+    setRole(null);
+  }, [setLocalStream, setPeerStream, setRole, setStatus]);
 
   const sendSignal = useCallback((sig: CallSignal) => {
-    const ch = channelRef.current;
-    if (!ch) return;
-    ch.send({ type: "broadcast", event: sig.type, payload: sig });
+    const payload: CallSignal = {
+      ...sig,
+      id: sig.id ?? uuid(),
+      chatId: sig.chatId ?? chatIdRef.current ?? undefined,
+      role: sig.role ?? roleRef.current ?? undefined,
+      deviceId: sig.deviceId ?? callDeviceId(),
+      source: sig.source ?? "web",
+    };
+
+    // Три канала доставки одного и того же сигнала (дубли отсекаются по id):
+    //   1. REST → call_signals на сервере звонков;
+    //   2. broadcast через сервер звонков;
+    //   3. broadcast через основной сервер (резерв, если RTP снова 0/0).
+    const sendVia = (
+      getChannel: () => RealtimeChannel | null,
+      isReady: () => boolean,
+      label: string,
+      onGiveUp: () => void,
+      attempt = 0
+    ): void => {
+      const channel = getChannel();
+      if (!channel || !isReady()) {
+        if (attempt < 6) {
+          window.setTimeout(() => sendVia(getChannel, isReady, label, onGiveUp, attempt + 1), 250);
+        } else {
+          callLog(`${label} unavailable: ${payload.type}`, "error");
+          onGiveUp();
+        }
+        return;
+      }
+      void channel
+        .send({ type: "broadcast", event: "signal", payload })
+        .then((result) => {
+          if (result === "ok") {
+            callLog(`signal sent via ${label}: ${payload.type}`, "debug");
+          } else if (attempt < 3) {
+            window.setTimeout(() => sendVia(getChannel, isReady, label, onGiveUp, attempt + 1), 300);
+          } else {
+            callLog(`${label} send failed: ${payload.type} result=${result}`, "error");
+            onGiveUp();
+          }
+        });
+    };
+
+    const sendViaMain = () =>
+      sendVia(
+        () => mainBroadcastRef.current,
+        () => mainBroadcastReadyRef.current,
+        "main broadcast (резерв 3)",
+        () => callLog(`all signal channels failed: ${payload.type}`, "error")
+      );
+
+    const sendViaBroadcast = () =>
+      sendVia(
+        () => broadcastChannelRef.current,
+        () => broadcastReadyRef.current,
+        "calls broadcast (резерв 2)",
+        sendViaMain
+      );
+
+    void (async () => {
+      try {
+        const { error } = await callSupabase.from("call_signals").insert({
+          id: payload.id,
+          chat_id: payload.chatId ?? "",
+          event: payload.type,
+          call_id: payload.callId,
+          from_user: payload.from,
+          to_user: payload.to,
+          device_id: payload.deviceId ?? null,
+          kind: payload.kind ?? "voice",
+          role: payload.role ?? null,
+          source: payload.source ?? "web",
+          sdp: payload.sdp ?? null,
+          candidate: payload.candidate ?? null,
+          reason: payload.reason ?? null,
+        });
+        if (error) {
+          callLog(`REST signal failed: ${payload.type} error=${error.message}`, "warn");
+          sendViaBroadcast();
+        }
+      } catch {
+        // supabase-js иногда выбрасывает TypeError вместо error-объекта.
+        callLog(`REST signal failed: ${payload.type} — using broadcast`, "warn");
+        sendViaBroadcast();
+      }
+    })();
   }, []);
 
-  /* ---------- входящий звонок от собеседника ---------- */
+  /* ---------- сигналы звонка с отдельного сервера ---------- */
   useEffect(() => {
-    if (chat.isSaved) return;
-    const channel = supabase.channel(`call:${chat.id}`);
-    channelRef.current = channel;
-    channel
-      .on("broadcast", { event: "call_offer" }, async (p) => {
-        const sig = p as unknown as CallSignal;
-        if (sig.from === meRef.current.id) return;
+    const userId = me?.id;
+    if (!userId) return;
+
+    const handleSignal = async (sig: CallSignal) => {
+      // Realtime и резервный опрос могут принести одну и ту же запись.
+      if (sig.id) {
+        if (seenSignalsRef.current.has(sig.id)) return;
+        seenSignalsRef.current.add(sig.id);
+      }
+      // Таблица отдаёт свои же строки всем подписчикам, включая отправителя.
+      if (sig.from === userId && sig.deviceId === callDeviceId()) return;
+      callLog(
+        `signal received: ${sig.type} callId=${sig.callId} role=${sig.role ?? "none"} source=${sig.source ?? "web"} from=${sig.from} device=${sig.deviceId ?? "none"}`,
+        "debug"
+      );
+
+      if (sig.type === "call_offer") {
+        if (sig.from === userId) return;
         if (callIdRef.current && sig.callId !== callIdRef.current) return;
-        // Для принимающей стороны фиксируем id звонка, чтобы корректно
-        // ответить и завершить сессию (call_end) позже.
         callIdRef.current = sig.callId;
-        const inc: IncomingCall = {
-          callId: sig.callId,
-          from: resolveProfile(chatRef.current, sig.from),
-          kind: sig.kind ?? "voice",
+        chatIdRef.current = sig.chatId ?? null;
+        peerIdRef.current = sig.from;
+        setRole("otveter");
+        const fallback: Profile = {
+          id: sig.from,
+          username: sig.from,
+          nickname: "Звонок",
+          avatar_url: null,
+          bio: null,
+          created_at: "",
         };
+        const inc: IncomingCall = { callId: sig.callId, from: fallback, kind: sig.kind ?? "voice" };
         setIncoming(inc);
         pendingOfferRef.current = { sdp: sig.sdp ?? "", callId: sig.callId, kind: inc.kind };
         setKind(inc.kind);
+        // Статус выставляем синхронно: native-ответ может прийти следующим
+        // сигналом из той же пачки и должен сразу начать соединение.
         setStatus("incoming");
-      })
-      .on("broadcast", { event: "call_answer" }, async (p) => {
-        const sig = p as unknown as CallSignal;
-        const callId = callIdRef.current;
-        if (!callId || sig.callId !== callId) return;
+        if (sig.chatId) {
+          const { data } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", sig.from)
+            .maybeSingle();
+          const peer = (data as Profile | null) ?? fallback;
+          const next: IncomingCall = { ...inc, from: peer };
+          if (incomingRef.current?.callId !== sig.callId) return;
+          setIncoming(next);
+          rememberChat(syntheticChat(sig.chatId, peer));
+        }
+        return;
+      }
+
+      if (sig.type === "call_accepted") {
+        if (sig.from !== userId) return;
+        // Ответил Android-сервис, когда приложение было свёрнуто: здесь нужно
+        // не снимать входящий экран, а реально установить соединение.
+        if (sig.source === "native" && statusRef.current === "incoming") {
+          callLog("native answer detected — accepting in WebView", "warn");
+          acceptCallRef.current?.();
+          return;
+        }
+        if (sig.deviceId === callDeviceId()) return;
+        if (statusRef.current !== "incoming") return;
+        cleanup();
+        setIncoming(null);
+        return;
+      }
+
+      const callId = callIdRef.current;
+      if (!callId || sig.callId !== callId) return;
+
+      if (sig.type === "call_answer") {
         if (statusRef.current !== "outgoing" && statusRef.current !== "connecting") return;
         const pc = pcRef.current;
         if (!pc) return;
@@ -167,44 +482,141 @@ export function useCalls(chat: ChatItem, me: Profile) {
           return;
         }
         setStatus("active");
-      })
-      .on("broadcast", { event: "call_candidate" }, async (p) => {
-        const sig = p as unknown as CallSignal;
-        const callId = callIdRef.current;
-        if (!callId || sig.callId !== callId) return;
+        return;
+      }
+
+      if (sig.type === "call_candidate") {
         const pc = pcRef.current;
-        if (!pc) return;
+        const candidate = sig.candidate;
+        if (!pc || !candidate?.candidate) return;
         try {
-          if (pc.remoteDescription) await pc.addIceCandidate(sig.candidate ?? {});
-          else pendingCandidatesRef.current.push(sig.candidate ?? {});
-        } catch {
-          /* ignore */
+          if (pc.remoteDescription) await pc.addIceCandidate(candidate);
+          else pendingCandidatesRef.current.push(candidate);
+          callLog(`ice candidate added from ${sig.role ?? "unknown"}`, "debug");
+        } catch (e) {
+          callLog(`ice candidate failed: ${e instanceof Error ? e.message : String(e)}`, "warn");
         }
-      })
-      .on("broadcast", { event: "call_end" }, (p) => {
-        const sig = p as unknown as CallSignal;
-        if (sig.from === meRef.current.id) return;
-        if (callIdRef.current && sig.callId !== callIdRef.current) return;
+        return;
+      }
+
+      if (sig.type === "call_end") {
+        if (
+          (sig.reason === "timeout" || sig.reason === "error") &&
+          statusRef.current === "active"
+        ) return;
+        callLog(
+          `call end received: callId=${sig.callId} reason=${sig.reason ?? "none"} status=${statusRef.current} from=${sig.from} device=${sig.deviceId ?? "none"}`,
+          "warn"
+        );
         cleanup();
         setIncoming(null);
-      })
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-      channelRef.current = null;
+      }
     };
-  }, [chat.id, chat.isSaved, cleanup, sendSignal]);
+
+    const subscribe = (filter: string) => {
+      const channel = callSupabase.channel(`call:${userId}:${filter}`);
+      channelRef.current.push(channel);
+      channel
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "call_signals", filter },
+          (p) => void handleSignal(rowToSignal(p.new as Record<string, unknown>))
+        )
+        .subscribe((state) => {
+          callLog(`call server ${filter}: ${state}`, state === "SUBSCRIBED" ? "log" : "debug");
+        });
+    };
+    subscribe(`to_user=eq.${userId}`);
+    subscribe(`from_user=eq.${userId}`);
+
+    // Резервная отправка через broadcast: REST может падать с connection reset,
+    // а WebSocket в этом же браузере работает.
+    const broadcast = callSupabase.channel("cordy-call-signal");
+    broadcastChannelRef.current = broadcast;
+    broadcastReadyRef.current = false;
+    channelRef.current.push(broadcast);
+    broadcast
+      .on("broadcast", { event: "signal" }, ({ payload }) => {
+        const sig = payload as CallSignal;
+        if (!sig?.callId) return;
+        if (sig.to !== userId && sig.from !== userId) return;
+        void handleSignal(sig);
+      })
+      .subscribe((state) => {
+        broadcastReadyRef.current = state === "SUBSCRIBED";
+        callLog(`call broadcast channel: ${state}`, state === "SUBSCRIBED" ? "log" : "debug");
+      });
+
+    // Резерв 3: тот же сигнал через основной сервер. Он уже используется
+    // чатами, поэтому его WebSocket почти всегда доступен.
+    const mainBroadcast = supabase.channel("cordy-call-signal-main");
+    mainBroadcastRef.current = mainBroadcast;
+    mainBroadcastReadyRef.current = false;
+    mainBroadcast
+      .on("broadcast", { event: "signal" }, ({ payload }) => {
+        const sig = payload as CallSignal;
+        if (!sig?.callId) return;
+        if (sig.to !== userId && sig.from !== userId) return;
+        void handleSignal(sig);
+      })
+      .subscribe((state) => {
+        mainBroadcastReadyRef.current = state === "SUBSCRIBED";
+        callLog(`main broadcast channel: ${state}`, state === "SUBSCRIBED" ? "log" : "debug");
+      });
+
+    // Резервный канал: если WebSocket Realtime не доставляет события
+    // (Capacitor WebView, мобильный браузер), читаем новые строки через REST.
+    // Смотрим чуть назад, чтобы подхватить звонок, пришедший до открытия чата.
+    let since = new Date(Date.now() - CALL_TIMEOUT_MS).toISOString();
+    const pollSignals = async () => {
+      const { data, error } = await callSupabase
+        .from("call_signals")
+        .select("*")
+        .or(`to_user.eq.${userId},from_user.eq.${userId}`)
+        .gte("created_at", since)
+        .order("created_at", { ascending: true })
+        .limit(100);
+      if (error) {
+        callLog(`call server poll failed: ${error.message}`, "warn");
+        return;
+      }
+      for (const row of data ?? []) {
+        const created = typeof row.created_at === "string" ? row.created_at : "";
+        if (created && created > since) since = created;
+        void handleSignal(rowToSignal(row as Record<string, unknown>));
+      }
+    };
+    void pollSignals();
+    const pollTimer = window.setInterval(() => void pollSignals(), 1500);
+
+    return () => {
+      window.clearInterval(pollTimer);
+      channelRef.current.forEach((ch) => void callSupabase.removeChannel(ch));
+      channelRef.current = [];
+      broadcastChannelRef.current = null;
+      broadcastReadyRef.current = false;
+      if (mainBroadcastRef.current) void supabase.removeChannel(mainBroadcastRef.current);
+      mainBroadcastRef.current = null;
+      mainBroadcastReadyRef.current = false;
+    };
+  }, [me?.id, cleanup, rememberChat, setIncoming, setKind, setRole, setStatus]);
 
   /* ---------- таймауты звонка ---------- */
   useEffect(() => {
     const timers: number[] = [];
     timersRef.current = timers;
-    const later = (fn: () => void, ms: number) => {
-      timers.push(window.setTimeout(fn, ms));
-    };
+    const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
     if (status === "incoming") {
       later(() => {
-        sendSignal({ type: "call_end", callId: callIdRef.current ?? "", from: meRef.current.id, to: peerIdRef.current, kind: kindRef.current });
+        sendSignal({
+          type: "call_end",
+          callId: callIdRef.current ?? "",
+          from: meRef.current?.id ?? "",
+          to: peerIdRef.current,
+          chatId: chatIdRef.current ?? undefined,
+          kind: kindRef.current,
+          reason: "timeout",
+        });
         cleanup();
         setIncoming(null);
       }, CALL_TIMEOUT_MS);
@@ -213,7 +625,7 @@ export function useCalls(chat: ChatItem, me: Profile) {
       later(() => cleanup(), CALL_TIMEOUT_MS);
     }
     return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [status, cleanup, sendSignal]);
+  }, [status, cleanup, sendSignal, setIncoming]);
 
   /* ---------- таймер длительности звонка ---------- */
   useEffect(() => {
@@ -223,12 +635,87 @@ export function useCalls(chat: ChatItem, me: Profile) {
     return () => window.clearInterval(t);
   }, [status]);
 
+  /* ---------- статистика RTP: кто реально шлёт/принимает звук ---------- */
+  useEffect(() => {
+    if (status !== "active") return;
+    const t = window.setInterval(() => {
+      const pc = pcRef.current;
+      if (!pc) return;
+      void pc.getStats().then((report) => {
+        let outbound = 0;
+        let inbound = 0;
+        let pair = "";
+        const candidates = new Map<string, string>();
+        const stats: Array<{
+          type: string;
+          id: string;
+          kind?: string;
+          mediaType?: string;
+          bytesSent?: number;
+          bytesReceived?: number;
+          state?: string;
+          nominated?: boolean;
+          localCandidateId?: string;
+          remoteCandidateId?: string;
+        }> = [];
+        report.forEach((raw) => {
+          const s = raw as RTCStats & {
+            kind?: string;
+            mediaType?: string;
+            bytesSent?: number;
+            bytesReceived?: number;
+            state?: string;
+            nominated?: boolean;
+            candidateType?: string;
+            protocol?: string;
+            localCandidateId?: string;
+            remoteCandidateId?: string;
+          };
+          stats.push({
+            type: s.type,
+            id: s.id,
+            kind: s.kind,
+            mediaType: s.mediaType,
+            bytesSent: s.bytesSent,
+            bytesReceived: s.bytesReceived,
+            state: s.state,
+            nominated: s.nominated,
+            localCandidateId: s.localCandidateId,
+            remoteCandidateId: s.remoteCandidateId,
+          });
+          if (s.type === "local-candidate" || s.type === "remote-candidate") {
+            candidates.set(s.id, `${s.candidateType ?? "?"}/${s.protocol ?? "?"}`);
+          }
+        });
+        stats.forEach((s) => {
+          const isAudio = s.kind === "audio" || s.mediaType === "audio";
+          if (s.type === "outbound-rtp" && isAudio) outbound += Number(s.bytesSent ?? 0);
+          if (s.type === "inbound-rtp" && isAudio) inbound += Number(s.bytesReceived ?? 0);
+          if (s.type === "candidate-pair" && s.state === "succeeded") {
+            const local = candidates.get(s.localCandidateId ?? "") ?? "?";
+            const remote = candidates.get(s.remoteCandidateId ?? "") ?? "?";
+            pair = `${local} → ${remote}${s.nominated ? " · выбран" : ""}`;
+          }
+        });
+        setCallStats({ outbound, inbound, pair: pair.trim() });
+        if (outbound > 0 || inbound > 0) {
+          callLog(`rtp ↑${outbound} ↓${inbound} · ${pair}`, "debug");
+        }
+      });
+    }, 2000);
+    return () => window.clearInterval(t);
+  }, [status]);
+
   /* ---------- выход из сессии при размонтировании ---------- */
   useEffect(
     () => () => {
-      const ch = channelRef.current;
-      if (ch) supabase.removeChannel(ch);
-      channelRef.current = null;
+      channelRef.current.forEach((ch) => void callSupabase.removeChannel(ch));
+      channelRef.current = [];
+      broadcastChannelRef.current = null;
+      broadcastReadyRef.current = false;
+      if (mainBroadcastRef.current) void supabase.removeChannel(mainBroadcastRef.current);
+      mainBroadcastRef.current = null;
+      mainBroadcastReadyRef.current = false;
       cleanup();
     },
     [cleanup]
@@ -236,68 +723,181 @@ export function useCalls(chat: ChatItem, me: Profile) {
 
   /* ---------- начать исходящий звонок ---------- */
   const startCall = useCallback(
-    async (k: CallKind) => {
+    async (chat: ChatItem, k: CallKind) => {
       if (statusRef.current !== "idle") return;
-      const c = chatRef.current;
-      const peer = c.other;
-      if (!peer || c.isGroup || c.isSaved) return;
-      if (!isGlobalAdmin(meRef.current)) return;
+      const peer = chat.other;
+      if (!peer || chat.isGroup || chat.isSaved || !meRef.current) return;
       setError(null);
       setMuted(false);
       setCamOff(false);
+      rememberChat(chat);
       const callId = uuid();
       callIdRef.current = callId;
       kindRef.current = k;
       setKind(k);
+      setRole("caller");
       setStatus("outgoing");
       try {
         const stream = await acquireMedia(k);
         localStreamRef.current = stream;
         setLocalStream(stream);
-        const pc = new RTCPeerConnection();
+        const iceServers = await getIceServers();
+        callLog(
+          `ice servers: ${iceServers.map((s) => (Array.isArray(s.urls) ? s.urls.join(",") : s.urls)).join(" | ")}`,
+          "debug"
+        );
+        const pc = new RTCPeerConnection({ iceServers });
         pcRef.current = pc;
         pc.onicecandidate = (e) => {
           const cand = e.candidate;
           const id = callIdRef.current;
           if (!cand || !id) return;
-          sendSignal({ type: "call_candidate", callId: id, from: meRef.current.id, to: peer.id, candidate: cand.toJSON() });
+          const json = cand.toJSON();
+          callLog(
+            `ice candidate: type=${cand.type} protocol=${cand.protocol} address=${cand.address ?? ""}:${cand.port ?? ""}`,
+            "debug"
+          );
+          sendSignal({
+            type: "call_candidate",
+            callId: id,
+            chatId: chatIdRef.current ?? undefined,
+            from: meRef.current?.id ?? "",
+            to: peer.id,
+            candidate: json,
+          });
         };
-        pc.ontrack = (e) => setPeerStream(e.streams[0] ?? null);
+        pc.oniceconnectionstatechange = () => {
+          setIceState(pc.iceConnectionState);
+          callLog(`ice state: ${pc.iceConnectionState}`, "debug");
+        };
+        pc.ontrack = (e) => {
+          const stream = e.streams[0] ?? new MediaStream([e.track]);
+          callLog(
+            `track received: ${e.track.kind} streams=${e.streams.length} enabled=${e.track.enabled}`,
+            "debug"
+          );
+          e.track.enabled = true;
+          setPeerStream(stream);
+        };
+        pc.onicecandidateerror = (e) => {
+          const key = `${e.url ?? ""}:${e.errorCode}`;
+          if (iceErrorsRef.current.has(key)) return;
+          iceErrorsRef.current.add(key);
+          callLog(
+            `ice candidate error: ${e.errorCode} ${e.errorText ?? ""} url=${e.url ?? ""}`,
+            "warn"
+          );
+        };
         stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+        callLog(
+          `caller tracks added: ${pc.getSenders().map((s) => s.track?.kind ?? "none").join(", ")}`
+        );
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        sendSignal({ type: "call_offer", callId, from: meRef.current.id, to: peer.id, kind: k, sdp: offer.sdp ?? "" });
-      } catch {
+        sendSignal({
+          type: "call_offer",
+          callId,
+          chatId: chatIdRef.current ?? undefined,
+          from: meRef.current.id,
+          to: peer.id,
+          kind: k,
+          sdp: offer.sdp ?? "",
+        });
+      } catch (e) {
+        callLog(
+          `start failed: ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`,
+          "error"
+        );
         cleanup();
-        setError("Не удалось получить доступ к микрофону/камере. Проверьте разрешения в настройках браузера.");
+        const name = e instanceof Error ? e.name : "";
+        if (name === "InsecureContext") setError(INSECURE_CALL_HINT);
+        else if (name === "MediaUnavailable") {
+          setError("Этот браузер не поддерживает доступ к микрофону. Откройте сайт в Chrome или через приложение.");
+        } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+          setError("Разрешите доступ к микрофону в настройках приложения/браузера, затем попробуйте снова.");
+        } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+          setError("Микрофон не найден. Подключите устройство и попробуйте снова.");
+        } else {
+          setError("Не удалось запустить звонок. Проверьте разрешения на микрофон и камеру.");
+        }
       }
     },
-    [cleanup, sendSignal, setKind, setLocalStream, setPeerStream, setStatus]
+    [cleanup, rememberChat, sendSignal, setKind, setLocalStream, setPeerStream, setRole, setStatus]
   );
 
   /* ---------- принять входящий звонок ---------- */
   const acceptCall = useCallback(async () => {
-    if (statusRef.current !== "incoming") return;
+    if (statusRef.current !== "incoming") {
+      callLog(`accept skipped: status=${statusRef.current}`, "warn");
+      return;
+    }
     const inc = incomingRef.current;
-    if (!inc) return;
+    if (!inc) {
+      callLog("accept skipped: no incoming payload", "warn");
+      setError("Входящий звонок уже закрыт. Попробуйте позвонить заново.");
+      return;
+    }
+    callLog(`accept start: callId=${inc.callId} kind=${inc.kind}`);
+    setRole("otveter");
     setStatus("connecting");
     try {
       const stream = await acquireMedia(inc.kind);
+      callLog("accept media acquired");
       localStreamRef.current = stream;
       setLocalStream(stream);
-      const pc = new RTCPeerConnection();
+      const iceServers = await getIceServers();
+      callLog(
+        `ice servers: ${iceServers.map((s) => (Array.isArray(s.urls) ? s.urls.join(",") : s.urls)).join(" | ")}`,
+        "debug"
+      );
+      const pc = new RTCPeerConnection({ iceServers });
       pcRef.current = pc;
       pc.onicecandidate = (e) => {
         const cand = e.candidate;
         const id = callIdRef.current;
         if (!cand || !id) return;
-        sendSignal({ type: "call_candidate", callId: id, from: meRef.current.id, to: inc.from.id, candidate: cand.toJSON() });
+        const json = cand.toJSON();
+        callLog(
+          `ice candidate: type=${cand.type} protocol=${cand.protocol} address=${cand.address ?? ""}:${cand.port ?? ""}`,
+          "debug"
+        );
+        sendSignal({
+          type: "call_candidate",
+          callId: id,
+          chatId: chatIdRef.current ?? undefined,
+          from: meRef.current?.id ?? "",
+          to: inc.from.id,
+          candidate: json,
+        });
       };
-      pc.ontrack = (e) => setPeerStream(e.streams[0] ?? null);
+      pc.oniceconnectionstatechange = () => {
+        setIceState(pc.iceConnectionState);
+        callLog(`ice state: ${pc.iceConnectionState}`, "debug");
+      };
+      pc.ontrack = (e) => {
+        const stream = e.streams[0] ?? new MediaStream([e.track]);
+        callLog(
+          `track received: ${e.track.kind} streams=${e.streams.length} enabled=${e.track.enabled}`,
+          "debug"
+        );
+        e.track.enabled = true;
+        setPeerStream(stream);
+      };
+      pc.onicecandidateerror = (e) => {
+        callLog(
+          `ice candidate error: ${e.errorCode} ${e.errorText ?? ""} url=${e.url ?? ""}`,
+          "warn"
+        );
+      };
       stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+      callLog(
+        `otveter tracks added: ${pc.getSenders().map((s) => s.track?.kind ?? "none").join(", ")}`
+      );
       const pending = pendingOfferRef.current;
       if (!pending || pending.callId !== inc.callId) throw new Error("no pending offer");
+      callLog(`accept offer: sdpChars=${pending.sdp.length}`);
       await pc.setRemoteDescription({ type: "offer", sdp: pending.sdp });
+      callLog("accept remote description set");
       const queued = pendingCandidatesRef.current;
       pendingCandidatesRef.current = [];
       for (const c of queued) {
@@ -309,32 +909,85 @@ export function useCalls(chat: ChatItem, me: Profile) {
       }
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      sendSignal({ type: "call_answer", callId: inc.callId, from: meRef.current.id, to: inc.from.id, kind: inc.kind, sdp: answer.sdp ?? "" });
+      callLog(`accept answer ready: sdpChars=${answer.sdp?.length ?? 0}`);
+      // Сначала снимаем входящий экран на остальных устройствах получателя,
+      // чтобы их таймаут не отправил call_end и не сбросил активный звонок.
+      sendSignal({
+        type: "call_accepted",
+        callId: inc.callId,
+        chatId: chatIdRef.current ?? undefined,
+        from: meRef.current?.id ?? "",
+        to: inc.from.id,
+        kind: inc.kind,
+      });
+      sendSignal({
+        type: "call_answer",
+        callId: inc.callId,
+        chatId: chatIdRef.current ?? undefined,
+        from: meRef.current?.id ?? "",
+        to: inc.from.id,
+        kind: inc.kind,
+        sdp: answer.sdp ?? "",
+      });
+      callLog("accept answer sent, status active");
       setStatus("active");
-    } catch {
+    } catch (e) {
+      callLog(
+        `accept failed: ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`,
+        "error"
+      );
+      sendSignal({
+        type: "call_end",
+        callId: inc.callId,
+        chatId: chatIdRef.current ?? undefined,
+        from: meRef.current?.id ?? "",
+        to: inc.from.id,
+        kind: inc.kind,
+        reason: "error",
+      });
       cleanup();
       setIncoming(null);
+      const name = e instanceof Error ? e.name : "";
+      if (name === "InsecureContext") setError(INSECURE_CALL_HINT);
+      else setError("Не удалось принять звонок. Проверьте разрешения на микрофон и камеру.");
     }
-  }, [cleanup, sendSignal, setIncoming, setKind, setLocalStream, setPeerStream, setStatus]);
+  }, [cleanup, sendSignal, setIncoming, setLocalStream, setPeerStream, setRole, setStatus]);
+
+  acceptCallRef.current = () => void acceptCall();
 
   /** Отклонить входящий звонок. */
   const declineCall = useCallback(() => {
     if (statusRef.current !== "incoming") return;
     const inc = incomingRef.current;
     const callId = inc?.callId ?? callIdRef.current ?? "";
-    sendSignal({ type: "call_end", callId, from: meRef.current.id, to: peerIdRef.current, kind: kindRef.current });
+    sendSignal({
+      type: "call_end",
+      callId,
+      chatId: chatIdRef.current ?? undefined,
+      from: meRef.current?.id ?? "",
+      to: peerIdRef.current,
+      kind: kindRef.current,
+      reason: "decline",
+    });
     cleanup();
     setIncoming(null);
-  }, [cleanup, sendSignal]);
+  }, [cleanup, sendSignal, setIncoming]);
 
   /** Завершить/отменить звонок (вызов, отмена, сброс). */
   const endCall = useCallback(() => {
     if (statusRef.current === "idle") return;
-    const callId = callIdRef.current ?? "";
-    sendSignal({ type: "call_end", callId, from: meRef.current.id, to: peerIdRef.current, kind: kindRef.current });
+    sendSignal({
+      type: "call_end",
+      callId: callIdRef.current ?? "",
+      chatId: chatIdRef.current ?? undefined,
+      from: meRef.current?.id ?? "",
+      to: peerIdRef.current,
+      kind: kindRef.current,
+      reason: "end",
+    });
     cleanup();
     setIncoming(null);
-  }, [cleanup, sendSignal]);
+  }, [cleanup, sendSignal, setIncoming]);
 
   const toggleMute = useCallback(() => {
     const next = !muted;
@@ -352,36 +1005,31 @@ export function useCalls(chat: ChatItem, me: Profile) {
     });
   }, [camOff]);
 
+  const clearError = useCallback(() => setError(null), []);
+
   return {
     status,
     kind,
+    role,
     incoming,
+    peer: activeChat?.other ?? incoming?.from ?? null,
+    title: activeChat?.isGroup ? activeChat.title : null,
     peerStream,
     localStream,
     muted,
     camOff,
     elapsed,
     error,
+    iceState,
+    callStats,
     startCall,
     acceptCall,
     declineCall,
     endCall,
     toggleMute,
     toggleCamera,
+    clearError,
   };
 }
 
-/** Собеседник по id внутри чата (личный диалог — собеседник; группа — не используется для звонков). */
-function resolveProfile(chat: ChatItem, userId: string): Profile {
-  const found = chat.members.find((p) => p.id === userId);
-  const base = found ?? chat.other;
-  if (base) return base;
-  return {
-    id: userId,
-    username: userId,
-    nickname: "Звонок",
-    avatar_url: null,
-    bio: null,
-    created_at: "",
-  };
-}
+export type CallsApi = ReturnType<typeof useCalls>;

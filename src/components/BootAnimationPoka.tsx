@@ -8,7 +8,7 @@ const SHARDS = [1, 2, 3, 4];
 const OLD_LETTERS = "WinChat 7.0".split("");
 
 interface Props {
-  /** Приложение загружено — пора свести точки together. */
+  /** Приложение загружено — пора свести точки воедино. */
   ready: boolean;
   /** Первый запуск после обновления: точки крутятся чуть дольше. */
   long?: boolean;
@@ -16,9 +16,9 @@ interface Props {
 }
 
 /**
- * Заставка «Пока WinChat!».
- * Коротко крутятся точки → соединяются → появляются логотип и слово WinChat →
- * всё рассыпается → с неба прилетает логотип Cordy и дописывается слово Cordy.
+ * Заставка перехода WinChat 7.0 → Cordy 8.0.
+ * Коротко крутятся точки → соединяются → появляется WinChat 7.0 →
+ * всё рассыпается → прилетает логотип Cordy и дописывается Cordy 8.0.
  */
 export default function BootAnimationPoka({ ready, long = false, onDone }: Props) {
   const [phase, setPhase] = useState<Phase>("loading");
@@ -55,7 +55,7 @@ export default function BootAnimationPoka({ ready, long = false, onDone }: Props
       data-phase={phase}
       role="status"
       aria-live="polite"
-      aria-label="Пока WinChat!"
+      aria-label="WinChat 7.0 становится Cordy 8.0"
     >
       <div className="poka__glow" aria-hidden="true" />
 

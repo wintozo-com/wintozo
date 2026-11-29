@@ -45,6 +45,7 @@ import {
   readOobeUpdateKey,
 } from "./lib/oobe";
 import { navigate } from "./lib/router";
+import { installAndroidBackBridge, registerAndroidBack } from "./lib/androidBack";
 import { devLog } from "./lib/devLogs";
 import { APP_BRAND, isStoreApp, isYouOnlyApp } from "./lib/appVariant";
 import Auth from "./components/Auth";
@@ -310,6 +311,25 @@ export default function App() {
     }
   };
 
+  /* Аппаратная кнопка «Назад»: мост + приоритеты закрытия. */
+  useEffect(() => installAndroidBackBridge(), []);
+
+  /* OOBE обязательный: back не должен выкинуть пользователя из приветствия. */
+  useEffect(() => {
+    if (!(showInstallOobe || showUpdateOobe || oobeForceInstall || oobeForceUpdate)) return;
+    return registerAndroidBack(40, () => true);
+  }, [showInstallOobe, showUpdateOobe, oobeForceInstall, oobeForceUpdate]);
+
+  /* Фолбэк роутинга: из внутреннего экрана возвращаемся в чаты. */
+  useEffect(() => {
+    if (!isPhoneDevice()) return;
+    return registerAndroidBack(0, () => {
+      if (path === "/chats" || path === "/login" || path === "/") return false;
+      navigate("/chats");
+      return true;
+    });
+  }, [path]);
+
   useEffect(() => {
     try {
       // OOBE обновления показываем, пока пользователь не дошёл ключом
@@ -335,13 +355,13 @@ export default function App() {
   /* Долгий You-сплэш — один раз на версию приложения и ступень OOBE.
      Прямые OOBE-ссылки не «съедают» показ: им заставка не нужна. */
   useEffect(() => {
-    if (!longBoot || oobeForceInstall) return;
+    if (!longBoot || oobeForceInstall || oobeForceUpdate) return;
     try {
       localStorage.setItem(BOOT_LONG_VERSION_KEY, longBootToken());
     } catch {
       /* no-op */
     }
-  }, [longBoot, oobeForceInstall]);
+  }, [longBoot, oobeForceInstall, oobeForceUpdate]);
 
   /* Активировали тему You — предлагаем You-заставку (один раз). */
   useEffect(() => {

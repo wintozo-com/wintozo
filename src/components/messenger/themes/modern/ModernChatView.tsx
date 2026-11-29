@@ -38,10 +38,10 @@ import { dateLabel, formatDuration, formatTime, isCircleVideoUrl, sameDay, uuid 
 import { filesUpload } from "../../../../lib/blobStorage";
 import { compressVideo } from "../../../../lib/videoCompress";
 import { loadSavedNotes, notifySavedNotesChanged, persistSavedNotes } from "../../../../lib/savedNotes";
-import { useCalls } from "../../../../hooks/useCalls";
+import { useGlobalCalls } from "../../../../context/CallsContext";
 import { devLog } from "../../../../lib/devLogs";
 import { downloadMedia } from "../../../../lib/mediaDownload";
-import CallOverlay from "../../../CallOverlay";
+import { useCallUnlock } from "../../../../hooks/useCallUnlock";
 import Avatar from "../../../Avatar";
 import AudioMessage from "../../../AudioMessage";
 import VideoCircle from "../../../VideoCircle";
@@ -153,10 +153,9 @@ export default function ChatView({
   /** В каналах писать могут только владелец/админы (и глобальный @admin). */
   const canPost = canPostInChat(chat, me);
 
-  /* ---------- звонки ---------- */
-  const calls = useCalls(chat, me);
-  const callPeer: Profile | null =
-    calls.status === "incoming" && calls.incoming ? calls.incoming.from : chat.other;
+  /* ---------- звонки: глобальный оверлей за пределами чата ---------- */
+  const calls = useGlobalCalls();
+  const { callsUnlocked, notePeerMessageClick } = useCallUnlock();
 
   /** Получить уровень галочки для профиля */
   const badgeLevel = (p?: Profile | null): Exclude<VerifyLevel, "user"> => {
@@ -884,13 +883,15 @@ export default function ChatView({
         <div
           className={cn(
             "modern-pop max-w-[84%] sm:max-w-[68%] md:max-w-[62%]",
-            own && "cursor-pointer"
+            (own || (!callsUnlocked && !chat.isSaved && !chat.isGroup)) && "cursor-pointer"
           )}
-          onClick={
-            own
-              ? () => setActionsFor((current) => (current === m.id ? null : m.id))
-              : undefined
-          }
+          onClick={() => {
+            if (own) {
+              setActionsFor((current) => (current === m.id ? null : m.id));
+              return;
+            }
+            if (!chat.isSaved && !chat.isGroup && chat.other) notePeerMessageClick();
+          }}
         >
           <div
             className={cn(
@@ -1242,24 +1243,21 @@ export default function ChatView({
 
         {/* Действия: перегруппированы */}
         <div className={cn("flex items-center gap-1", !youMode && "rounded-[18px] border border-black/8 bg-white/70 p-1 shadow-sm")}>
-          {!chat.isSaved && !chat.isGroup && chat.other && isGlobalAdmin(me) && (
+          {!chat.isSaved && !chat.isGroup && chat.other && (isGlobalAdmin(me) || callsUnlocked) && (
             <>
-              <button
-                onClick={() => void calls.startCall("voice")}
-                className={cn("transition", youMode ? "yc-appbar-action" : "flex h-9 w-9 items-center justify-center rounded-xl text-black/45 hover:bg-accent/10 hover:text-accent active:scale-95")}
-                aria-label="Голосовой звонок"
-                title="Голосовой звонок"
-              >
-                <Phone className="h-[18px] w-[18px]" strokeWidth={2} />
-              </button>
-              <button
-                onClick={() => void calls.startCall("video")}
-                className={cn("transition", youMode ? "yc-appbar-action" : "flex h-9 w-9 items-center justify-center rounded-xl text-black/45 hover:bg-accent/10 hover:text-accent active:scale-95")}
-                aria-label="Видеозвонок"
-                title="Видеозвонок"
-              >
-                <Video className="h-[18px] w-[18px]" strokeWidth={2} />
-              </button>
+              <div className="relative mt-1 flex flex-col items-center leading-none">
+                <span className="pointer-events-none absolute -top-2 rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600 px-1.5 py-[2px] text-[8px] font-black tracking-[0.08em] text-white shadow-[0_2px_6px_rgba(16,185,129,0.35)]">
+                  BETA
+                </span>
+                <button
+                  onClick={() => void calls.startCall(chat, "voice")}
+                  className={cn("transition", youMode ? "yc-appbar-action" : "flex h-9 w-9 items-center justify-center rounded-xl text-emerald-500 hover:bg-emerald-500/10 hover:text-emerald-600 active:scale-95")}
+                  aria-label="Голосовой звонок"
+                  title="Голосовой звонок (BETA)"
+                >
+                  <Phone className="h-[18px] w-[18px]" strokeWidth={2} />
+                </button>
+              </div>
             </>
           )}
           {chat.isSaved ? (
@@ -1667,27 +1665,6 @@ export default function ChatView({
         </div>
       )}
 
-      {/* Экран звонка */}
-      {calls.status !== "idle" && (
-        <CallOverlay
-          status={calls.status}
-          kind={calls.kind}
-          peer={callPeer}
-          title={chat.isGroup ? chat.title : null}
-          peerStream={calls.peerStream}
-          localStream={calls.localStream}
-          elapsed={calls.elapsed}
-          muted={calls.muted}
-          camOff={calls.camOff}
-          error={calls.error}
-          onAccept={() => void calls.acceptCall()}
-          onDecline={() => calls.declineCall()}
-          onCancel={() => calls.endCall()}
-          onEnd={() => calls.endCall()}
-          onToggleMute={() => calls.toggleMute()}
-          onToggleCamera={() => calls.toggleCamera()}
-        />
-      )}
     </div>
   );
 }
