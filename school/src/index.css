@@ -1,0 +1,266 @@
+@import "tailwindcss";
+
+/* ---------- Дизайн-токены ---------- */
+:root {
+  --bg: #f2f0ff;
+  --surface: #ffffff;
+  --surface-2: #f5f3ff;
+  --ink: #1d1a3b;
+  --soft: #6b6890;
+  --faint: #a3a1c2;
+  --line: rgba(84, 70, 180, 0.1);
+  --line-strong: rgba(84, 70, 180, 0.22);
+  --glass: rgba(255, 255, 255, 0.78);
+  --shadow-card: 0 1px 2px rgba(60, 40, 160, 0.05), 0 12px 28px -12px rgba(60, 40, 160, 0.2);
+  --shadow-pop: 0 24px 60px -16px rgba(40, 20, 120, 0.35);
+  --danger: #f2415f;
+  --ok: #17b26a;
+  --a1: #7b5cff;
+  --a2: #c25cff;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0e0c22;
+  --surface: #1a1736;
+  --surface-2: #231f47;
+  --ink: #f3f1ff;
+  --soft: #a8a5cf;
+  --faint: #6c699a;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --glass: rgba(26, 23, 54, 0.8);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 30px -14px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 24px 60px -16px rgba(0, 0, 0, 0.7);
+  --danger: #ff6b86;
+  color-scheme: dark;
+}
+
+[data-accent="violet"] { --a1: #7b5cff; --a2: #c25cff; }
+[data-accent="ocean"] { --a1: #2f7bff; --a2: #1fc8e8; }
+[data-accent="sunset"] { --a1: #ff6a2b; --a2: #ff4d8d; }
+[data-accent="mint"] { --a1: #0f9f7d; --a2: #22c6c0; }
+[data-accent="berry"] { --a1: #d6247a; --a2: #ff6f9e; }
+
+@theme inline {
+  --font-display: "Unbounded", "Nunito", system-ui, sans-serif;
+  --font-sans: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-a1: var(--a1);
+  --color-a2: var(--a2);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+}
+
+/* ---------- База ---------- */
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+button { font-family: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+input, textarea { font-family: inherit; }
+::selection { background: color-mix(in srgb, var(--a1) 30%, transparent); }
+
+.app-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(620px 420px at 95% -6%, color-mix(in srgb, var(--a2) 30%, transparent), transparent 70%),
+    radial-gradient(540px 440px at -12% 8%, color-mix(in srgb, var(--a1) 24%, transparent), transparent 70%),
+    radial-gradient(520px 420px at 50% 112%, rgba(255, 150, 90, 0.16), transparent 70%),
+    var(--bg);
+}
+.app-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--a1) 22%, transparent) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 55%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 55%);
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ---------- Компоненты ---------- */
+.grad-accent {
+  background-image: linear-gradient(135deg, var(--a1), var(--a2));
+}
+.text-grad {
+  background-image: linear-gradient(135deg, var(--a1), var(--a2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  box-shadow: var(--shadow-card);
+}
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+}
+.glass-strong {
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+}
+.field {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1.5px solid transparent;
+  border-radius: 18px;
+  padding: 0.85rem 1rem;
+  color: var(--ink);
+  font-weight: 700;
+  outline: none;
+  transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
+}
+.field::placeholder { color: var(--faint); font-weight: 600; }
+.field:focus {
+  border-color: var(--a1);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--a1) 18%, transparent);
+}
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: #fff;
+  font-weight: 800;
+  border: 0;
+  border-radius: 18px;
+  padding: 0.95rem 1.4rem;
+  background-image: linear-gradient(135deg, var(--a1), var(--a2));
+  box-shadow: 0 14px 28px -12px color-mix(in srgb, var(--a1) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s, filter 0.2s;
+}
+.btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+.btn-primary:active:not(:disabled) { transform: scale(0.97); }
+.btn-primary:disabled { opacity: 0.55; box-shadow: none; }
+.btn-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 0;
+  border-radius: 16px;
+  padding: 0.7rem 1rem;
+  font-weight: 800;
+  color: var(--ink);
+  background: var(--surface-2);
+  transition: transform 0.15s, background 0.2s;
+}
+.btn-soft:hover:not(:disabled) { background: color-mix(in srgb, var(--a1) 12%, var(--surface-2)); }
+.btn-soft:active:not(:disabled) { transform: scale(0.96); }
+.tap { transition: transform 0.15s ease; }
+.tap:active { transform: scale(0.96); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--soft);
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  font-weight: 800;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  transition: all 0.18s;
+}
+.chip[data-on="true"] {
+  color: #fff;
+  border-color: transparent;
+  background-image: linear-gradient(135deg, var(--a1), var(--a2));
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--a1) 80%, transparent);
+}
+
+/* ---------- Анимации ---------- */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(2deg); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, -16px) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18) translateY(-3px); }
+  100% { transform: scale(1); }
+}
+
+.anim-rise { animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+.anim-fade { animation: fade 0.25s ease both; }
+.anim-sheet { animation: sheet-up 0.38s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.anim-pop { animation: pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.anim-float { animation: float 5s ease-in-out infinite; }
+.anim-spin { animation: spin 0.9s linear infinite; }
+.anim-bump { animation: bump 0.4s ease; }
+
+.skeleton {
+  background: linear-gradient(100deg, var(--surface-2) 30%, color-mix(in srgb, var(--a1) 10%, var(--surface-2)) 50%, var(--surface-2) 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  border-radius: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Адаптация под безопасные зоны телефона */
+.safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
