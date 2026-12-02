@@ -1,0 +1,40 @@
+﻿name: Refresh TURN credentials
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-turn
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install browser automation
+        run: |
+          npm install --no-save --package-lock=false playwright@latest
+          npx playwright install chromium --with-deps
+
+      - name: Generate fresh credentials
+        run: xvfb-run -a node scripts/refresh-turn.mjs
+
+      - name: Commit credentials
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cordy-turn-credentials.json
+          git diff --cached --quiet || git commit -m "chore: refresh TURN credentials"
+          git push

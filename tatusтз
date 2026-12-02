@@ -1,0 +1,89 @@
+[33m0b1836c[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m 800clo5
+[33mf133f04[m fix android call plugin build and remove github releases
+[33m4c52e77[m calls 8.0.0 stable closed beta
+[33m35be65d[m apk\
+[33mbd8d68f[m 8.0.0 closed beta 3
+[33m4e52eee[m cordy убил винчат 8.0 клосед бета2
+[33m32aba74[m cordy убил винчат 8.0 клосед бета
+[33mca6ce2a[m push apk 8
+[33m92121d8[m cordy убил винчат 8.0 клосед бета
+[33m014e131[m apk7.0.2
+[33mda9b490[m 7.0.2
+[33me9ade38[m 7.0.1
+[33mf293ea9[m WINCHAT 7.0.1
+[33m601948a[m lo
+[33ma79a2cd[m WinChat 7.0.0 Релиз !
+[33m2a8d203[m winchat 7.0.0 closed beta 6
+[33m2fa285b[m Merge branch 'main' of https://github.com/2015nikmayboroda2015-ship-it/wintozo
+[33me9b0a22[m 7.0.0-open-beta
+[33m25c52d7[m Merge pull request #1 from wintozo-com/arena/b805979f-wintozo
+[33m713082c[m Refresh winter theme and seasonal startup experience
+[33m89b035a[m 6.1.0 - Restore regular APK workflow
+[33m93de21c[m 6.1.0 - Add APK build workflow from WinChat_6xxx
+[33madfd3e4[m 6.1.0 - Build APK from WinChat_6xxx
+[33m531d263[m 6.1.0
+[33m91df17e[m 7.0.0-closed-beta-4
+[33m68ccf06[m merge origin/main: resolve conflicts in MessengerModern and ModernSettingsModal
+[33mc123b10[m 7.0.0-closed-beta-3
+[33m3ae6238[m WinChat 6.1.0
+[33mfabd441[m 7.0.0 closde
+[33mbfa345f[m 7.0.0-clo-be
+[33m507c39b[m 7.0.0-closed-beta
+[33mae4908e[m 6.0.2.release
+[33m9c1852a[m Откат .github/workflows до 41f189a
+[33m0bdbda2[m Откат .github/workflows до состояния коммита 3cbb2b6
+[33m82854ea[m 53
+[33mfd0e94c[m 6.0.2
+[33mf5a4271[m 6.0.2
+[33m69e1541[m 6.0.2
+[33m507fd4b[m 6.0.2
+[33m0e5a801[m 6.0.2
+[33m3cbb2b6[m Обновление 6.0.1- полномоштабное обновление
+[33m770fe47[m теперь точно релиз
+[33m5f48c30[m 6.0.0 РЕЛИЗ!
+[33mb33f0df[m WinChat 6.0.0
+[33mbc686e7[m boot 6.0.0
+[33mddb3b91[m android
+[33m83713d6[m 6.0.0 Beta Closed
+[33m4cdba23[m 6.0.0 beta
+[33md6ab1f3[m 6.0.0-beta
+[33m98b0376[m 6.0.0 beta
+[33mb7abe14[m 5.0 official release!
+[33m0b1480b[m WinChat 5.0.0 open beta, стикеры
+[33mea5e168[m 5.0.0: Liquid Glass OOBE redesign, button fixes and bug fixes
+[33m60201a3[m 5.0.0-release
+[33m1135d96[m 5.0.0 OOBE: отдельные страницы проверок с анимациями, шапка loho WinChat, шрифт Nunito, кнопки синие
+[33m41f189a[m 5.0.0 WinChat Glass v2 + OOBE (обновление/установка): Liquid Glass приветствия, бейджи возле ника
+[33m52a2138[m 4.0.1
+[33m17b76ec[m 4.0.0 Огромное релизное обновление!
+[33mfaa6778[m v 3.1.2
+[33ma61ebb8[m Update apk-android.yml
+[33m0baff0e[m v 3.1.1
+[33mb97b060[m Update create-keystore.yml
+[33ma9de11a[m Create create-keystore.yml
+[33m9168d27[m Create release-key.yml
+[33m877341e[m WinChat v3.1.0 WinChat You
+[33m08cee25[m Версия 3.0.0, память о wintozo, группы и тд
+[33ma156ebe[m wf
+[33mff5bac7[m 67 pokoyo reliz s wintozo pro 2
+[33m3c5d193[m 67 pokoyo reliz s wintozo pro
+[33ma700817[m feat: иконка приложения из Icon.png для Web, Android, Windows + удаление темы Полночь и кастомного цвета
+[33madd09b6[m Огромная обнова
+[33m02cae69[m Откат к коммиту 721b97d (до миграции на Upstash Blob)
+[33mc6808b0[m feat: migrate all file uploads (photos, voice, video, avatars) to Upstash Blob; Supabase now DB-only
+[33m721b97d[m feat: Android permissions (mic/camera) + Electron EXE workflow + admin terminal verify levels
+[33m77d9922[m first commit
+[33m5f4baf9[m first commit
+[33m3647882[m РЕЛИЗИК
+[33m56a53c1[m fix: _admin_id UUID type for RPC functions
+[33m36b28ee[m fix: use full path to sdkmanager
+[33m9a475d1[m fix: replace setup-android with manual SDK + yes licenses
+[33m3fc618b[m feat: add GitHub Actions workflow for Android APK build (Capacitor v7, Java 21)
+[33ma3d3541[m Релиз винтозо android3
+[33m92fe49a[m Релиз винтозо
+[33mb30f086[m Update apk-android.yml
+[33m032dbf9[m Релиз винтозо android
+[33m40d138c[m Релиз винтозо
+[33me204f7c[m Релиз винтозо
+[33m8cc54c0[m first commit
+[33m81b7ce9[m first commit

@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext";
 import Icon from "../components/Icons";
 import SubjectBadge, { Avatar } from "../components/SubjectBadge";
 import { EmptyArt, HeroArt } from "../components/Art";
 import LessonSheet from "../components/LessonSheet";
 import DayEditor from "../components/DayEditor";
+import BellSchedule from "../components/BellSchedule";
+import { bellStatus, breakLabel, breakMinutes, dayRange, lessonTime, statusText } from "../lib/bells";
 import {
   MONTHS_GEN,
   WEEKDAYS_FULL,
@@ -32,12 +34,29 @@ export default function Schedule({ onOpenAdmin }) {
   const [date, setDate] = useState(todayISO());
   const [lesson, setLesson] = useState(null);
   const [editor, setEditor] = useState(null);
+  const [now, setNow] = useState(() => new Date());
+
+  // Раз в полминуты обновляем «сейчас идёт ...», чтобы подсказка была живой
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   const today = todayISO();
   const rows = scheduleByDate[date] || [];
   const week = weekDays(date);
   const wd = weekdayIndex(date);
   const weekend = wd === 0 || wd === 6;
+  const range = dayRange(rows.length);
+
+  // Текущий урок/перемена — только для сегодняшнего дня и только если такой урок есть
+  const live = useMemo(() => {
+    if (!rows.length || date !== today) return null;
+    const st = bellStatus(now);
+    if (st.kind === "lesson" && st.no > rows.length) return null;
+    if (st.kind === "break" && st.no >= rows.length) return null;
+    return st;
+  }, [rows.length, date, today, now]);
 
   const hwCount = useMemo(() => {
     const m = {};
@@ -99,6 +118,11 @@ export default function Schedule({ onOpenAdmin }) {
           <span className="inline-flex items-center gap-1.5 rounded-2xl bg-white/20 px-3 py-2 text-sm font-extrabold backdrop-blur">
             <Icon name="homework" size={17} /> ДЗ: {dayHw}
           </span>
+          {range ? (
+            <span className="inline-flex items-center gap-1.5 rounded-2xl bg-white/20 px-3 py-2 text-sm font-extrabold tabular-nums backdrop-blur">
+              <Icon name="clock" size={17} /> {range.from}–{range.to}
+            </span>
+          ) : null}
           {isAdmin ? (
             <button
               onClick={() => setEditor({ date })}
@@ -157,9 +181,16 @@ export default function Schedule({ onOpenAdmin }) {
 
       {/* Уроки */}
       <section className="mt-6 px-5">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <h3 className="font-display text-base font-bold">Уроки</h3>
-          {rows.length > 0 ? <span className="text-xs font-extrabold text-soft">Нажми на урок, чтобы увидеть ДЗ</span> : null}
+          {live ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-a1/12 px-2.5 py-1 text-[11px] font-extrabold text-a1">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-a1" />
+              {statusText(live)}
+            </span>
+          ) : rows.length > 0 ? (
+            <span className="text-xs font-extrabold text-soft">Нажми на урок, чтобы увидеть ДЗ</span>
+          ) : null}
         </div>
 
         {dataError ? (
@@ -196,33 +227,79 @@ export default function Schedule({ onOpenAdmin }) {
             {rows.map((r, i) => {
               const s = subjectOf(r.subject);
               const n = hwCount[`${date}|${r.subject}`] || 0;
+              const no = i + 1;
+              const time = lessonTime(no);
+              const isCurrent = live?.kind === "lesson" && live.no === no;
+              const onBreak = live?.kind === "break" && live.no === no;
+              const hasBreak = no < rows.length && breakMinutes(no) > 0;
               return (
-                <li key={r.id} className="anim-rise flex gap-3 pb-3" style={{ "--d": `${i * 55}ms` }}>
-                  <div className="flex flex-col items-center">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface font-display text-sm font-bold text-a1 shadow-sm">
-                      {i + 1}
-                    </span>
-                    {i < rows.length - 1 ? <span className="mt-1.5 w-0.5 flex-1 rounded-full bg-gradient-to-b from-a1/35 to-a1/5" /> : null}
+                <li key={r.id} className="anim-rise" style={{ "--d": `${i * 55}ms` }}>
+                  <div className="flex gap-3">
+                    <div className="flex flex-col items-center">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border font-display text-sm font-bold ${
+                          isCurrent ? "border-a1/60 bg-a1/10 text-a1" : "border-line bg-surface text-a1 shadow-sm"
+                        }`}
+                      >
+                        {no}
+                      </span>
+                      {i < rows.length - 1 ? <span className="mt-1.5 w-0.5 flex-1 rounded-full bg-gradient-to-b from-a1/35 to-a1/5" /> : null}
+                    </div>
+                    <button
+                      onClick={() => setLesson({ date, subject: r.subject, no })}
+                      className="card tap flex min-w-0 flex-1 items-center gap-3 p-3 text-left"
+                      style={
+                        isCurrent
+                          ? {
+                              borderColor: "color-mix(in srgb, var(--a1) 45%, transparent)",
+                              boxShadow: "var(--shadow-card), 0 0 0 2px color-mix(in srgb, var(--a1) 22%, transparent)",
+                            }
+                          : undefined
+                      }
+                    >
+                      <SubjectBadge subject={s} size={54} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-display text-[0.95rem] font-bold">{r.subject}</span>
+                        {time ? (
+                          <span className="mt-0.5 flex items-center gap-1 text-xs font-extrabold text-soft">
+                            <Icon name="clock" size={13} stroke={2.2} className="shrink-0" />
+                            <span className="tabular-nums">{time}</span>
+                            {isCurrent ? (
+                              <span className="ml-1 rounded-full bg-a1/15 px-1.5 py-px text-[10px] font-black tracking-wide text-a1 uppercase">
+                                сейчас
+                              </span>
+                            ) : null}
+                          </span>
+                        ) : null}
+                        {n > 0 ? (
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-a1/12 px-2.5 py-0.5 text-xs font-extrabold text-a1">
+                            <Icon name="homework" size={14} stroke={2.2} /> ДЗ: {n}
+                          </span>
+                        ) : (
+                          <span className="mt-1 block text-xs font-bold text-faint">Домашки пока нет</span>
+                        )}
+                      </span>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface2 text-soft">
+                        <Icon name={n > 0 ? "chevR" : "plus"} size={18} stroke={2.2} />
+                      </span>
+                    </button>
                   </div>
-                  <button
-                    onClick={() => setLesson({ date, subject: r.subject })}
-                    className="card tap flex min-w-0 flex-1 items-center gap-3 p-3 text-left"
-                  >
-                    <SubjectBadge subject={s} size={54} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-display text-[0.95rem] font-bold">{r.subject}</span>
-                      {n > 0 ? (
-                        <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-a1/12 px-2.5 py-0.5 text-xs font-extrabold text-a1">
-                          <Icon name="homework" size={14} stroke={2.2} /> ДЗ: {n}
-                        </span>
-                      ) : (
-                        <span className="mt-1 block text-xs font-bold text-faint">Домашки пока нет</span>
-                      )}
-                    </span>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface2 text-soft">
-                      <Icon name={n > 0 ? "chevR" : "plus"} size={18} stroke={2.2} />
-                    </span>
-                  </button>
+                  {hasBreak ? (
+                    <div className="flex items-center gap-2 py-2 pl-12">
+                      <span className={`inline-flex items-center gap-1 text-[11px] font-extrabold ${onBreak ? "text-a1" : "text-faint"}`}>
+                        <Icon name="clock" size={12} stroke={2.4} />
+                        {breakLabel(no)}
+                        {onBreak ? (
+                          <span className="rounded-full bg-a1/15 px-1.5 py-px text-[10px] font-black tracking-wide uppercase">
+                            сейчас
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className={`h-px flex-1 ${onBreak ? "bg-a1/25" : "bg-line"}`} />
+                    </div>
+                  ) : i < rows.length - 1 ? (
+                    <div className="h-3" />
+                  ) : null}
                 </li>
               );
             })}
@@ -230,7 +307,9 @@ export default function Schedule({ onOpenAdmin }) {
         )}
       </section>
 
-      <LessonSheet date={lesson?.date} subject={lesson?.subject} onClose={() => setLesson(null)} />
+      <BellSchedule live={live} />
+
+      <LessonSheet date={lesson?.date} subject={lesson?.subject} no={lesson?.no} onClose={() => setLesson(null)} />
       <DayEditor open={!!editor} initialDate={editor?.date} onClose={() => setEditor(null)} />
     </div>
   );

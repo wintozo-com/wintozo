@@ -8,6 +8,7 @@ import LessonCreator from "./LessonCreator";
 import { toast } from "./Toast";
 import { useConfirm } from "./Confirm";
 import { addDays, todayISO, weekdayIndex } from "../lib/dates";
+import { lessonTime } from "../lib/bells";
 
 const MAX_LESSONS = 12;
 
@@ -128,13 +129,24 @@ function Inner({ initialDate, onClose }) {
               <ol className="space-y-2">
                 {picked.map((t, i) => {
                   const s = subjectOf(t);
+                  const time = lessonTime(i + 1);
                   return (
                     <li key={`${t}-${i}`} className="anim-pop flex items-center gap-3 rounded-[22px] bg-surface2 py-2 pr-2 pl-3">
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface font-display text-xs font-bold text-a1">
                         {i + 1}
                       </span>
                       <SubjectBadge subject={s} size={38} />
-                      <span className="min-w-0 flex-1 truncate font-extrabold">{t}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-extrabold">{t}</span>
+                        {time ? (
+                          <span className="flex items-center gap-1 text-[11px] font-extrabold text-soft">
+                            <Icon name="clock" size={12} stroke={2.4} className="shrink-0" />
+                            <span className="tabular-nums">{time}</span>
+                          </span>
+                        ) : (
+                          <span className="block text-[11px] font-bold text-faint">звонка нет</span>
+                        )}
+                      </span>
                       <div className="flex shrink-0 items-center">
                         <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="Выше" className="tap flex h-9 w-8 items-center justify-center text-soft disabled:opacity-25">
                           <Icon name="chevU" size={20} />

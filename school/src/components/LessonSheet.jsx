@@ -8,8 +8,9 @@ import { EmptyArt } from "./Art";
 import { toast } from "./Toast";
 import { useConfirm } from "./Confirm";
 import { fullDate, plural } from "../lib/dates";
+import { lessonTime } from "../lib/bells";
 
-function Inner({ date, subject, onClose }) {
+function Inner({ date, subject, no, onClose }) {
   const { homework, subjectOf, addHomework, deleteHomework } = useApp();
   const [task, setTask] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,7 +46,7 @@ function Inner({ date, subject, onClose }) {
 
   return (
     <>
-      <Sheet open onClose={onClose} title={subject} subtitle={fullDate(date)}>
+      <Sheet open onClose={onClose} title={subject} subtitle={[fullDate(date), lessonTime(no)].filter(Boolean).join(" · ")}>
         <div
           className="relative overflow-hidden rounded-[26px] p-4 text-white"
           style={{ backgroundImage: `linear-gradient(135deg, ${s.from}, ${s.to})`, boxShadow: `0 18px 32px -18px ${s.to}` }}
@@ -99,6 +100,6 @@ function Inner({ date, subject, onClose }) {
   );
 }
 
-export default function LessonSheet({ date, subject, onClose }) {
-  return subject ? <Inner key={`${date}-${subject}`} date={date} subject={subject} onClose={onClose} /> : null;
+export default function LessonSheet({ date, subject, no, onClose }) {
+  return subject ? <Inner key={`${date}-${subject}`} date={date} subject={subject} no={no} onClose={onClose} /> : null;
 }

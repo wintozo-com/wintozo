@@ -3453,3 +3453,199 @@ html.ny-dark .messenger-modern .modern-chat-surface .modern-skeleton { backgroun
 
 /* Тёмная новогодняя тема: цветовая схема переходит в тёмную вместе с палитрой. */
 html.ny-dark.theme-newyear { color-scheme: dark; }
+
+/* ---------- Per-theme call overlays ---------- */
+.cordy-call {
+  --call-fg: #ffffff;
+  --call-fg-muted: rgba(255,255,255,.58);
+  --call-fg-soft: rgba(255,255,255,.38);
+  --call-panel: rgba(255,255,255,.07);
+  --call-panel-border: rgba(255,255,255,.1);
+  --call-accent: #38bdf8;
+  --call-accent-soft: rgba(56,189,248,.14);
+  --call-ok: #34d399;
+  --call-danger-a: #f87171;
+  --call-danger-b: #dc2626;
+  --call-log-bg: rgba(0,0,0,.72);
+  --call-log-fg: rgba(255,255,255,.92);
+  color: var(--call-fg);
+}
+.cordy-call .cordy-call-bg {
+  background:
+    radial-gradient(circle at 50% 18%, rgba(96,165,250,0.18), transparent 38%),
+    radial-gradient(circle at 50% 90%, rgba(52,211,153,0.12), transparent 42%),
+    #070b18;
+}
+.cordy-call .cordy-call-title,
+.cordy-call .cordy-call-duration { color: var(--call-fg); }
+.cordy-call .cordy-call-subtitle,
+.cordy-call .cordy-call-hint,
+.cordy-call .cordy-call-stats p { color: var(--call-fg-muted); }
+.cordy-call .cordy-call-pill {
+  border-color: var(--call-panel-border);
+  background: var(--call-panel);
+  color: var(--call-fg-muted);
+  backdrop-filter: blur(14px);
+}
+.cordy-call .cordy-call-pill-active {
+  border-color: color-mix(in srgb, var(--call-ok) 30%, transparent);
+  background: color-mix(in srgb, var(--call-ok) 12%, transparent);
+  color: var(--call-ok);
+}
+.cordy-call .cordy-call-avatar-ring { border-color: color-mix(in srgb, var(--call-fg) 10%, transparent); }
+.cordy-call .cordy-call-avatar-pulse { background: color-mix(in srgb, var(--call-accent) 12%, transparent); }
+.cordy-call .cordy-call-spinner { color: color-mix(in srgb, var(--call-accent) 75%, white); }
+.cordy-call .cordy-call-btn-end {
+  background: linear-gradient(135deg, var(--call-danger-a), var(--call-danger-b)) !important;
+  color: #fff !important;
+  border: 0 !important;
+}
+.cordy-call .cordy-call-btn-accept {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--call-ok) 78%, white), var(--call-ok)) !important;
+  color: #062016 !important;
+  border: 0 !important;
+}
+.cordy-call .cordy-call-btn-mute,
+.cordy-call .cordy-call-btn-ghost {
+  border-color: var(--call-panel-border) !important;
+  background: var(--call-panel) !important;
+  color: var(--call-fg) !important;
+  backdrop-filter: blur(14px);
+}
+.cordy-call .cordy-call-mic-bar.bg-emerald-400 { background: var(--call-ok) !important; }
+.cordy-call .cordy-call-mic-bar.bg-white\/15 { background: color-mix(in srgb, var(--call-fg) 14%, transparent) !important; }
+.cordy-call .cordy-call-log {
+  background: var(--call-log-bg) !important;
+  color: var(--call-log-fg) !important;
+  border: 1px solid var(--call-panel-border);
+  backdrop-filter: blur(12px);
+}
+
+/* Material You */
+.cordy-call[data-call-theme="material-you"] {
+  --call-fg: var(--you-on-surface, #1d1233);
+  --call-fg-muted: var(--you-on-surface-variant, #54406f);
+  --call-fg-soft: color-mix(in srgb, var(--you-on-surface-variant, #54406f) 70%, transparent);
+  --call-panel: color-mix(in srgb, var(--you-surface-high, #e3d5ff) 72%, white);
+  --call-panel-border: color-mix(in srgb, var(--you-outline-variant, #d6c4ec) 75%, transparent);
+  --call-accent: var(--you-primary, #7c4dff);
+  --call-accent-soft: var(--you-primary-container, #e4d7ff);
+  --call-ok: var(--you-tertiary, #4d8f2f);
+  --call-danger-a: #ff897d;
+  --call-danger-b: #d84c4c;
+  --call-log-bg: color-mix(in srgb, var(--you-surface-highest, #dbc9ff) 88%, white);
+  --call-log-fg: var(--you-on-surface, #1d1233);
+}
+.cordy-call[data-call-theme="material-you"] .cordy-call-bg {
+  background:
+    radial-gradient(ellipse 55% 42% at 10% 0%, color-mix(in srgb, var(--you-primary, #7c4dff) 35%, transparent), transparent 62%),
+    radial-gradient(ellipse 45% 40% at 90% 12%, color-mix(in srgb, var(--you-secondary, #ff7a6b) 28%, transparent), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 50% 100%, color-mix(in srgb, var(--you-tertiary, #a8e06a) 24%, transparent), transparent 62%),
+    linear-gradient(180deg, var(--you-surface-low, #f7f0ff), var(--you-surface, #efe5ff));
+}
+.cordy-call[data-call-theme="material-you"] .cordy-call-content {
+  width: min(100%, 28rem);
+  padding: 2rem 1.5rem;
+  border-radius: var(--you-r-lg, 32px);
+  background: color-mix(in srgb, var(--you-surface-low, #f7f0ff) 82%, white);
+  border: 1px solid color-mix(in srgb, var(--you-outline-variant, #d6c4ec) 65%, transparent);
+  box-shadow: 0 24px 60px -24px color-mix(in srgb, var(--you-primary, #7c4dff) 30%, transparent);
+}
+.cordy-call[data-call-theme="material-you"] .cordy-call-btn { border-radius: var(--you-r, 24px); }
+.cordy-call[data-call-theme="material-you"] .cordy-call-pill { border-radius: 999px; }
+
+/* Glass */
+.cordy-call[data-call-theme="glass"] {
+  --call-fg: #1a2434;
+  --call-fg-muted: rgba(26,36,52,.62);
+  --call-fg-soft: rgba(26,36,52,.42);
+  --call-panel: rgba(255,255,255,.45);
+  --call-panel-border: rgba(255,255,255,.72);
+  --call-accent: #4c7bff;
+  --call-ok: #2e9f7a;
+  --call-log-bg: rgba(255,255,255,.5);
+  --call-log-fg: #1a2434;
+}
+.cordy-call[data-call-theme="glass"] .cordy-call-bg {
+  background:
+    radial-gradient(ellipse 55% 42% at 4% -4%, rgba(111,163,255,.58) 0%, transparent 56%),
+    radial-gradient(ellipse 50% 44% at 98% 2%, rgba(185,144,255,.5) 0%, transparent 58%),
+    radial-gradient(ellipse 62% 52% at 104% 78%, rgba(79,224,198,.44) 0%, transparent 58%),
+    radial-gradient(ellipse 60% 46% at -6% 88%, rgba(255,181,230,.46) 0%, transparent 58%),
+    linear-gradient(168deg, #e3eaf6 0%, #d2dcef 38%, #d8e1f2 64%, #c8d3ea 100%);
+}
+.cordy-call[data-call-theme="glass"] .cordy-call-content,
+.cordy-call[data-call-theme="glass"] .cordy-call-pill,
+.cordy-call[data-call-theme="glass"] .cordy-call-btn-mute,
+.cordy-call[data-call-theme="glass"] .cordy-call-btn-ghost,
+.cordy-call[data-call-theme="glass"] .cordy-call-log {
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+}
+.cordy-call[data-call-theme="glass"] .cordy-call-content {
+  width: min(100%, 28rem);
+  padding: 2rem 1.5rem;
+  border-radius: 40px;
+  background: rgba(255,255,255,.38);
+  border: 1px solid rgba(255,255,255,.75);
+  box-shadow: 0 24px 70px -30px rgba(34,64,130,.35), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.cordy-call[data-call-theme="glass"] .cordy-call-btn { border-radius: 999px; }
+
+/* New Year / Classic */
+.cordy-call[data-call-theme="new-year"] {
+  --call-fg: #0d3452;
+  --call-fg-muted: rgba(13,52,82,.65);
+  --call-panel: rgba(255,255,255,.52);
+  --call-panel-border: rgba(255,255,255,.85);
+  --call-accent: #1f7fb8;
+  --call-ok: #2f9b7a;
+  --call-log-bg: rgba(255,255,255,.56);
+  --call-log-fg: #0d3452;
+}
+.cordy-call[data-call-theme="new-year"] .cordy-call-bg {
+  background:
+    radial-gradient(ellipse 55% 42% at 4% -4%, #bfe8ff 0%, transparent 56%),
+    radial-gradient(ellipse 50% 44% at 98% 2%, #ffe0ac 0%, transparent 58%),
+    radial-gradient(ellipse 62% 52% at 104% 78%, #a8e6cf 0%, transparent 58%),
+    radial-gradient(ellipse 60% 46% at -6% 88%, #ffc9d8 0%, transparent 58%),
+    linear-gradient(168deg, #f4fbff 0%, #e4f3ff 38%, #fff5e6 64%, #e7f4ff 100%);
+}
+.cordy-call[data-call-theme="new-year"] .cordy-call-content {
+  width: min(100%, 28rem);
+  padding: 2rem 1.5rem;
+  border-radius: 34px;
+  background: rgba(255,255,255,.42);
+  border: 1px solid rgba(255,255,255,.82);
+  box-shadow: 0 24px 60px -28px rgba(31,127,184,.28);
+  backdrop-filter: blur(18px);
+}
+
+/* Color palettes */
+.cordy-call[data-call-theme="ocean"] { --call-accent:#22d3ee; --call-ok:#34d399; --call-panel:rgba(14,59,82,.42); --call-panel-border:rgba(125,211,252,.22); }
+.cordy-call[data-call-theme="ocean"] .cordy-call-bg { background: radial-gradient(circle at 50% 18%, rgba(34,211,238,.2), transparent 38%), radial-gradient(circle at 50% 90%, rgba(14,116,144,.22), transparent 45%), linear-gradient(180deg,#082f49,#031525); }
+.cordy-call[data-call-theme="sunset"] { --call-accent:#fb923c; --call-ok:#fbbf24; --call-panel:rgba(88,28,20,.34); --call-panel-border:rgba(251,146,60,.22); }
+.cordy-call[data-call-theme="sunset"] .cordy-call-bg { background: radial-gradient(circle at 30% 15%, rgba(251,146,60,.24), transparent 40%), radial-gradient(circle at 70% 85%, rgba(236,72,153,.18), transparent 45%), linear-gradient(180deg,#431407,#1c0a05); }
+.cordy-call[data-call-theme="emerald"] { --call-accent:#34d399; --call-ok:#6ee7b7; --call-panel:rgba(6,78,59,.34); --call-panel-border:rgba(52,211,153,.22); }
+.cordy-call[data-call-theme="emerald"] .cordy-call-bg { background: radial-gradient(circle at 50% 18%, rgba(52,211,153,.2), transparent 38%), radial-gradient(circle at 50% 90%, rgba(16,185,129,.14), transparent 45%), linear-gradient(180deg,#052e2b,#021713); }
+.cordy-call[data-call-theme="rose"] { --call-accent:#fb7185; --call-ok:#fda4af; --call-panel:rgba(88,28,53,.34); --call-panel-border:rgba(251,113,133,.22); }
+.cordy-call[data-call-theme="rose"] .cordy-call-bg { background: radial-gradient(circle at 50% 18%, rgba(251,113,133,.2), transparent 38%), radial-gradient(circle at 50% 90%, rgba(244,114,182,.14), transparent 45%), linear-gradient(180deg,#4a1230,#1f0715); }
+.cordy-call[data-call-theme="midnight-gold"] { --call-accent:#d4af37; --call-ok:#f0cf65; --call-panel:rgba(74,58,20,.3); --call-panel-border:rgba(212,175,55,.24); }
+.cordy-call[data-call-theme="midnight-gold"] .cordy-call-bg { background: radial-gradient(circle at 50% 18%, rgba(212,175,55,.18), transparent 38%), radial-gradient(circle at 50% 90%, rgba(184,134,11,.12), transparent 45%), linear-gradient(180deg,#1d1607,#0d0903); }
+.cordy-call[data-call-theme="neon-aurora"] { --call-accent:#00d68f; --call-ok:#7cf7c2; --call-panel:rgba(7,60,45,.34); --call-panel-border:rgba(0,214,143,.22); }
+.cordy-call[data-call-theme="neon-aurora"] .cordy-call-bg { background: radial-gradient(circle at 35% 18%, rgba(0,214,143,.2), transparent 38%), radial-gradient(circle at 70% 85%, rgba(0,147,255,.16), transparent 45%), linear-gradient(180deg,#041b16,#020c0a); }
+.cordy-call[data-call-theme="royal-purple"] { --call-accent:#a78bfa; --call-ok:#c4b5fd; --call-panel:rgba(59,33,99,.34); --call-panel-border:rgba(167,139,250,.22); }
+.cordy-call[data-call-theme="royal-purple"] .cordy-call-bg { background: radial-gradient(circle at 50% 18%, rgba(167,139,250,.22), transparent 38%), radial-gradient(circle at 50% 90%, rgba(236,72,153,.12), transparent 45%), linear-gradient(180deg,#24123f,#12081f); }
+
+.cordy-call .cordy-call-log {
+  margin: 12px;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px -18px rgba(0,0,0,.45);
+}
+.cordy-call[data-call-theme="material-you"] .cordy-call-log,
+.cordy-call[data-call-theme="glass"] .cordy-call-log,
+.cordy-call[data-call-theme="new-year"] .cordy-call-log {
+  margin: 14px;
+  bottom: 0;
+  left: 0;
+}

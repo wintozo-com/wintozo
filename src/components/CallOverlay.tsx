@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Mic, MicOff, Phone, PhoneOff } from "lucide-react";
 import Avatar from "./Avatar";
+import CallLogOverlay from "./CallLogOverlay";
 import { chatSeed, type Profile } from "../lib/supabase";
+import { getCurrentTheme } from "../lib/themes";
 import { formatDuration } from "../lib/utils";
 import { cn } from "../utils/cn";
 import type { CallRole, CallStatus } from "../hooks/useCalls";
@@ -26,6 +28,62 @@ interface Props {
   onToggleMute: () => void;
 }
 
+type CallThemeId =
+  | "material-you"
+  | "glass"
+  | "new-year"
+  | "ocean"
+  | "sunset"
+  | "emerald"
+  | "rose"
+  | "midnight-gold"
+  | "neon-aurora"
+  | "royal-purple"
+  | "default";
+
+function resolveCallTheme(id: string | undefined): CallThemeId {
+  if (id === "material-you") return "material-you";
+  if (id === "glass") return "glass";
+  if (id === "ink-blue" || id === "new-year") return "new-year";
+  if (id === "ocean") return "ocean";
+  if (id === "sunset") return "sunset";
+  if (id === "emerald") return "emerald";
+  if (id === "rose") return "rose";
+  if (id === "midnight-gold") return "midnight-gold";
+  if (id === "neon-aurora") return "neon-aurora";
+  if (id === "royal-purple") return "royal-purple";
+  return "default";
+}
+
+function useCallTheme(): CallThemeId {
+  const [theme, setTheme] = useState<CallThemeId>(() => {
+    try {
+      return resolveCallTheme((getCurrentTheme() as { id?: string }).id);
+    } catch {
+      return "default";
+    }
+  });
+
+  useEffect(() => {
+    const sync = () => {
+      try {
+        setTheme(resolveCallTheme((getCurrentTheme() as { id?: string }).id));
+      } catch {
+        /* no-op */
+      }
+    };
+    sync();
+    window.addEventListener("winchat-theme-change", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("winchat-theme-change", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  return theme;
+}
+
 const CALL_GRADIENT =
   "radial-gradient(circle at 50% 18%, rgba(96,165,250,0.18), transparent 38%), radial-gradient(circle at 50% 90%, rgba(52,211,153,0.12), transparent 42%), #070b18";
 
@@ -45,9 +103,9 @@ function CallAvatar({ peer }: { peer: Profile | null }) {
       })
     : "cordy";
   return (
-    <div className="relative flex h-44 w-44 items-center justify-center sm:h-52 sm:w-52">
-      <span className="absolute inset-[-18px] rounded-full border border-white/[0.06]" />
-      <span className="absolute inset-[-8px] animate-pulse rounded-full bg-sky-400/[0.07]" />
+    <div className="cordy-call-avatar relative flex h-44 w-44 items-center justify-center sm:h-52 sm:w-52">
+      <span className="cordy-call-avatar-ring absolute inset-[-18px] rounded-full border border-white/[0.06]" />
+      <span className="cordy-call-avatar-pulse absolute inset-[-8px] animate-pulse rounded-full bg-sky-400/[0.07]" />
       <Avatar profile={peer} name={peer?.nickname} avatarUrl={peer?.avatar_url} seed={seed} size="xl" online={null} />
     </div>
   );
@@ -57,9 +115,9 @@ function StatusPill({ children, tone = "muted" }: { children: React.ReactNode; t
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold tracking-wide",
+        "cordy-call-pill inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold tracking-wide",
         tone === "active"
-          ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
+          ? "cordy-call-pill-active border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
           : "border-white/10 bg-white/[0.06] text-white/60"
       )}
     >
@@ -69,14 +127,23 @@ function StatusPill({ children, tone = "muted" }: { children: React.ReactNode; t
 }
 
 /** Аккуратный общий фон и карточка звонка. */
-function CallShell({ children }: { children: React.ReactNode }) {
+function CallShell({
+  children,
+  theme,
+}: {
+  children: React.ReactNode;
+  theme: CallThemeId;
+}) {
   return (
     <div
-      className="animate-call-in fixed inset-0 z-[130] flex items-center justify-center overflow-hidden px-6 text-white"
-      style={{ background: CALL_GRADIENT }}
+      data-call-theme={theme}
+      className="cordy-call animate-call-in fixed inset-0 z-[130] flex items-center justify-center overflow-hidden px-6 text-white"
+      style={theme === "default" ? { background: CALL_GRADIENT } : undefined}
     >
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-white/[0.04] to-transparent" />
-      <div className="relative flex h-full w-full max-w-md flex-col items-center justify-center gap-7 py-[max(24px,env(safe-area-inset-top))]">
+      <div className="cordy-call-bg pointer-events-none absolute inset-0" aria-hidden />
+      <div className="cordy-call-glow pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-white/[0.04] to-transparent" />
+      <CallLogOverlay />
+      <div className="cordy-call-content relative flex h-full w-full max-w-md flex-col items-center justify-center gap-7 py-[max(24px,env(safe-area-inset-top))]">
         {children}
       </div>
     </div>
@@ -103,6 +170,7 @@ export default function CallOverlay({
   onToggleMute,
 }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const theme = useCallTheme();
 
   useEffect(() => {
     const el = audioRef.current;
@@ -169,7 +237,7 @@ export default function CallOverlay({
   const endBtn = (
     <button
       onClick={onEnd}
-      className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-red-600 text-white shadow-[0_10px_30px_rgba(239,68,68,0.35)] transition hover:brightness-110 active:scale-95"
+      className="cordy-call-btn cordy-call-btn-end flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-red-600 text-white shadow-[0_10px_30px_rgba(239,68,68,0.35)] transition hover:brightness-110 active:scale-95"
       aria-label="Завершить звонок"
     >
       <PhoneOff className="h-6 w-6" />
@@ -179,7 +247,7 @@ export default function CallOverlay({
     <button
       onClick={onToggleMute}
       className={cn(
-        "flex h-16 w-16 items-center justify-center rounded-full border transition active:scale-95",
+        "cordy-call-btn cordy-call-btn-mute flex h-16 w-16 items-center justify-center rounded-full border transition active:scale-95",
         muted
           ? "border-white/20 bg-white/15 text-white"
           : "border-white/10 bg-white/[0.07] text-white/80 hover:bg-white/[0.12]"
@@ -192,57 +260,57 @@ export default function CallOverlay({
 
   if (status === "incoming") {
     return (
-      <CallShell>
+      <CallShell theme={theme}>
         <StatusPill tone="active">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
           Входящий · otveter
         </StatusPill>
         <CallAvatar peer={peer} />
         <div className="text-center">
-          <p className="text-[28px] font-extrabold tracking-tight text-white">{displayName}</p>
-          <p className="mt-1 text-sm font-semibold text-white/55">{subtitle}</p>
+          <p className="cordy-call-title text-[28px] font-extrabold tracking-tight text-white">{displayName}</p>
+          <p className="cordy-call-subtitle mt-1 text-sm font-semibold text-white/55">{subtitle}</p>
         </div>
-        <div className="flex items-center gap-5">
+        <div className="cordy-call-actions flex items-center gap-5">
           <button
             onClick={onDecline}
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-red-600 text-white shadow-[0_10px_30px_rgba(239,68,68,0.35)] transition hover:brightness-110 active:scale-95"
+            className="cordy-call-btn cordy-call-btn-end flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-red-600 text-white shadow-[0_10px_30px_rgba(239,68,68,0.35)] transition hover:brightness-110 active:scale-95"
             aria-label="Отклонить звонок"
           >
             <PhoneOff className="h-6 w-6" />
           </button>
           <button
             onClick={onAccept}
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_10px_30px_rgba(16,185,129,0.35)] transition hover:brightness-110 active:scale-95"
+            className="cordy-call-btn cordy-call-btn-accept flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_10px_30px_rgba(16,185,129,0.35)] transition hover:brightness-110 active:scale-95"
             aria-label="Принять звонок"
           >
             <Phone className="h-6 w-6" />
           </button>
         </div>
-        <p className="text-[11px] font-semibold text-white/35">Нажмите зелёную кнопку, чтобы ответить</p>
+        <p className="cordy-call-hint text-[11px] font-semibold text-white/35">Нажмите зелёную кнопку, чтобы ответить</p>
       </CallShell>
     );
   }
 
   if (status === "outgoing" || status === "connecting") {
     return (
-      <CallShell>
+      <CallShell theme={theme}>
         <StatusPill>
           <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
           {status === "outgoing" ? "Исходящий · caller" : "Подключение"}
         </StatusPill>
         <CallAvatar peer={peer} />
         <div className="text-center">
-          <p className="text-[26px] font-extrabold tracking-tight text-white">
+          <p className="cordy-call-title text-[26px] font-extrabold tracking-tight text-white">
             {status === "outgoing" ? displayName : "Соединяем…"}
           </p>
-          <p className="mt-1 text-sm font-semibold text-white/55">
+          <p className="cordy-call-subtitle mt-1 text-sm font-semibold text-white/55">
             {status === "outgoing" ? "Ожидаем ответа" : "Настраиваем соединение"}
           </p>
         </div>
-        <LoaderCircle className="h-9 w-9 animate-spin text-sky-300/70" />
+        <LoaderCircle className="cordy-call-spinner h-9 w-9 animate-spin text-sky-300/70" />
         <button
           onClick={onCancel}
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-red-600 text-white shadow-[0_10px_30px_rgba(239,68,68,0.35)] transition hover:brightness-110 active:scale-95"
+          className="cordy-call-btn cordy-call-btn-end flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-400 to-red-600 text-white shadow-[0_10px_30px_rgba(239,68,68,0.35)] transition hover:brightness-110 active:scale-95"
           aria-label="Отменить звонок"
         >
           <PhoneOff className="h-6 w-6" />
@@ -253,22 +321,22 @@ export default function CallOverlay({
 
   if (status === "active") {
     return (
-      <CallShell>
+      <CallShell theme={theme}>
         <audio ref={audioRef} autoPlay playsInline />
         <StatusPill tone="active">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
           На связи · {role === "caller" ? "caller" : "otveter"}
         </StatusPill>
         <CallAvatar peer={peer} />
-        <p className="text-center text-[28px] font-extrabold tracking-tight text-white">{displayName}</p>
-        <p className="-mt-4 font-mono text-5xl font-bold tabular-nums text-white/95">{formatDuration(elapsed)}</p>
-        <div className="-mt-4 flex flex-col items-center gap-2">
-          <div className="flex items-center gap-1" aria-label="Уровень микрофона">
+        <p className="cordy-call-title text-center text-[28px] font-extrabold tracking-tight text-white">{displayName}</p>
+        <p className="cordy-call-duration -mt-4 font-mono text-5xl font-bold tabular-nums text-white/95">{formatDuration(elapsed)}</p>
+        <div className="cordy-call-stats -mt-4 flex flex-col items-center gap-2">
+          <div className="cordy-call-mic flex items-center gap-1" aria-label="Уровень микрофона">
             {Array.from({ length: 10 }, (_, i) => (
               <span
                 key={i}
                 className={cn(
-                  "h-3 w-1 rounded-full transition-colors duration-100",
+                  "cordy-call-mic-bar h-3 w-1 rounded-full transition-colors duration-100",
                   i / 10 < micLevel ? "bg-emerald-400" : "bg-white/15"
                 )}
               />
@@ -285,7 +353,7 @@ export default function CallOverlay({
             {callStats?.pair ? ` · пара${callStats.pair}` : ""}
           </p>
         </div>
-        <div className="flex items-center gap-5">
+        <div className="cordy-call-actions flex items-center gap-5">
           {muteBtn}
           {endBtn}
         </div>
@@ -295,17 +363,17 @@ export default function CallOverlay({
 
   if (error) {
     return (
-      <CallShell>
+      <CallShell theme={theme}>
         <StatusPill>Ошибка звонка</StatusPill>
-        <p className="text-center text-sm font-bold text-red-300">{error}</p>
-        <p className="break-all text-center text-[11px] font-semibold leading-relaxed text-white/45">
+        <p className="cordy-call-error text-center text-sm font-bold text-red-300">{error}</p>
+        <p className="cordy-call-hint break-all text-center text-[11px] font-semibold leading-relaxed text-white/45">
           адрес: {typeof window !== "undefined" ? window.location.origin : "—"} ·
           безопасный контекст: {typeof window !== "undefined" && window.isSecureContext ? "да" : "нет"} ·
           микрофон API: {typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia ? "есть" : "нет"}
         </p>
         <button
           onClick={onDismissError}
-          className="mt-2 rounded-full border border-white/10 bg-white/[0.07] px-6 py-3 text-sm font-bold text-white transition hover:bg-white/[0.12]"
+          className="cordy-call-btn cordy-call-btn-ghost mt-2 rounded-full border border-white/10 bg-white/[0.07] px-6 py-3 text-sm font-bold text-white transition hover:bg-white/[0.12]"
         >
           Понятно
         </button>

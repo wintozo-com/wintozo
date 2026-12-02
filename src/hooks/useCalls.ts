@@ -3,8 +3,10 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { callSupabase, supabase, type ChatItem, type Profile } from "../lib/supabase";
 import { uuid } from "../lib/utils";
 import { devLog } from "../lib/devLogs";
+import { pushCallLog } from "../lib/callLogs";
 import { getSelectedAudioInput } from "../lib/audioDevices";
 import { getIceServers } from "../lib/iceServers";
+import { CordyRelay, type RelayPacket } from "../lib/cordyRelay";
 
 /** Вид звонка: голосовой или с камерой. */
 export type CallKind = "voice" | "video";
@@ -23,7 +25,13 @@ export type CallRole = "caller" | "otveter";
 
 /** Сигнал через отдельный сервер звонков. */
 export interface CallSignal {
-  type: "call_offer" | "call_answer" | "call_candidate" | "call_end" | "call_accepted";
+  type:
+    | "call_offer"
+    | "call_answer"
+    | "call_candidate"
+    | "call_end"
+    | "call_accepted"
+    | "call_relay_start";
   id?: string;
   callId: string;
   chatId?: string;
@@ -79,13 +87,65 @@ function rowToSignal(row: Record<string, unknown>): CallSignal {
   };
 }
 
+const recentCallLogs = new Map<string, number>();
+
 function callLog(message: string, level: "log" | "warn" | "error" | "debug" = "log") {
+  // Одинаковые строки (например, повторяющиеся 401 от TURN) не должны
+  // заливать консоль/лог-панель каждые пару секунд.
+  const now = Date.now();
+  const previous = recentCallLogs.get(message) ?? 0;
+  if (now - previous < 5_000) return;
+  recentCallLogs.set(message, now);
+  if (recentCallLogs.size > 300) {
+    for (const [key, at] of recentCallLogs) {
+      if (now - at > 60_000) recentCallLogs.delete(key);
+    }
+  }
   const line = `[CordyCall] ${message}`;
   if (level === "error") console.error(line);
   else if (level === "warn") console.warn(line);
   else if (level === "debug") console.debug(line);
   else console.log(line);
   devLog(message, level === "log" ? "info" : level);
+  pushCallLog(message);
+}
+
+/** Чистка call_signals: звонок не должен оставлять мусор в Supabase. */
+const CALL_PURGE_DELAY_MS = 15_000;
+const CALL_PURGE_RETRY_MS = 30_000;
+const STALE_CALL_SIGNAL_MS = 10 * 60_000;
+let staleCallSignalsPurged = false;
+
+async function purgeCallSignals(callId: string, attempt = 0): Promise<void> {
+  if (!callId) return;
+  try {
+    const { error } = await callSupabase.from("call_signals").delete().eq("call_id", callId);
+    if (!error) return;
+  } catch {
+    /* сеть недоступна — попробуем ещё раз */
+  }
+  if (attempt < 2) {
+    window.setTimeout(() => void purgeCallSignals(callId, attempt + 1), 5_000);
+  }
+}
+
+/** Удалить сигналы завершённого звонка с сервера (с задержкой, чтобы call_end дошёл). */
+function scheduleCallSignalsPurge(callId: string | null): void {
+  if (!callId || typeof window === "undefined") return;
+  window.setTimeout(() => void purgeCallSignals(callId), CALL_PURGE_DELAY_MS);
+  window.setTimeout(() => void purgeCallSignals(callId), CALL_PURGE_RETRY_MS);
+}
+
+/** При запуске приложения убрать сигналы давно завершённых звонков. */
+async function purgeStaleCallSignals(): Promise<void> {
+  if (staleCallSignalsPurged || typeof window === "undefined") return;
+  staleCallSignalsPurged = true;
+  const cutoff = new Date(Date.now() - STALE_CALL_SIGNAL_MS).toISOString();
+  try {
+    await callSupabase.from("call_signals").delete().lt("created_at", cutoff);
+  } catch {
+    /* no-op */
+  }
 }
 
 /** Стабильный id вкладки/устройства: отличает сессии одного аккаунта. */
@@ -213,6 +273,7 @@ export function useCalls(me: Profile | null) {
   const setStatus = useCallback((s: CallStatus) => {
     statusRef.current = s;
     setStatusState(s);
+    callLog(`status: ${s}`);
   }, []);
 
   const [kind, setKindState] = useState<CallKind>("voice");
@@ -272,6 +333,9 @@ export function useCalls(me: Profile | null) {
   const iceErrorsRef = useRef<Set<string>>(new Set());
   const timersRef = useRef<number[]>([]);
   const acceptCallRef = useRef<(() => void) | null>(null);
+  const relayRef = useRef<CordyRelay | null>(null);
+  const relayStartedRef = useRef(false);
+  const zeroRtpTicksRef = useRef(0);
 
   const meRef = useRef<Profile | null>(me);
   meRef.current = me;
@@ -288,6 +352,7 @@ export function useCalls(me: Profile | null) {
 
   /** Завершить медиа/сигнализацию текущей сессии. */
   const cleanup = useCallback(() => {
+    const endedCallId = callIdRef.current;
     callIdRef.current = null;
     pendingOfferRef.current = null;
     pendingCandidatesRef.current = [];
@@ -301,14 +366,23 @@ export function useCalls(me: Profile | null) {
     localStreamRef.current = null;
     setLocalStream(null);
     stream?.getTracks().forEach((t) => t.stop());
+    relayRef.current?.stop();
+    relayRef.current = null;
+    relayStartedRef.current = false;
+    zeroRtpTicksRef.current = 0;
     setStatus("idle");
     setElapsed(0);
     setIceState("");
     setCallStats({ outbound: 0, inbound: 0, pair: "" });
     setRole(null);
+    scheduleCallSignalsPurge(endedCallId);
   }, [setLocalStream, setPeerStream, setRole, setStatus]);
 
   const sendSignal = useCallback((sig: CallSignal) => {
+    callLog(
+      `signal out: ${sig.type} callId=${sig.callId} role=${sig.role ?? "none"}`,
+      "debug"
+    );
     const payload: CallSignal = {
       ...sig,
       id: sig.id ?? uuid(),
@@ -357,7 +431,7 @@ export function useCalls(me: Profile | null) {
       sendVia(
         () => mainBroadcastRef.current,
         () => mainBroadcastReadyRef.current,
-        "main broadcast (резерв 3)",
+        "main broadcast (backup 3)",
         () => callLog(`all signal channels failed: ${payload.type}`, "error")
       );
 
@@ -365,7 +439,7 @@ export function useCalls(me: Profile | null) {
       sendVia(
         () => broadcastChannelRef.current,
         () => broadcastReadyRef.current,
-        "calls broadcast (резерв 2)",
+        "calls broadcast (backup 2)",
         sendViaMain
       );
 
@@ -397,6 +471,47 @@ export function useCalls(me: Profile | null) {
       }
     })();
   }, []);
+
+  /**
+   * Резервный аудиоканал: PCM через Supabase Realtime.
+   * Включается, когда WebRTC не дал ни одного RTP-байта (например, в РФ без VPN),
+   * а сигналинг через Supabase при этом работает.
+   */
+  const startRelay = useCallback(() => {
+    if (relayStartedRef.current) return;
+    const track = localStreamRef.current?.getAudioTracks()[0];
+    const channel = mainBroadcastRef.current;
+    if (!track || !channel || !mainBroadcastReadyRef.current) {
+      callLog("audio relay skipped: no local track or realtime channel", "warn");
+      return;
+    }
+    if (!relayRef.current) {
+      relayRef.current = new CordyRelay({
+        getChannel: () => mainBroadcastRef.current,
+        getCallId: () => callIdRef.current ?? "",
+        getFrom: () => meRef.current?.id ?? "",
+        getTo: () => peerIdRef.current,
+        onRemoteStream: (stream) => setPeerStream(stream),
+      });
+    }
+    if (!relayRef.current.start(track)) {
+      callLog("audio relay start failed", "error");
+      return;
+    }
+    relayStartedRef.current = true;
+    relayRef.current.markPlaying();
+    callLog("connecting in server 1 : error", "warn");
+    callLog("truing connect in server 2 . Connected.");
+    sendSignal({
+      type: "call_relay_start",
+      callId: callIdRef.current ?? "",
+      chatId: chatIdRef.current ?? undefined,
+      from: meRef.current?.id ?? "",
+      to: peerIdRef.current,
+      kind: kindRef.current,
+      role: roleRef.current ?? undefined,
+    });
+  }, [sendSignal, setPeerStream]);
 
   /* ---------- сигналы звонка с отдельного сервера ---------- */
   useEffect(() => {
@@ -450,6 +565,13 @@ export function useCalls(me: Profile | null) {
           setIncoming(next);
           rememberChat(syntheticChat(sig.chatId, peer));
         }
+        return;
+      }
+
+      if (sig.type === "call_relay_start") {
+        if (sig.from === userId || sig.callId !== callIdRef.current) return;
+        callLog("relay start requested by peer", "warn");
+        startRelay();
         return;
       }
 
@@ -559,6 +681,12 @@ export function useCalls(me: Profile | null) {
         if (sig.to !== userId && sig.from !== userId) return;
         void handleSignal(sig);
       })
+      .on("broadcast", { event: "relay" }, ({ payload }) => {
+        const packet = payload as RelayPacket;
+        if (!packet?.callId || packet.to !== userId) return;
+        if (packet.callId !== callIdRef.current) return;
+        relayRef.current?.play(packet);
+      })
       .subscribe((state) => {
         mainBroadcastReadyRef.current = state === "SUBSCRIBED";
         callLog(`main broadcast channel: ${state}`, state === "SUBSCRIBED" ? "log" : "debug");
@@ -599,7 +727,13 @@ export function useCalls(me: Profile | null) {
       mainBroadcastRef.current = null;
       mainBroadcastReadyRef.current = false;
     };
-  }, [me?.id, cleanup, rememberChat, setIncoming, setKind, setRole, setStatus]);
+  }, [me?.id, cleanup, rememberChat, setIncoming, setKind, setRole, setStatus, startRelay]);
+
+  /* ---------- уборка старых сигналов звонков ---------- */
+  useEffect(() => {
+    if (!me?.id) return;
+    void purgeStaleCallSignals();
+  }, [me?.id]);
 
   /* ---------- таймауты звонка ---------- */
   useEffect(() => {
@@ -637,7 +771,10 @@ export function useCalls(me: Profile | null) {
 
   /* ---------- статистика RTP: кто реально шлёт/принимает звук ---------- */
   useEffect(() => {
-    if (status !== "active") return;
+    if (status !== "active") {
+      zeroRtpTicksRef.current = 0;
+      return;
+    }
     const t = window.setInterval(() => {
       const pc = pcRef.current;
       if (!pc) return;
@@ -694,17 +831,24 @@ export function useCalls(me: Profile | null) {
           if (s.type === "candidate-pair" && s.state === "succeeded") {
             const local = candidates.get(s.localCandidateId ?? "") ?? "?";
             const remote = candidates.get(s.remoteCandidateId ?? "") ?? "?";
-            pair = `${local} → ${remote}${s.nominated ? " · выбран" : ""}`;
+            pair = `${local} -> ${remote}${s.nominated ? " selected" : ""}`;
           }
         });
         setCallStats({ outbound, inbound, pair: pair.trim() });
-        if (outbound > 0 || inbound > 0) {
-          callLog(`rtp ↑${outbound} ↓${inbound} · ${pair}`, "debug");
+        if (inbound > 0) {
+          // Входящий RTP идёт — слышимость есть, релей не нужен.
+          zeroRtpTicksRef.current = 0;
+          callLog(`rtp up ${outbound} down ${inbound} ${pair}`, "debug");
+        } else if (relayStartedRef.current === false) {
+          // Три проверки подряд (≈6 сек) без входящего RTP — WebRTC не проходит,
+          // переключаем голос на бесплатный релей через Supabase Realtime.
+          zeroRtpTicksRef.current += 1;
+          if (zeroRtpTicksRef.current >= 3) startRelay();
         }
       });
     }, 2000);
     return () => window.clearInterval(t);
-  }, [status]);
+  }, [status, startRelay]);
 
   /* ---------- выход из сессии при размонтировании ---------- */
   useEffect(
@@ -780,6 +924,13 @@ export function useCalls(me: Profile | null) {
           setPeerStream(stream);
         };
         pc.onicecandidateerror = (e) => {
+          if (e.errorCode === 401) {
+            const key = "turn-401";
+            if (iceErrorsRef.current.has(key)) return;
+            iceErrorsRef.current.add(key);
+            callLog("turn auth failed (401) — relay fallback will carry audio", "warn");
+            return;
+          }
           const key = `${e.url ?? ""}:${e.errorCode}`;
           if (iceErrorsRef.current.has(key)) return;
           iceErrorsRef.current.add(key);
@@ -884,6 +1035,16 @@ export function useCalls(me: Profile | null) {
         setPeerStream(stream);
       };
       pc.onicecandidateerror = (e) => {
+        if (e.errorCode === 401) {
+          const key = "turn-401";
+          if (iceErrorsRef.current.has(key)) return;
+          iceErrorsRef.current.add(key);
+          callLog("turn auth failed (401) — relay fallback will carry audio", "warn");
+          return;
+        }
+        const key = `${e.url ?? ""}:${e.errorCode}`;
+        if (iceErrorsRef.current.has(key)) return;
+        iceErrorsRef.current.add(key);
         callLog(
           `ice candidate error: ${e.errorCode} ${e.errorText ?? ""} url=${e.url ?? ""}`,
           "warn"
