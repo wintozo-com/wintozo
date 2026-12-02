@@ -27,7 +27,7 @@ const OOBE_UPDATE_VERSIONS = [
   "6.0.0",
   "6.0.0-release",
   "7.0.0",
-  "8.0.0-beta-closed-stable",
+  "8.0.0-open-beta",
 ];
 
 /** Ожидаемый ключ для текущей версии приложения. */

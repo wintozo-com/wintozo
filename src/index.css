@@ -3472,53 +3472,201 @@ html.ny-dark.theme-newyear { color-scheme: dark; }
 }
 .cordy-call .cordy-call-bg {
   background:
-    radial-gradient(circle at 50% 18%, rgba(96,165,250,0.18), transparent 38%),
-    radial-gradient(circle at 50% 90%, rgba(52,211,153,0.12), transparent 42%),
+    radial-gradient(ellipse 60% 45% at 50% 12%, color-mix(in srgb, var(--call-accent) 22%, transparent), transparent 62%),
+    radial-gradient(ellipse 55% 45% at 50% 92%, color-mix(in srgb, var(--call-ok) 14%, transparent), transparent 58%),
     #070b18;
 }
-.cordy-call .cordy-call-title,
-.cordy-call .cordy-call-duration { color: var(--call-fg); }
+.cordy-call .cordy-call-aurora {
+  background:
+    radial-gradient(42% 36% at 18% 18%, color-mix(in srgb, var(--call-accent) 18%, transparent), transparent 72%),
+    radial-gradient(38% 34% at 82% 24%, color-mix(in srgb, var(--call-ok) 12%, transparent), transparent 72%),
+    radial-gradient(46% 40% at 50% 86%, color-mix(in srgb, var(--call-accent) 10%, transparent), transparent 74%);
+  filter: blur(28px);
+  opacity: .9;
+  animation: cordy-call-aurora 14s ease-in-out infinite alternate;
+}
+@keyframes cordy-call-aurora {
+  0% { transform: translate3d(-2%, -1%, 0) scale(1); opacity: .72; }
+  100% { transform: translate3d(2%, 1.5%, 0) scale(1.05); opacity: 1; }
+}
+.cordy-call .cordy-call-orbit {
+  overflow: hidden;
+}
+.cordy-call .cordy-call-orbit span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(120vw, 760px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--call-fg) 8%, transparent);
+  transform: translate(-50%, -50%);
+  animation: cordy-call-orbit 18s linear infinite;
+}
+.cordy-call .cordy-call-orbit span::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--call-accent) 70%, white);
+  box-shadow: 0 0 18px 4px color-mix(in srgb, var(--call-accent) 45%, transparent);
+}
+.cordy-call .cordy-call-orbit span:nth-child(2) {
+  width: min(92vw, 560px);
+  border-color: color-mix(in srgb, var(--call-fg) 6%, transparent);
+  animation-duration: 26s;
+  animation-direction: reverse;
+}
+.cordy-call .cordy-call-orbit span:nth-child(2)::after {
+  width: 4px;
+  height: 4px;
+  background: color-mix(in srgb, var(--call-ok) 70%, white);
+  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--call-ok) 40%, transparent);
+}
+@keyframes cordy-call-orbit {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+.cordy-call .cordy-call-vignette {
+  background:
+    radial-gradient(120% 90% at 50% 50%, transparent 42%, rgba(0,0,0,.28) 100%);
+  mix-blend-mode: multiply;
+}
+.cordy-call[data-call-theme="material-you"] .cordy-call-vignette,
+.cordy-call[data-call-theme="glass"] .cordy-call-vignette,
+.cordy-call[data-call-theme="new-year"] .cordy-call-vignette {
+  mix-blend-mode: normal;
+  background: radial-gradient(120% 90% at 50% 48%, transparent 46%, rgba(255,255,255,.14) 100%);
+}
+
+.cordy-call .cordy-call-title {
+  color: var(--call-fg);
+  text-shadow: 0 8px 30px rgba(0,0,0,.22);
+  letter-spacing: -0.03em;
+}
+.cordy-call .cordy-call-duration {
+  color: var(--call-fg);
+  text-shadow: 0 10px 40px color-mix(in srgb, var(--call-accent) 20%, transparent);
+  letter-spacing: -0.04em;
+}
 .cordy-call .cordy-call-subtitle,
 .cordy-call .cordy-call-hint,
 .cordy-call .cordy-call-stats p { color: var(--call-fg-muted); }
+.cordy-call .cordy-call-avatar .avatar,
+.cordy-call .cordy-call-avatar img,
+.cordy-call .cordy-call-avatar > div {
+  box-shadow: 0 24px 60px -20px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08);
+}
+.cordy-call .cordy-call-actions {
+  padding: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--call-panel) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--call-panel-border) 55%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
 .cordy-call .cordy-call-pill {
   border-color: var(--call-panel-border);
-  background: var(--call-panel);
+  background: color-mix(in srgb, var(--call-panel) 88%, transparent);
   color: var(--call-fg-muted);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 8px 24px -18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
 }
 .cordy-call .cordy-call-pill-active {
   border-color: color-mix(in srgb, var(--call-ok) 30%, transparent);
   background: color-mix(in srgb, var(--call-ok) 12%, transparent);
   color: var(--call-ok);
 }
-.cordy-call .cordy-call-avatar-ring { border-color: color-mix(in srgb, var(--call-fg) 10%, transparent); }
+.cordy-call .cordy-call-avatar-ring {
+  border-color: color-mix(in srgb, var(--call-accent) 22%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--call-fg) 6%, transparent), 0 0 60px -20px color-mix(in srgb, var(--call-accent) 55%, transparent);
+}
 .cordy-call .cordy-call-avatar-pulse { background: color-mix(in srgb, var(--call-accent) 12%, transparent); }
-.cordy-call .cordy-call-spinner { color: color-mix(in srgb, var(--call-accent) 75%, white); }
+.cordy-call .cordy-call-avatar { animation: cordy-call-float 7s ease-in-out infinite; }
+@keyframes cordy-call-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+.cordy-call .cordy-call-content > * {
+  animation: cordy-call-rise 620ms cubic-bezier(0.22, 1, 0.3, 1) both;
+}
+.cordy-call .cordy-call-content > :nth-child(2) { animation-delay: 60ms; }
+.cordy-call .cordy-call-content > :nth-child(3) { animation-delay: 120ms; }
+.cordy-call .cordy-call-content > :nth-child(4) { animation-delay: 180ms; }
+.cordy-call .cordy-call-content > :nth-child(5) { animation-delay: 240ms; }
+.cordy-call .cordy-call-content > :nth-child(6) { animation-delay: 300ms; }
+@keyframes cordy-call-rise {
+  0% { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+.cordy-call .cordy-call-spinner { color: color-mix(in srgb, var(--call-accent) 75%, white); filter: drop-shadow(0 0 18px color-mix(in srgb, var(--call-accent) 35%, transparent)); }
+.cordy-call .cordy-call-btn {
+  position: relative;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.3, 1), filter 220ms ease, box-shadow 220ms ease !important;
+}
+.cordy-call .cordy-call-btn:hover { transform: translateY(-2px) scale(1.03); filter: brightness(1.06); }
+.cordy-call .cordy-call-btn:active { transform: translateY(0) scale(.96); }
 .cordy-call .cordy-call-btn-end {
-  background: linear-gradient(135deg, var(--call-danger-a), var(--call-danger-b)) !important;
+  background: linear-gradient(145deg, var(--call-danger-a), var(--call-danger-b)) !important;
   color: #fff !important;
   border: 0 !important;
+  box-shadow: 0 14px 34px -12px color-mix(in srgb, var(--call-danger-b) 65%, transparent), inset 0 1px 0 rgba(255,255,255,.28) !important;
 }
 .cordy-call .cordy-call-btn-accept {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--call-ok) 78%, white), var(--call-ok)) !important;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--call-ok) 72%, white), var(--call-ok)) !important;
   color: #062016 !important;
   border: 0 !important;
+  box-shadow: 0 14px 34px -12px color-mix(in srgb, var(--call-ok) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.34) !important;
+}
+.cordy-call[data-call-status="incoming"] .cordy-call-btn-accept::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  border: 2px solid color-mix(in srgb, var(--call-ok) 55%, transparent);
+  animation: cordy-call-ring 1.9s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes cordy-call-ring {
+  0% { opacity: .7; transform: scale(.96); }
+  70% { opacity: 0; transform: scale(1.35); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+.cordy-call[data-call-status="outgoing"] .cordy-call-avatar-ring,
+.cordy-call[data-call-status="connecting"] .cordy-call-avatar-ring {
+  animation: cordy-call-ping 2.6s ease-out infinite;
+}
+@keyframes cordy-call-ping {
+  0% { transform: scale(.94); opacity: .9; }
+  70% { transform: scale(1.08); opacity: .2; }
+  100% { transform: scale(1.08); opacity: 0; }
 }
 .cordy-call .cordy-call-btn-mute,
 .cordy-call .cordy-call-btn-ghost {
   border-color: var(--call-panel-border) !important;
-  background: var(--call-panel) !important;
+  background: color-mix(in srgb, var(--call-panel) 90%, transparent) !important;
   color: var(--call-fg) !important;
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 10px 28px -18px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.1);
 }
-.cordy-call .cordy-call-mic-bar.bg-emerald-400 { background: var(--call-ok) !important; }
+.cordy-call .cordy-call-mic-bar.bg-emerald-400 { background: var(--call-ok) !important; box-shadow: 0 0 10px color-mix(in srgb, var(--call-ok) 45%, transparent); }
 .cordy-call .cordy-call-mic-bar.bg-white\/15 { background: color-mix(in srgb, var(--call-fg) 14%, transparent) !important; }
 .cordy-call .cordy-call-log {
   background: var(--call-log-bg) !important;
   color: var(--call-log-fg) !important;
   border: 1px solid var(--call-panel-border);
   backdrop-filter: blur(12px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cordy-call .cordy-call-aurora,
+  .cordy-call .cordy-call-avatar,
+  .cordy-call .cordy-call-content > * { animation: none !important; }
+  .cordy-call .cordy-call-btn { transition: none !important; }
 }
 
 /* Material You */

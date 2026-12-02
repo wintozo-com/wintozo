@@ -37,6 +37,8 @@ public class MainActivity extends BridgeActivity {
         // и /winchat/account_settings/ — ещё до первого входа в чат.
         try {
             WinChatStoragePlugin.ensureFoldersStatic(this);
+            // /sdcard/WinChat/oobe/files/media — превью звонков.
+            WinChatStoragePlugin.ensureOobeFoldersStatic(this);
         } catch (Exception ignored) {
             // Папки будут созданы при первом сохранении.
         }

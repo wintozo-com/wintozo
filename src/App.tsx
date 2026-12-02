@@ -45,6 +45,7 @@ import {
   readOobeUpdateKey,
 } from "./lib/oobe";
 import { navigate } from "./lib/router";
+import { prepareCallPreviewInBackground } from "./lib/callPreviewMedia";
 import { installAndroidBackBridge, registerAndroidBack } from "./lib/androidBack";
 import { devLog } from "./lib/devLogs";
 import { APP_BRAND, isStoreApp, isYouOnlyApp } from "./lib/appVariant";
@@ -71,8 +72,7 @@ import YouLocked from "./components/YouLocked";
 import GlassLocked from "./components/GlassLocked";
 import DesktopNewYearWidget from "./components/DesktopNewYearWidget";
 import OobeUpdate7 from "./components/oobe/OobeUpdate7";
-import OobeUpdate8 from "./components/oobe/OobeUpdate8";
-import OobeInstall7 from "./components/oobe/OobeInstall7";
+import CordyOobe from "./components/oobe/CordyOobe";
 import type { OobeVariant } from "./components/oobe/OobeThemeChooser";
 /* OOBE прошлых версий (например 5.0) — назначается через терминал (/set oobe). */
 import OobeUpdate5 from "./components/oobe/OobeUpdate5";
@@ -362,6 +362,12 @@ export default function App() {
       /* no-op */
     }
   }, [longBoot, oobeForceInstall, oobeForceUpdate]);
+
+  /* Тихо готовим превью звонков (Android: /sdcard/WinChat/oobe/files/media).
+     Никаких сообщений в интерфейсе — просто фоновая подготовка после установки/обновы. */
+  useEffect(() => {
+    void prepareCallPreviewInBackground(APP_VERSION);
+  }, []);
 
   /* Активировали тему You — предлагаем You-заставку (один раз). */
   useEffect(() => {
@@ -755,7 +761,8 @@ export default function App() {
        чтобы экран можно было смотреть и отлаживать сразу. */
     if (!banned && oobeForceInstall) {
       return (
-        <OobeInstall7
+        <CordyOobe
+          install
           hasSession={false}
           profile={profile}
           onFinish={finishInstallOobe}
@@ -767,7 +774,8 @@ export default function App() {
        грузится: не перезапускаем boot, если сейчас идёт OOBE установки. */
     if (splashDone && !booting && !banned && showInstallOobe) {
       return (
-        <OobeInstall7
+        <CordyOobe
+          install
           hasSession={!!session}
           profile={null}
           onFinish={finishInstallOobe}
@@ -805,7 +813,8 @@ export default function App() {
   if (showInstallOobe) {
     document.title = "Добро пожаловать в Cordy";
     return (
-      <OobeInstall7
+      <CordyOobe
+        install
         hasSession={!!session}
         profile={profile}
         onFinish={finishInstallOobe}
@@ -838,7 +847,7 @@ export default function App() {
     /* С 8.0 обновление встречает преображение WinChat → Cordy. */
     document.title = "Cordy 8.0 — новое имя мессенджера";
     return (
-      <OobeUpdate8
+      <CordyOobe
         winPro={profile ? isWinProActive(profile) : session ? null : false}
         onFinish={finishUpdateOobe}
         variant={oobeTheme}

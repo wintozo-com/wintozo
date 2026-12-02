@@ -1161,11 +1161,94 @@
   }
 }
 
-/* ---------- телефоны: сохраняем анимации, снимаем только тяжёлый blur ---------- */
-@media (max-width: 640px) {
+/* ---------- телефоны: спокойный вход без тряски и тяжёлых фильтров ---------- */
+@media (max-width: 640px), (pointer: coarse) {
   .uc-root {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+  }
+
+  /* Бесконечные движения снега, ёлок и звёзд заметно грузят слабые телефоны. */
+  .uc-snow::before,
+  .uc-snow::after,
+  .uc-tree,
+  .uc-star,
+  .uc-hero--cordy .uc-hero-morph,
+  .uc-hero--cordy .uc-hero-ring,
+  .uc-hero--cordy .uc-hero-sweep,
+  .uc-hero--cordy .uc-hero-bit {
+    animation: none !important;
+  }
+  .uc-snow::before,
+  .uc-snow::after {
+    opacity: 0.42;
+  }
+
+  /* Большие blur/drop-shadow фильтры — главный источник лагов при открытии. */
+  .uc-hero-glow,
+  .uc-hero-halo {
+    filter: none;
+  }
+  .uc-hero-halo {
+    opacity: 0.6;
+  }
+  .uc-tree,
+  .uc-star {
+    filter: none;
+  }
+  .uc-hero-digit--seven,
+  .uc-hero-digit--eight,
+  .uc-hero--cordy .uc-hero-digit--seven,
+  .uc-hero--cordy .uc-hero-digit--eight,
+  .uc-hero-digit--solo.uc-hero-digit--eight {
+    filter: none;
+    text-shadow:
+      0 2px 0 rgba(140, 90, 0, 0.9),
+      0 8px 0 rgba(90, 54, 0, 0.65),
+      0 14px 24px rgba(0, 0, 0, 0.35);
+  }
+  .uc-hero-name--cordy,
+  .uc-hero-ch--in {
+    filter: none !important;
+  }
+
+  /* Вход — только мягкое появление, без масштаба, поворотов и качания. */
+  .uc-stage,
+  .uc-hero-digit--solo.uc-hero-digit--seven,
+  .uc-hero-digit--solo.uc-hero-digit--eight,
+  .uc-hero--cordy .uc-hero-digit--eight,
+  .uc-content > * {
+    animation: uc-mobile-fade 0.42s ease-out both;
+  }
+  .uc-hero-logo {
+    animation: uc-mobile-logo 0.42s ease-out both;
+  }
+  .uc-hero--cordy .uc-hero-name--cordy .uc-hero-ch--in {
+    filter: none;
+    transition:
+      transform 0.35s ease,
+      opacity 0.35s ease;
+  }
+}
+
+@keyframes uc-mobile-fade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes uc-mobile-logo {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
   }
 }
 

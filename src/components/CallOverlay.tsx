@@ -130,17 +130,26 @@ function StatusPill({ children, tone = "muted" }: { children: React.ReactNode; t
 function CallShell({
   children,
   theme,
+  status,
 }: {
   children: React.ReactNode;
   theme: CallThemeId;
+  status: CallStatus | "error";
 }) {
   return (
     <div
       data-call-theme={theme}
+      data-call-status={status}
       className="cordy-call animate-call-in fixed inset-0 z-[130] flex items-center justify-center overflow-hidden px-6 text-white"
       style={theme === "default" ? { background: CALL_GRADIENT } : undefined}
     >
       <div className="cordy-call-bg pointer-events-none absolute inset-0" aria-hidden />
+      <div className="cordy-call-aurora pointer-events-none absolute inset-0" aria-hidden />
+      <div className="cordy-call-orbit pointer-events-none absolute inset-0" aria-hidden>
+        <span />
+        <span />
+      </div>
+      <div className="cordy-call-vignette pointer-events-none absolute inset-0" aria-hidden />
       <div className="cordy-call-glow pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-white/[0.04] to-transparent" />
       <CallLogOverlay />
       <div className="cordy-call-content relative flex h-full w-full max-w-md flex-col items-center justify-center gap-7 py-[max(24px,env(safe-area-inset-top))]">
@@ -260,7 +269,7 @@ export default function CallOverlay({
 
   if (status === "incoming") {
     return (
-      <CallShell theme={theme}>
+      <CallShell theme={theme} status="incoming">
         <StatusPill tone="active">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
           Входящий · otveter
@@ -293,7 +302,7 @@ export default function CallOverlay({
 
   if (status === "outgoing" || status === "connecting") {
     return (
-      <CallShell theme={theme}>
+      <CallShell theme={theme} status={status}>
         <StatusPill>
           <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
           {status === "outgoing" ? "Исходящий · caller" : "Подключение"}
@@ -321,7 +330,7 @@ export default function CallOverlay({
 
   if (status === "active") {
     return (
-      <CallShell theme={theme}>
+      <CallShell theme={theme} status="active">
         <audio ref={audioRef} autoPlay playsInline />
         <StatusPill tone="active">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -363,7 +372,7 @@ export default function CallOverlay({
 
   if (error) {
     return (
-      <CallShell theme={theme}>
+      <CallShell theme={theme} status="error">
         <StatusPill>Ошибка звонка</StatusPill>
         <p className="cordy-call-error text-center text-sm font-bold text-red-300">{error}</p>
         <p className="cordy-call-hint break-all text-center text-[11px] font-semibold leading-relaxed text-white/45">

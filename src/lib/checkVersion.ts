@@ -5,8 +5,8 @@
  */
 import { supabase } from "./supabase";
 
-/** Текущая версия клиента: Cordy 8.0 beta closed stable. */
-export const APP_VERSION = "8.0.0-beta-closed-stable";
+/** Текущая версия клиента: Cordy 8.0 open beta. */
+export const APP_VERSION = "8.0.0-open-beta";
 
 /** Ссылка на APK в релизах GitHub. */
 export const DOWNLOAD_URL = "https://github.com/NikitaDev2015/wintozo/releases/latest";
@@ -49,7 +49,7 @@ export function getDemoAvailableVersion(): string {
    OOBE намеренно остаётся на ступени 7.0.0.
    ============================================================ */
 export const UPDATE8_ROUTE = "/update_8_active/";
-export const UPDATE8_DEMO_AVAILABLE = "8.0.0-beta-closed-stable";
+export const UPDATE8_DEMO_AVAILABLE = "8.0.0-open-beta";
 
 let update8DemoActive =
   typeof window !== "undefined" &&
@@ -155,7 +155,7 @@ export function isVersion7(version: string | null | undefined): boolean {
   return getMajorVersion(version) === 7;
 }
 
-/** Версия начинается с 8 (8.0.0-beta-closed-stable, 8.1, …). */
+/** Версия начинается с 8 (8.0.0-open-beta, 8.1, …). */
 export function isVersion8(version: string | null | undefined): boolean {
   return getMajorVersion(version) === 8;
 }
@@ -373,8 +373,8 @@ export interface ChangelogEntry {
 
 /** Что нового в текущих версиях (пополняется с каждым релизом). */
 export const CHANGELOGS: Record<string, ChangelogEntry> = {
-  "8.0.0-beta-closed-stable": {
-    version: "8.0.0-beta-closed-stable",
+  "8.0.0-open-beta": {
+    version: "8.0.0-open-beta",
     title: "Cordy 8.0 — новое имя мессенджера",
     items: [
       "Эпоха WinChat прошла. Встречайте обновленный WinChat только под названием Cordy Messenger!",

@@ -28,6 +28,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.security.MessageDigest;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -148,6 +149,247 @@ public class WinChatStoragePlugin extends Plugin {
         File base = context.getExternalFilesDir(null);
         if (base == null) base = context.getFilesDir();
         return new File(new File(base, "winchat"), "account_settings");
+    }
+
+    /* ============================================================
+       OOBE / звонки — фоновые медиа
+       /sdcard/WinChat/oobe/files/media/calls_prewiew.webm
+       ============================================================ */
+
+    private static final String OOBE_MEDIA_RELATIVE = "WinChat/oobe/files/media";
+
+    @PluginMethod
+    public void ensureOobeMedia(PluginCall call) {
+        final String url = call.getString("url");
+        final String fileName = sanitizeFileName(call.getString("fileName", "calls_prewiew.webm"));
+        if (url == null || url.trim().isEmpty()) {
+            call.reject("Не передан URL медиа");
+            return;
+        }
+        final String key = call.getString("key", md5(url));
+        final boolean force = Boolean.TRUE.equals(call.getBoolean("force"));
+
+        new Thread(() -> {
+            try {
+                File privateDir = oobePrivateDir(getContext());
+                File privateFile = new File(privateDir, fileName);
+                boolean needDownload = force || !privateFile.exists() || privateFile.length() < 64;
+
+                if (needDownload) {
+                    downloadToFile(url, privateFile);
+                }
+
+                // Дублируем в публичную папку /sdcard/WinChat/oobe/files/media/
+                // (Android 10+ — через MediaStore, старые версии — напрямую).
+                String publicPath = null;
+                String contentUri = null;
+                try {
+                    publishOobeFile(getContext(), privateFile, fileName);
+                    publicPath = "/sdcard/" + OOBE_MEDIA_RELATIVE + "/" + fileName;
+                    contentUri = queryOobeContentUri(getContext(), fileName);
+                } catch (Exception ignored) {
+                    // Приватная копия всё равно пригодна для проигрывания.
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("ready", true);
+                ret.put("path", publicPath != null ? publicPath : privateFile.getAbsolutePath());
+                ret.put("file", privateFile.getAbsolutePath());
+                ret.put("uri", contentUri);
+                ret.put("key", key);
+                ret.put("size", privateFile.length());
+                ret.put("downloaded", needDownload);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Не удалось подготовить медиа OOBE: " + e.getMessage());
+            }
+        }, "CordyOobeMedia").start();
+    }
+
+    @PluginMethod
+    public void oobeMediaStatus(PluginCall call) {
+        try {
+            String fileName = sanitizeFileName(call.getString("fileName", "calls_prewiew.webm"));
+            File privateFile = new File(oobePrivateDir(getContext()), fileName);
+            JSObject ret = new JSObject();
+            ret.put("exists", privateFile.exists() && privateFile.length() >= 64);
+            ret.put("size", privateFile.exists() ? privateFile.length() : 0);
+            ret.put("file", privateFile.getAbsolutePath());
+            ret.put("path", "/sdcard/" + OOBE_MEDIA_RELATIVE + "/" + fileName);
+            ret.put("uri", queryOobeContentUri(getContext(), fileName));
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Не удалось проверить медиа OOBE: " + e.getMessage());
+        }
+    }
+
+    /** Создаёт публичную папку OOBE ещё на старте приложения. */
+    public static void ensureOobeFoldersStatic(Context context) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ensureMediaFolder(
+                    context.getContentResolver(),
+                    OOBE_MEDIA_RELATIVE,
+                    "application/octet-stream"
+                );
+            } else {
+                @SuppressWarnings("deprecation")
+                File root = Environment.getExternalStorageDirectory();
+                new File(root, OOBE_MEDIA_RELATIVE).mkdirs();
+            }
+            oobePrivateDir(context);
+        } catch (Exception ignored) {
+            // Папки создадутся при первой загрузке медиа.
+        }
+    }
+
+    private static File oobePrivateDir(Context context) throws Exception {
+        File base = context.getExternalFilesDir(null);
+        if (base == null) base = context.getFilesDir();
+        File dir = new File(new File(base, "WinChat"), "oobe/files/media");
+        if (!dir.exists() && !dir.mkdirs() && !dir.exists()) {
+            throw new Exception("Не удалось создать папку " + dir.getAbsolutePath());
+        }
+        return dir;
+    }
+
+    private static void downloadToFile(String url, File target) throws Exception {
+        File temp = new File(target.getParentFile(), target.getName() + ".part");
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setConnectTimeout(25000);
+            connection.setReadTimeout(120000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "Cordy-Android");
+            connection.connect();
+            int code = connection.getResponseCode();
+            if (code < 200 || code >= 300) {
+                throw new Exception("Сервер вернул код " + code);
+            }
+            try (InputStream in = connection.getInputStream();
+                 OutputStream out = new FileOutputStream(temp)) {
+                copy(in, out);
+            }
+            if (target.exists() && !target.delete()) {
+                // Перезапишем ниже.
+            }
+            if (!temp.renameTo(target)) {
+                try (InputStream in = new FileInputStream(temp);
+                     OutputStream out = new FileOutputStream(target)) {
+                    copy(in, out);
+                }
+                // noinspection ResultOfMethodCallIgnored
+                temp.delete();
+            }
+        } finally {
+            if (connection != null) connection.disconnect();
+            if (temp.exists()) {
+                // noinspection ResultOfMethodCallIgnored
+                temp.delete();
+            }
+        }
+    }
+
+    /** Публичная копия в /sdcard/WinChat/oobe/files/media. */
+    private static void publishOobeFile(Context context, File source, String fileName) throws Exception {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContentResolver resolver = context.getContentResolver();
+            Uri collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            String relative = OOBE_MEDIA_RELATIVE;
+
+            // Папка-маркер, чтобы файл-менеджер видел каталог.
+            ensureMediaFolder(resolver, relative, "application/octet-stream");
+
+            try {
+                resolver.delete(
+                    collection,
+                    MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + "=?",
+                    new String[]{relative, fileName}
+                );
+            } catch (Exception ignored) {
+                // Перезапишем существующую запись ниже.
+            }
+
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+            String lower = fileName.toLowerCase();
+            values.put(MediaStore.MediaColumns.MIME_TYPE,
+                lower.endsWith(".webm") ? "video/webm" :
+                lower.endsWith(".mp4") ? "video/mp4" :
+                lower.endsWith(".png") ? "image/png" :
+                lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg" :
+                "application/octet-stream");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, relative);
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+            Uri uri = resolver.insert(collection, values);
+            if (uri == null) throw new Exception("MediaStore не создал запись");
+            try (InputStream in = new FileInputStream(source);
+                 OutputStream out = resolver.openOutputStream(uri)) {
+                if (out == null) throw new Exception("Не удалось открыть поток записи");
+                copy(in, out);
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            resolver.update(uri, done, null, null);
+            return;
+        }
+
+        @SuppressWarnings("deprecation")
+        File root = Environment.getExternalStorageDirectory();
+        File dir = new File(root, OOBE_MEDIA_RELATIVE);
+        if (!dir.exists() && !dir.mkdirs() && !dir.exists()) {
+            throw new Exception("Нет доступа к " + dir.getAbsolutePath());
+        }
+        File target = new File(dir, fileName);
+        try (InputStream in = new FileInputStream(source);
+             OutputStream out = new FileOutputStream(target)) {
+            copy(in, out);
+        }
+        MediaScannerConnection.scanFile(
+            context,
+            new String[]{target.getAbsolutePath()},
+            new String[]{"video/webm"},
+            null
+        );
+    }
+
+    private static String queryOobeContentUri(Context context, String fileName) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null;
+        try {
+            ContentResolver resolver = context.getContentResolver();
+            try (android.database.Cursor cursor = resolver.query(
+                MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                new String[]{MediaStore.MediaColumns._ID},
+                MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + "=?",
+                new String[]{OOBE_MEDIA_RELATIVE, fileName},
+                null
+            )) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    long id = cursor.getLong(0);
+                    return Uri.withAppendedPath(
+                        MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                        String.valueOf(id)
+                    ).toString();
+                }
+            }
+        } catch (Exception ignored) {
+            // no-op
+        }
+        return null;
+    }
+
+    private static String md5(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("MD5")
+                .digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digest) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            return String.valueOf(value.hashCode());
+        }
     }
 
     /* ============================================================

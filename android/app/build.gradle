@@ -31,8 +31,8 @@ android {
         applicationId "org.wintozo.messenger"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 79993
-        versionName "8.0.0-beta-closed-stable"
+        versionCode 79998
+        versionName "8.0.0-open-beta"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
