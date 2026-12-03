@@ -8,6 +8,7 @@ import {
   isOta7Dismissed,
   isUpdate7DemoActive,
   isVersion7,
+  isVersion9,
   isVersionNewer,
   shouldShowUpdateBanner,
   dismissUpdateBanner,
@@ -18,11 +19,14 @@ import {
 import {
   OTA7_SHOW_EVENT,
   canInstallOta,
+  dismissOta,
   getDemoOta7,
   initDeviceOta,
+  isOtaDismissed,
   type OtaInfo,
 } from "../lib/ota";
 import OtaUpdate7Overlay from "./OtaUpdate7Overlay";
+import WinChat9UpdateOverlay from "./WinChat9UpdateOverlay";
 import "./happy-year.css";
 
 interface Ota7Prompt {
@@ -69,6 +73,7 @@ export default function CheckVersion() {
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [ota7, setOta7] = useState<Ota7Prompt | null>(null);
+  const [ota9, setOta9] = useState<OtaInfo | null>(null);
 
   /* Статус устройства + check_version + поиск OTA при запуске */
   useEffect(() => {
@@ -90,6 +95,15 @@ export default function CheckVersion() {
             url: demo.url,
           });
           return;
+        }
+
+        /* WinChat Open 9.x: любой 9.x (9.0, 9.1, …) показывает новый
+           полноэкранный анонс вместо старого зимнего OTA-экрана. */
+        if (res.ota && isVersion9(res.ota.version ?? APP_VERSION)) {
+          if (!isOtaDismissed(res.ota.url, res.ota.channel)) {
+            setOta9(res.ota);
+            return;
+          }
         }
 
         /* Новогодний экран — только для реальных OTA 7.x. Версии 8.x
@@ -128,6 +142,10 @@ export default function CheckVersion() {
   useEffect(() => {
     const handler = (event: Event) => {
       const ota = (event as CustomEvent<OtaInfo>).detail;
+      if (isVersion9(ota?.version)) {
+        setOta9(ota);
+        return;
+      }
       const version = ota?.version ?? APP_VERSION;
       setOta7({ version, ota, url: ota?.url ?? DOWNLOAD_URL });
     };
@@ -159,7 +177,7 @@ export default function CheckVersion() {
   }
 
   // Демо-экран должен показываться сразу, не дожидаясь initDeviceOta.
-  if (loading && !ota7) return null;
+  if (loading && !ota7 && !ota9) return null;
 
   return (
     <>
@@ -197,6 +215,17 @@ export default function CheckVersion() {
           version={ota7.version}
           url={ota7.url}
           onClose={closeOta7}
+        />
+      )}
+
+      {/* Анонс WinChat Open 9.x */}
+      {ota9 && (
+        <WinChat9UpdateOverlay
+          ota={ota9}
+          onClose={() => {
+            dismissOta(ota9.url, ota9.channel);
+            setOta9(null);
+          }}
         />
       )}
 

@@ -5,8 +5,8 @@
  */
 import { supabase } from "./supabase";
 
-/** Текущая версия клиента: Cordy 8.0 open beta. */
-export const APP_VERSION = "8.0.0-open-beta";
+/** Текущая версия клиента: Cordy 8.0. */
+export const APP_VERSION = "8.0.0";
 
 /** Ссылка на APK в релизах GitHub. */
 export const DOWNLOAD_URL = "https://github.com/NikitaDev2015/wintozo/releases/latest";
@@ -49,7 +49,7 @@ export function getDemoAvailableVersion(): string {
    OOBE намеренно остаётся на ступени 7.0.0.
    ============================================================ */
 export const UPDATE8_ROUTE = "/update_8_active/";
-export const UPDATE8_DEMO_AVAILABLE = "8.0.0-open-beta";
+export const UPDATE8_DEMO_AVAILABLE = "8.0.0";
 
 let update8DemoActive =
   typeof window !== "undefined" &&
@@ -67,6 +67,33 @@ export function setUpdate8DemoActive(active: boolean): void {
 /** Версия, которую показывает демо-экран Cordy 8. */
 export function getDemoAvailableVersion8(): string {
   return UPDATE8_DEMO_AVAILABLE;
+}
+
+/* ============================================================
+   Демо-роут /winchat_9_update_active/
+   Показывает будущее обновление 9.0: Cordy → WinChat Open.
+   Только предпросмотр: не меняет APP_VERSION, серверную версию
+   и реальные OTA-проверки.
+   ============================================================ */
+export const UPDATE9_ROUTE = "/winchat_9_update_active/";
+export const UPDATE9_DEMO_AVAILABLE = "9.0.0";
+
+let update9DemoActive =
+  typeof window !== "undefined" &&
+  (window.location.pathname === UPDATE9_ROUTE ||
+    window.location.pathname === "/winchat_9_update_active");
+
+export function isUpdate9DemoActive(): boolean {
+  return update9DemoActive;
+}
+
+export function setUpdate9DemoActive(active: boolean): void {
+  update9DemoActive = active;
+}
+
+/** Версия, которую показывает демо-экран WinChat Open 9. */
+export function getDemoAvailableVersion9(): string {
+  return UPDATE9_DEMO_AVAILABLE;
 }
 
 export function isOta7Dismissed(key: string): boolean {
@@ -155,9 +182,19 @@ export function isVersion7(version: string | null | undefined): boolean {
   return getMajorVersion(version) === 7;
 }
 
-/** Версия начинается с 8 (8.0.0-open-beta, 8.1, …). */
+/** Версия начинается с 8 (8.0.0, 8.1, …). */
 export function isVersion8(version: string | null | undefined): boolean {
   return getMajorVersion(version) === 8;
+}
+
+/** Версия 9.x — WinChat Open (9.0, 9.1, 9.5 и т.д.). */
+export function isVersion9(version: string | null | undefined): boolean {
+  return getMajorVersion(version) === 9;
+}
+
+/** Версия 8 или новее — современный центр обновлений (без старого OTA-7). */
+export function isVersionAtLeast8(version: string | null | undefined): boolean {
+  return getMajorVersion(version) >= 8;
 }
 
 /** Сравнение версий: -1 | 0 | 1. */
@@ -373,8 +410,8 @@ export interface ChangelogEntry {
 
 /** Что нового в текущих версиях (пополняется с каждым релизом). */
 export const CHANGELOGS: Record<string, ChangelogEntry> = {
-  "8.0.0-open-beta": {
-    version: "8.0.0-open-beta",
+  "8.0.0": {
+    version: "8.0.0",
     title: "Cordy 8.0 — новое имя мессенджера",
     items: [
       "Эпоха WinChat прошла. Встречайте обновленный WinChat только под названием Cordy Messenger!",

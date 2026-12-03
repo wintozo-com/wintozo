@@ -19,7 +19,12 @@ import {
   subscribeBeta,
   type BetaInfo,
 } from "../lib/beta";
-import { APP_VERSION, isVersion7, isVersion8 } from "../lib/checkVersion";
+import {
+  APP_VERSION,
+  isVersion7,
+  isVersion9,
+  isVersionAtLeast8,
+} from "../lib/checkVersion";
 import { registerAndroidBack } from "../lib/androidBack";
 import {
   getDeviceInfo,
@@ -70,9 +75,15 @@ function Forest() {
  * Меняются только цифра и подпись — сам интерфейс не перескакивает.
  */
 function HeroBlock({ label, digit }: { label: string; digit: string }) {
-  const isEight = digit === "8";
+  const isNine = digit === "9";
+  const digitClass =
+    digit === "7"
+      ? "uc-hero-digit--seven"
+      : isNine
+        ? "uc-hero-digit--nine"
+        : "uc-hero-digit--eight";
   return (
-    <div className="uc-hero uc-hero--cordy">
+    <div className={`uc-hero uc-hero--cordy${isNine ? " uc-hero--nine" : ""}`}>
       <div className="uc-hero-stage" aria-hidden>
         <div className="uc-hero-digit-wrap">
           <span className="uc-hero-glow" />
@@ -81,9 +92,7 @@ function HeroBlock({ label, digit }: { label: string; digit: string }) {
             <img src="/cordy-logo.svg" alt="" draggable={false} />
           </span>
           <span
-            className={`uc-hero-digit uc-hero-digit--solo ${
-              isEight ? "uc-hero-digit--eight" : "uc-hero-digit--seven"
-            }`}
+            className={`uc-hero-digit uc-hero-digit--solo ${digitClass}`}
           >
             {digit}
           </span>
@@ -159,9 +168,9 @@ export default function UpdateCenterOverlay({ onClose, ota, embedded = false }: 
       const result = await searchOta(device.deviceId, "full");
       if (result) {
         setFound(result);
-        // Обновление до 8.x сначала показывает Cordy 8 здесь,
-        // а экран установки открывается по нажатию кнопки.
-        if (!isVersion8(result.version)) {
+        // 8.x показываем в центре обновлений, а 9.x (WinChat Open) —
+        // полноэкранный анонс. Для 7.x остаётся старый зимний экран.
+        if (isVersion9(result.version) || !isVersionAtLeast8(result.version)) {
           // Сначала поднимаем экран установки, затем закрываем центр обновлений,
           // иначе пользователь остаётся в настройках без видимого результата.
           requestOta7Overlay(result);
@@ -210,9 +219,11 @@ export default function UpdateCenterOverlay({ onClose, ota, embedded = false }: 
     }
   }
 
-  /** OTA 7.x — новогодний экран; 8.x — обычный системный установщик. */
+  /** OTA 7.x — новогодний экран; 9.x — анонс WinChat Open; 8.x — установщик. */
   function installOrShowUpdate(ota: OtaInfo) {
-    if (isVersion7(ota.version)) {
+    if (isVersion9(ota.version)) {
+      requestOta7Overlay(ota);
+    } else if (isVersion7(ota.version)) {
       requestOta7Overlay(ota);
     } else {
       void installOta(ota.url, ota.version);
@@ -314,7 +325,7 @@ export default function UpdateCenterOverlay({ onClose, ota, embedded = false }: 
                   <Check size={19} />
                 )}
                 <span>
-                  {found && isVersion8(found.version)
+                  {found && isVersionAtLeast8(found.version)
                     ? "Установить обновление"
                     : "Проверить обновления"}
                 </span>
@@ -392,7 +403,7 @@ export default function UpdateCenterOverlay({ onClose, ota, embedded = false }: 
                         )}
                         <button className="uc-beta-install" onClick={openBetaUpdate}>
                           <Download size={16} />
-                          {betaFound && isVersion8(betaFound.version)
+                          {betaFound && isVersionAtLeast8(betaFound.version)
                             ? "Установить обновление"
                             : "Доступно обновление"}
                         </button>

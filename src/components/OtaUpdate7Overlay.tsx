@@ -171,7 +171,9 @@ export default function OtaUpdate7Overlay({ ota, version, url, onClose }: Props)
   const lines = descriptionLines(noteText);
   // Анимированная цифра берётся из старшего номера версии OTA.
   const bigDigit = fullVersion.match(/^(\d+)/)?.[1] ?? "7";
-  const isEight = bigDigit === "8";
+  // Красная «7» — только для старых обновлений. Любая более новая
+  // версия (8, 9, …) получает золотую цифру и не выглядит сломанной.
+  const isModernDigit = bigDigit !== "7";
   const dashOffset = RING_CIRCUMFERENCE * (1 - progress / 100);
 
   if (typeof document === "undefined") return null;
@@ -585,7 +587,7 @@ export default function OtaUpdate7Overlay({ ota, version, url, onClose }: Props)
               </div>
             </div>
             <span
-              className={isEight ? "ota7-big-digit ota7-big-digit--eight" : "ota7-big-digit"}
+              className={isModernDigit ? "ota7-big-digit ota7-big-digit--eight" : "ota7-big-digit"}
             >
               {bigDigit}
             </span>
@@ -674,7 +676,7 @@ export default function OtaUpdate7Overlay({ ota, version, url, onClose }: Props)
         ) : (
           <div className="ota7-ready">
             <span
-              className={isEight ? "ota7-big-digit ota7-big-digit--eight" : "ota7-big-digit"}
+              className={isModernDigit ? "ota7-big-digit ota7-big-digit--eight" : "ota7-big-digit"}
             >
               {bigDigit}
             </span>

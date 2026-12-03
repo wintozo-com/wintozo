@@ -1,0 +1,188 @@
+# Cordy Servers — серверная карта
+
+## CORDY-CORE — основной сервер данных (Server 1)
+- Короткое название: CORDY-CORE
+- Project URL: https://iksgubxxxspkjwsazrwq.supabase.co
+- Publishable key: sb_publishable_uEwTj3pmRCCbVg4HaQFeOg_GFmVoaHl
+- Таблицы: profiles, chats, chat_members, messages, admin_audit, app_settings,
+          winchat_devices, winchat_ota, winchat_ota_channels, winchat_beta_requests,
+          winchat_beta_access, winchat_registration_counter, push_subscriptions
+- Как работает: источник истины БД. Там живят профили, чаты, сообщения, OTA,
+  устройства, баны, бейджи. Сессия приложения всегда берётся отсюда (DATA_SERVER).
+
+## CORDY-AUTH — сервер авторизации / зеркало (Server 2)
+- Короткое название: CORDY-AUTH
+- Project URL: https://bjsjvozhkjktowqizidj.supabase.co
+- Publishable key: sb_publishable_pQsDC-YJAlRMTtK1KrZrfg_mANAtL7B
+- Таблицы: profiles (auth mirror — аккаунты зеркалируются сюда из регистраций)
+- Как работает: auth endpoint. Регистрации идут пачками по 5 (REG_BATCH_SIZE) —
+  часть регистраций принимает сервер 2, затем зеркало уходит на Core.
+
+## CORDY-CALLS — сервер звонков
+- Короткое название: CORDY-CALLS
+- Project URL: https://aldaxgqrzargwjmmhfqp.supabase.co
+- Publishable key: sb_publishable_UJdsiEttWw7QvoXpwCl-Vw_MIJybEFw
+- Таблицы: call_signals (WebRTC сигнализация), profiles (lookup по uid)
+- Как работает: отдельный проект только для сигнализации звонков (Realtime).
+
+## CORDY-MEDIA-1 — медиа / файлы (основной хранилище)
+- Короткое название: CORDY-MEDIA-1
+- Project URL: https://liprykmtennsmjtfpbuw.supabase.co
+- Publishable key: sb_publishable_ZYjFzVYy0VkaUTGDW9uHow_-u9HnbFn
+- Таблицы / бакеты: avatars, attachments, video-attachments (storage)
+
+## CORDY-MEDIA-2 — второй сервер медиа / файлов
+- Короткое название: CORDY-MEDIA-2
+- Project URL: https://ahikheicrjrocnlpurpw.supabase.co
+- Publishable key: sb_publishable_9d7c7yQ1BQO_UFVhlEOWJw_RDry7zuu
+- Таблицы / бакеты: avatars, attachments, video-attachments (storage)
+- Как работает: балансировка загрузок файлов между двумя серверами хранилищ.
+
+## CORDY-STICKERS — сервер стикеров и GIF
+- Короткое название: CORDY-STICKERS
+- Project URL: https://qscgbkwmbprzbwciyemh.supabase.co
+- Publishable key: sb_publishable_aeuwpnO92vU0nzMLFNFpXg__1O_4AX3
+- Таблицы: sticker_packs, sticker_items (паки стикеров)
+- Бакет: stickers
+- Как работает: файлы стикеров/GIF хранятся здесь, в БД — только ссылки (messages.sticker_url).
+
+## Итого: где какая таблица
+- Данные/ядро:      CORDY-CORE     → profiles, chats, chat_members, messages и др.
+- Авторизация:      CORDY-AUTH     → profiles (mirror)
+- Звонки:           CORDY-CALLS    → call_signals (+ profiles)
+- Медиа:            CORDY-MEDIA-1 / CORDY-MEDIA-2 → buckets: avatars, attachments, video-attachments
+- Стикеры:          CORDY-STICKERS → sticker_packs, sticker_items (+ bucket: stickers)
+
+## Как работают звонки (полное описание)
+
+### 1. Сервер звоноков (CORDY-CALLS)
+- Отдельный Supabase-проект: https://aldaxgqrzargwjmmhfqp.supabase.co
+  (в отличие от ядра, где живут профили/чаты/сообщения/OTA).
+- Таблица public.call_signals: id, created_at, chat_id, event, call_id, from_user, to_user,
+  device_id, kind, role, source, sdp, candidate, reason.
+- Индексы: call_signals_chat_created_idx (chat_id, created_at desc), call_signals_call_id_idx (call_id).
+- RLS: политики open (anon/authenticated) — используется publishable-ключ без пользовательской сессии;
+  фильтр Realtime уходит по chat_id.
+- Realtime: таблица включена в публикацию supabase_realtime.
+
+### 2. Поток сигналов
+- Caller: startCall (idle → outgoing) → acquireMedia(kind) (getUserMedia) → RTCPeerConnection
+  с ICE → addTrack → createOffer → sendSignal({ type: "call_offer", ... }).
+- sendSignal: сначала REST insert в call_signals; если REST падает — broadcast через канал
+  callSupabase "cordy-call-signal"; если канал не готов — через "cordy-call-signal-main"
+  на основном сервере (резерв).
+
+### 3. Обработка сигналов на устройстве
+- call_offer → callee: status=incoming, pendingOffer, setIncoming (kind), setKind, setRole("otveter"),
+  загрузка профиля peer из CORDY-CORE (profiles) + rememberChat(syntheticChat).
+- call_answer → caller: setRemoteDescription(answer) → status=active; старт таймера длительности.
+- call_candidate → addIceCandidate (pending-хранение, если нет remoteDescription).
+- call_end → cleanup (кроме timeout/error при status=active).
+- call_relay_start → запуск аудиорелей.
+
+### 4. Подписки (доставка сигналов)
+- Realtime на CORDY-CALLS: postgres_changes INSERT по фильтрам to_user / from_user
+  + broadcast event "signal" на каналах cordy-call-signal / cordy-call-signal-main.
+- Резервный опрос: REST-запросы к call_signals (to_user/from_user, gte created_at,
+  order/limit 100) каждые 1.5 сек + начальный сдвиг на 60 сек назад.
+
+### 5. WebRTC / ICE
+- ICE: STUN (Google, Cloudflare, Twilio) + динамический TURN (meted.live, localStorage
+  cordy_turn_credentials_url) + статический TURN Open Relay; при 401 — релей.
+- acquireMedia: getUserMedia (audio/video).
+- RTCPeerConnection: onicecandidate → sendSignal(call_candidate); ontrack → setPeerStream;
+  oniceconnectionstatechange → setIceState; onicecandidateerror → лог/релей.
+
+### 6. Аудиорелей (fallback)
+- CordyRelay: PCM-кадры через Realtime broadcast (event "relay", RelayPacket: callId/from/to/kind/data/rate).
+- Запуск при call_relay_start; при 3 проверках без входящего RTP (~6 сек) → релей.
+
+### 7. Нативный слой (Android)
+- Capacitor plugin CordyCall: startWatch(userId)/stopWatch()/setAppForeground({active});
+  нативный слушатель (CordyCallWatchService) для входящих звонков, source=native → acceptCallRef.
+
+### 8. Состояния и таймауты
+- idle → outgoing → connecting → active; incoming; таймаут: incoming → 60 сек (call_end reason=timeout),
+  outgoing → 60 сек cleanup.
+
+## Админка: аккаунт, роли и команды
+
+### 1. Кто такой админ
+- Глобальный администратор — профиль с username `admin` (без учёта регистра).
+  Проверка: `isGlobalAdmin(profile)` в src/lib/supabase.ts.
+- Системные аккаунты `admin` и `winchat` всегда имеют полную верификацию
+  (список ALWAYS_VERIFIED) — им не нужна выдача галочки вручную.
+- Админ-терминал открывается из настроек: «Админ-терминал» →
+  маршрут `/messenger/admin/terminal`. Внутри есть текстовый режим и
+  графический (`/gui`) — тот же набор действий кнопками.
+- Права проверяются и на клиенте (isGlobalAdmin / canManageChat / canPostInChat),
+  и на сервере: каждая admin-RPC принимает `_admin_id` и сверяет, что это админ.
+
+### 2. Обычные роли в чатах (не путать с глобальным админом)
+- `owner` — владелец группы/канала: управляет чатом, участниками, постами.
+- `admin` — администратор конкретного чата: может писать в канал и управлять им.
+- `member` — участник группы; `subscriber` — подписчик канала.
+- Писать в каналы может владелец, админ канала, глобальный `admin`.
+- Управлять чатом может владелец, админ канала, глобальный `admin`.
+
+### 3. Верификация и бейджи
+- `/addverify <username> grey`  — серая галочка (1 этап, verify_status=grey).
+- `/addverify <username> green` — зелёная галочка (2 этап, verify_status=green).
+- `/addverify <username> true`  — синяя галочка (полная верификация, full).
+- `/disverify <username>`       — снять галочку (verify_status=user).
+- `/give badge @username <1|2|3>` — выдать бейдж: 1 — Дизайнер, 2 — Тестер, 3 — Олд.
+- `/get badges @username` — посмотреть бейджи (хранятся строкой кодов через запятую).
+- `/give wintozopro @username X` / `/delete wintozopro @username` — WinPro на X дней.
+- `/give glass @username` / `/delete glass @username` — Cordy Glass
+  (флаги `is_winchat_glass_true` / `is_winchat_glass_no`).
+
+### 4. Пользователи и модерация
+- `/ban <username> <причина>`     — бан (RPC admin_ban, пишет ban_reason/banned_at).
+- `/unban <username>`             — разбан.
+- `/status <username>`            — статус аккаунта (бан, верификация, подписки).
+- `/get winpass @username`        — WinPass аккаунта для восстановления доступа.
+- `/set legacy @username`         — принудительно включить базовый (legacy) интерфейс.
+- `/del legacy @username`         — вернуть новый интерфейс Cordy.
+- `/set oobe @username "<X.Y>"`   — показать OOBE версии (5.0 / 6.0) при следующем входе.
+- `/set oobe @username off`       — вернуть обычную логику OOBE.
+- `/get devices`                  — устройства, которые запускали приложение.
+- При входе клиент вызывает `check_banned(user_id)` — забаненный пользователь
+  видит причину бана и не попадает в приложение.
+- В графической админке доступны карточки пользователей: бан/разбан, удаление,
+  редактирование профиля, имперсонация (см. adminApi.ts).
+
+### 5. Каналы
+- `/channel list`                 — список каналов (id, название, подписчики).
+- `/channel verify <id|название>` — выдать синюю галочку каналу.
+- `/channel unverify <id|название>` — снять галочку.
+- `/channel official <id|название>` / `/channel unofficial` — официальный статус.
+- `/channel delete <id|название>` — удалить канал.
+
+### 6. Версия и OTA
+- `/set version <X.Y.Z>` — установить версию приложения (можно суффикс, напр. 4.0.0-beta).
+- `/get version`          — текущая версия.
+- `/set ota <ссылка> beta|full <версия> [@target|*] --note "что нового"`
+  — настроить OTA-обновление для Android (канал beta или full, target = @username или *).
+- `/set ota off [beta|full]` — отключить OTA канала (по умолчанию full).
+- `/get ota [beta|full]`     — текущая OTA-настройка канала.
+- Данные лежат в winchat_ota и winchat_ota_channels (CORDY-CORE).
+- Демо-роуты обновлений (`/update_7_active`, `/update_8_active/`,
+  `/winchat_9_update_active/`) — только предпросмотр в памяти: реальную
+  серверную версию и OTA-проверки они не меняют.
+
+### 7. Бета-программа
+- Заявки: таблица `winchat_beta_requests`; выданный доступ: `winchat_beta_access`.
+- `/get beta requests`        — список заявок (in-app бот, статус pending).
+- `/beta accept <id>`         — принять заявку в бета-программу.
+- `/beta reject <id> [причина]` — отклонить заявку с необязательной причиной.
+- Клиентская часть — src/lib/beta.ts (getBetaInfo, requestBetaAccess,
+  refreshBetaStatus), экран — центр обновлений.
+
+### 8. Имперсонация и журнал действий
+- Имперсонация: RPC `admin_impersonate(target_uuid)` — админ входит как пользователь.
+  Выбранная сессия хранится в localStorage под ключом `winchat_impersonate`,
+  `effectiveUserId()` возвращает цель; `admin_resign` — выйти из имперсонации.
+- Журнал: таблица `admin_audit`. RPC `admin_get_audit(page, per_page)`.
+- В аудит пишутся действия: ban, unban, delete, verify, unverify, edit,
+  impersonate, resign — с кем/когда/кем выполнено.
+

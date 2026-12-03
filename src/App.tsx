@@ -25,6 +25,7 @@ import {
   APP_VERSION,
   UPDATE7_ROUTE,
   UPDATE8_ROUTE,
+  UPDATE9_ROUTE,
   applyLegacyGate,
   declineLegacyUi,
   isLegacyUi,
@@ -32,10 +33,12 @@ import {
   clearOta7Dismissed,
   setUpdate7DemoActive,
   setUpdate8DemoActive,
+  setUpdate9DemoActive,
 } from "./lib/checkVersion";
 import { OTA7_SHOW_EVENT, getDemoOta7, getDemoOta8, reportDeviceStatus } from "./lib/ota";
 import OtaUpdate7Overlay from "./components/OtaUpdate7Overlay";
 import UpdateCenterOverlay from "./components/UpdateCenterOverlay";
+import WinChat9UpdateOverlay from "./components/WinChat9UpdateOverlay";
 import {
   getOobeUpdateExpectedKey,
   isPhoneDevice,
@@ -223,6 +226,13 @@ export default function App() {
   useEffect(() => {
     setUpdate8DemoActive(update8Route);
   }, [update8Route]);
+
+  /* Демо-роут /winchat_9_update_active/: предпросмотр WinChat Open 9. */
+  const update9Route =
+    path === UPDATE9_ROUTE || path === "/winchat_9_update_active";
+  useEffect(() => {
+    setUpdate9DemoActive(update9Route);
+  }, [update9Route]);
 
   useEffect(() => {
     if (!inviteChatId || !session || !profile) return;
@@ -727,6 +737,11 @@ export default function App() {
         onClose={() => navigate("/login")}
       />
     );
+  }
+
+  /* Демо /winchat_9_update_active/: анонс WinChat Open 9 без авторизации. */
+  if (update9Route) {
+    return <WinChat9UpdateOverlay onClose={() => navigate("/login")} />;
   }
 
   /* ---------- Красивый зимний флоу сразу после входа/регистрации ---------- */
