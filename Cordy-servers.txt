@@ -186,3 +186,33 @@
 - В аудит пишутся действия: ban, unban, delete, verify, unverify, edit,
   impersonate, resign — с кем/когда/кем выполнено.
 
+## WinPro — премиум-подписка
+
+### 1. Что это
+- WinPro — платная/выдаваемая подписка с ограниченным сроком действия.
+- Даёт: базовую серую галочку (визуально `verify_status` поднимается до grey, если пользователь без верификации), доступ к WinPro-темам, Material You и Cordy Glass, а также WinPro-анимациям фона.
+- Без активного WinPro WinPro-темы откатываются на «Классика», а `/themes/you/*` редиректит на `/settings/status/winpro`.
+
+### 2. Данные в БД (CORDY-CORE, profiles)
+- `winpro_until timestamptz` — дата/время окончания подписки. `NULL` = нет WinPro.
+- Активность: `winpro_until > now()` (`isWinProActive` в `src/lib/supabase.ts`, `hasWinPro` в `src/lib/winpro.ts`).
+- Клиентские хелперы: `src/lib/winpro.ts` — `hasWinPro`, `winproDaysLeft`, `winproExpiresLabel`.
+- Связанный флаг: `is_winchat_glass` (`is_winchat_glass_true` / `is_winchat_glass_no`) — отдельный доступ к Cordy Glass, выдаётся командами `/give glass` и `/delete glass`.
+
+### 3. SQL / RPC
+- Схема: `sql/winchat_winpro.sql` (также включена в `sql/winchat_server2_full.sql`).
+- `give_winpro(_admin_id uuid, _target_username text, _days int)` — выдаёт/продлевает WinPro. Новый срок = `coalesce(winpro_until, now()) + _days`. Проверяет, что вызывающий — `admin`.
+- `delete_winpro(_admin_id uuid, _target_username text)` — снимает WinPro (`winpro_until = null`). Проверяет, что вызывающий — `admin`.
+
+### 4. Админ-команды
+- `/give wintozopro @username X` — выдать WinPro на X дней (RPC `give_winpro`).
+- `/delete wintozopro @username` — удалить WinPro (RPC `delete_winpro`).
+- `/status <username>` — показывает статус аккаунта, включая подписки/верификацию.
+- В GUI-админке есть быстрые действия для выдачи/удаления WinPro.
+
+### 5. WinPro-темы и UI
+- WinPro-темы (`WINPRO_THEMES` в `src/lib/themes.ts`): `midnight-gold` («Золотой люкс»), `neon-aurora` («Неоновая аура»), `royal-purple` («Королевский фиолет»).
+- `isWinProTheme(id)` определяет премиум-тему; `getAllThemes(includeWinPro)` возвращает базовые + WinPro.
+- Material You (`YOU_THEME_ID`) и Cordy Glass (`GLASS_THEME_ID`) доступны только при активном WinPro (или спец. режиме You-only).
+- WinPro-анимации фона: `winpro-bg-gold-dust`, `winpro-bg-aurora`, `winpro-bg-crown-rain`, `winpro-bg-gradient-shift`, `winpro-bg-ripple`, `winpro-bg-nebula` — включаются только при активной подписке.
+
