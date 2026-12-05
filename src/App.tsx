@@ -70,12 +70,14 @@ import {
   saveBootStyle,
 } from "./lib/bootAnimation";
 import Messenger from "./components/Messenger";
+import SocialApp from "./components/social/SocialApp";
 import LegacyScreen from "./components/LegacyScreen";
 import YouLocked from "./components/YouLocked";
 import GlassLocked from "./components/GlassLocked";
 import DesktopNewYearWidget from "./components/DesktopNewYearWidget";
 import OobeUpdate7 from "./components/oobe/OobeUpdate7";
 import CordyOobe from "./components/oobe/CordyOobe";
+import WinChatOpenOobe9 from "./components/oobe/WinChatOpenOobe9";
 import type { OobeVariant } from "./components/oobe/OobeThemeChooser";
 /* OOBE прошлых версий (например 5.0) — назначается через терминал (/set oobe). */
 import OobeUpdate5 from "./components/oobe/OobeUpdate5";
@@ -90,10 +92,12 @@ import OobeUpdate5 from "./components/oobe/OobeUpdate5";
                     /events/themes/wintozo/*
    ============================================================ */
 const LEGACY_PREFIX = "/events/themes/wintozo";
-/** Прямые ссылки-превью OOBE: /winchat_6_oobe, /winchat_7_oobe и /cordy_8_oobe */
+/** Прямые ссылки-превью OOBE: /winchat_6_oobe, /winchat_7_oobe, /cordy_8_oobe */
 const OOBE_PREVIEW_PATH = "/winchat_6_oobe";
 const OOBE_PREVIEW_PATH_7 = "/winchat_7_oobe";
 const OOBE_PREVIEW_PATH_8 = "/cordy_8_oobe";
+/** Превью OOBE WinChat Open 9.0. */
+const OOBE_PREVIEW_PATH_9 = "/winchat_9_oobe";
 const YOU_PREFIX = "/themes/you";
 const YOU_PREV_THEME_KEY = "winchat_you_prev_theme";
 const GLASS_PREFIX = "/themes/glass";
@@ -272,8 +276,11 @@ export default function App() {
     path.startsWith(`${OOBE_PREVIEW_PATH_7}/`);
   const oobePreview8 =
     path === OOBE_PREVIEW_PATH_8 || path.startsWith(`${OOBE_PREVIEW_PATH_8}/`);
+  /* Превью OOBE 9.0 — открывается и без аккаунта. */
+  const oobePreview9 =
+    path === OOBE_PREVIEW_PATH_9 || path.startsWith(`${OOBE_PREVIEW_PATH_9}/`);
   const oobeForceUpdate =
-    path.startsWith("/oobe_update") || oobePreview8;
+    path.startsWith("/oobe_update") || oobePreview8 || oobePreview9;
   const oobeForceInstall = path.startsWith("/install_oobe") || isOobePreview;
   /* OOBE какой версии назначена пользователю через терминал (/set oobe):
      «5.0», «6.0» или «7.0» — покажется при следующем входе даже без обновления. */
@@ -291,7 +298,7 @@ export default function App() {
     /* Прямая ссылка /oobe_update — только превью: не «съедаем» настоящий OOBE. */
     if (!oobeForceUpdate) markOobeUpdateDone();
     setOobeUpdateShown(true);
-    navigate(profile ? "/chats" : "/login");
+    navigate(profile ? "/feed" : "/login");
     /* OOBE была назначена через терминал (/set oobe) — снимаем её, чтобы
        при следующих входах снова работала обычная логика приветствий. */
     if (!oobeForceUpdate && profile?.oobe_version) {
@@ -310,7 +317,7 @@ export default function App() {
     /* После установки экран обновления показывать не нужно — даже в этой
        же сессии, пока профиль уже загрузился (иначе OOBE activation мигает). */
     setOobeUpdateShown(true);
-    navigate(profile ? "/chats" : "/login");
+    navigate(profile ? "/feed" : "/login");
     if (!oobeForceInstall && profile?.oobe_version) {
       setProfile({ ...profile, oobe_version: null });
       void supabase
@@ -330,12 +337,12 @@ export default function App() {
     return registerAndroidBack(40, () => true);
   }, [showInstallOobe, showUpdateOobe, oobeForceInstall, oobeForceUpdate]);
 
-  /* Фолбэк роутинга: из внутреннего экрана возвращаемся в чаты. */
+  /* Фолбэк роутинга: из внутреннего экрана возвращаемся в ленту. */
   useEffect(() => {
     if (!isPhoneDevice()) return;
     return registerAndroidBack(0, () => {
-      if (path === "/chats" || path === "/login" || path === "/") return false;
-      navigate("/chats");
+      if (path === "/feed" || path === "/chats" || path === "/login" || path === "/") return false;
+      navigate("/feed");
       return true;
     });
   }, [path]);
@@ -711,7 +718,7 @@ export default function App() {
 
     // Пользователь выбрал другую тему или ушёл в You — не перетираем.
     if (savedId !== GLASS_THEME_ID || youMode) {
-      if (!themedMode) document.title = "Cordy Messenger";
+      if (!themedMode) document.title = APP_BRAND;
       return;
     }
 
@@ -725,7 +732,7 @@ export default function App() {
     if (isWinProTheme(prev) && !isWinProActive(profile)) prev = THEMES[0].id;
     saveThemeId(prev);
     applyTheme(getThemeById(prev) ?? THEMES[0]);
-    if (!themedMode) document.title = "Cordy Messenger";
+    if (!themedMode) document.title = APP_BRAND;
   }, [profile, glassMode, path, youMode, themedMode]);
 
   /* Демо /update_8_active/: показываем переход WinChat 7 → Cordy 8
@@ -751,7 +758,7 @@ export default function App() {
       setAuthFlow(null);
       setPendingSession(null);
     };
-    document.title = "Cordy 8.0";
+    document.title = "WinChat Open 9.0";
     if (authFlow.kind === "register") {
       return <AuthWinpassGift winpass={authFlow.winpass} onDone={finishAuthGate} />;
     }
@@ -859,6 +866,21 @@ export default function App() {
         />
       );
     }
+    /* WinChat Open 9.0: чёрный экран, WinChat Open и цифра 9. */
+    const isVersion9Oobe =
+      APP_VERSION.startsWith("9.") || forcedOobeVersion === "9.0" || oobePreview9;
+    if (isVersion9Oobe) {
+      document.title = "WinChat Open 9.0";
+      return (
+        <WinChatOpenOobe9
+          hasSession={!!session}
+          winPro={profile ? isWinProActive(profile) : session ? null : false}
+          profile={profile}
+          onFinish={finishUpdateOobe}
+          variant={oobeTheme}
+        />
+      );
+    }
     /* С 8.0 обновление встречает преображение WinChat → Cordy. */
     document.title = "Cordy 8.0 — новое имя мессенджера";
     return (
@@ -912,9 +934,9 @@ export default function App() {
     }
     return <Auth initialMode={route} onAuthenticated={setAuthFlow} />;
   }
-  /* Авторизован на странице входа — уводим в чаты */
+  /* Авторизован на странице входа — уводим в ленту WinChat Open */
   if (path === "/login" || path === "/registration") {
-    window.history.replaceState({}, "", "/chats");
+    window.history.replaceState({}, "", "/feed");
   }
   if (banned)
     return (
@@ -1005,6 +1027,28 @@ export default function App() {
     path.startsWith("/setting_phone") ||
     path.startsWith("/themes/you/setting_phone") ||
     path.startsWith("/themes/glass/setting_phone");
+
+  /* WinChat Open 9.0 — соцсеть. Мессенджер живёт отдельно, в «Прошлом»:
+     он открывается по /chats, а также когда нужны его настройки или темы. */
+  const messengerMode =
+    path === "/chats" ||
+    path.startsWith("/chats/") ||
+    !!settingsTab ||
+    phoneSettingsRoute ||
+    youMode ||
+    glassMode;
+
+  if (!messengerMode) {
+    document.title = APP_BRAND;
+    return (
+      <SocialApp
+        me={profile}
+        onProfileSaved={setProfile}
+        onLogout={() => supabase.auth.signOut()}
+        onOpenMessenger={() => navigate("/chats")}
+      />
+    );
+  }
 
   return (
     <>

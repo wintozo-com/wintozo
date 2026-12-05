@@ -42,6 +42,7 @@ import CheckVersion from "../../CheckVersion";
 import YouBackdrop from "../../YouBackdrop";
 import { cn } from "../../../utils/cn";
 import { loadSavedNotes, SAVED_CHAT_ID } from "../../../lib/savedNotes";
+import { navigate } from "../../../lib/router";
 import { Megaphone, MessageCircle, Search, Settings, Star, Terminal, UsersRound } from "lucide-react";
 
 /** «Избранное» всегда закреплено сверху, остальные — по времени. */
@@ -126,7 +127,7 @@ function Placeholder({
         <span className="yc-placeholder-orb yc-placeholder-orb-b" aria-hidden />
         <div className="yc-placeholder-card">
           <button type="button" onClick={onLogoTap} className="yc-placeholder-mark" aria-label="Cordy">
-            <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+            <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
           </button>
           <p className="yc-placeholder-title">Ваши беседы</p>
           <p className="yc-placeholder-sub">
@@ -171,9 +172,9 @@ function Placeholder({
             title="Cordy"
           >
             <span className="h-8 w-8 overflow-hidden rounded-xl ring-1 ring-black/5">
-              <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+              <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
             </span>
-            <span className="text-[13px] font-extrabold tracking-tight text-ink">Cordy Messenger</span>
+            <span className="text-[13px] font-extrabold tracking-tight text-ink">WinChat Open</span>
           </button>
         )}
         {isAdmin && onOpenTerminal && (
@@ -194,7 +195,7 @@ function Placeholder({
             <div className="relative shrink-0">
               <div className="absolute inset-0 scale-110 rounded-[34px] bg-accent/15 blur-xl" aria-hidden />
               <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-[32px] bg-white shadow-xl ring-1 ring-black/5 sm:h-28 sm:w-28">
-                <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+                <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
               </div>
             </div>
 
@@ -626,6 +627,7 @@ export default function Messenger({
           isAdmin={isAdmin}
           youMode={youMode}
           onExitYou={onExitYou}
+          onOpenFeed={() => navigate("/feed")}
           onLogoTap={registerLogoTap}
         />
       </div>

@@ -266,7 +266,7 @@ export default function Sidebar({
                 youMode ? "yc-brand-logo h-11 w-11" : "h-9 w-9 rounded-xl"
               )}
             >
-              <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+              <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
             </div>
             <div className="min-w-0">
               <p
@@ -275,7 +275,7 @@ export default function Sidebar({
                   youMode && "yc-brand-name"
                 )}
               >
-                {youMode ? "Cordy You" : "Cordy Messenger"}
+                {youMode ? "Cordy You" : "WinChat Open"}
               </p>
             </div>
           </div>

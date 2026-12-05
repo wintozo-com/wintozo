@@ -1315,7 +1315,7 @@ export default function ChatView({
                   strokeWidth={1.6}
                 />
                 {youMode && (
-                  <img src="/cordy-logo.svg" alt="" className="yc-empty-logo" aria-hidden />
+                  <img src="/logo.svg" alt="" className="yc-empty-logo" aria-hidden />
                 )}
               </div>
               <p

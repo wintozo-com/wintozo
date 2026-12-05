@@ -73,7 +73,7 @@ export function mapAuthError(err: unknown): string {
   const t = `${code} ${raw}`.toLowerCase();
 
   const NO_SERVER = "Нет подключения к серверу";
-  const NO_SERVERS = "Не удалось подключится к серверам Cordy. У вас включен интернет?";
+  const NO_SERVERS = "Не удалось подключиться к серверам WinChat Open. У вас включен интернет?";
 
   // Сырые сетевые ошибки вроде "unable to host ...supabase.co" больше
   // не показываем пользователю — только понятное сообщение.

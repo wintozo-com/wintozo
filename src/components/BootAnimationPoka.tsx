@@ -84,7 +84,7 @@ export default function BootAnimationPoka({ ready, long = false, onDone }: Props
       </div>
 
       <div className="poka__new" aria-hidden="true">
-        <img className="poka__new-logo" src="/cordy-logo.svg" alt="" draggable={false} />
+        <img className="poka__new-logo" src="/logo.svg" alt="" draggable={false} />
         <p className="poka__new-word">Cordy 8.0</p>
       </div>
     </div>

@@ -12,7 +12,7 @@ export const APP_BRAND = isStoreApp
   ? "Wintozo Store"
   : isYouOnlyApp
     ? "Cordy You"
-    : "Cordy Messenger";
+    : "WinChat Open";
 
 /** Android applicationId / package для текущего билда. */
 export const APP_PACKAGE_ID = isStoreApp

@@ -341,20 +341,6 @@ export default function CordyOobe({
     window.setTimeout(() => setCopied(false), 1800);
   }
 
-  const panelTitle = install
-    ? step === "welcome"
-      ? "Добро пожаловать"
-      : step === "auth"
-        ? mode === "register"
-          ? "Создайте аккаунт"
-          : "С возвращением"
-        : step === "winpass"
-          ? "Аккаунт создан"
-          : step === "checking"
-            ? "Проверяем аккаунт"
-            : "С Новым годом!"
-    : slide.kicker;
-
   return (
     <div className="ny7 ny7--update ny8 cordy-ny" data-variant={variant}>
       <div className="ny7-bg" aria-hidden="true" />

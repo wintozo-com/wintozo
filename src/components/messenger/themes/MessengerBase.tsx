@@ -117,7 +117,7 @@ function Placeholder({
         <span className="yc-placeholder-orb yc-placeholder-orb-b" aria-hidden />
         <div className="yc-placeholder-card">
           <div className="yc-placeholder-mark">
-            <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+            <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
           </div>
           <p className="yc-placeholder-title">Ваши беседы</p>
           <p className="yc-placeholder-sub">
@@ -146,9 +146,9 @@ function Placeholder({
       />
       <div className="animate-scale-in relative w-full max-w-md rounded-[32px] bg-white/80 p-8 shadow-2xl backdrop-blur">
         <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center overflow-hidden rounded-[26px] bg-white shadow-lg">
-          <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+          <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
         </div>
-        <p className="text-xl font-extrabold tracking-tight">Cordy Messenger</p>
+        <p className="text-xl font-extrabold tracking-tight">WinChat Open</p>
         <p className="mt-2 max-w-[320px] text-sm leading-relaxed font-medium text-black/45">
           Выберите чат слева, найдите человека или соберите группу
         </p>

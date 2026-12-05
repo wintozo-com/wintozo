@@ -32,7 +32,7 @@ export default function GlassLocked({ me, onBack }: Props) {
 
         <div className="relative">
           <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-[30px] border border-white/90 bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_20px_40px_-24px_rgba(31,55,96,0.7)]">
-            <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+            <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
           </div>
 
           <h1 className="mt-3 text-[32px] leading-tight font-extrabold tracking-tight text-[#1a2434]">

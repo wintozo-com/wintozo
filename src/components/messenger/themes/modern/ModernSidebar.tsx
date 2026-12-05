@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Megaphone, MessageCircle, MessagesSquare, Mic, Pencil, Plus, Search, Settings, ShieldCheck, Star, Terminal, UserRound, UsersRound, X } from "lucide-react";
+import { Loader2, Megaphone, MessageCircle, MessagesSquare, Mic, Pencil, Plus, Search, Settings, ShieldCheck, Sparkles, Star, Terminal, UserRound, UsersRound, X } from "lucide-react";
 import {
   chatSeed,
   isVerified,
@@ -33,6 +33,8 @@ interface Props {
   isAdmin: boolean;
   youMode?: boolean;
   onExitYou?: () => void;
+  /** Открыть ленту WinChat Open (соцсеть). */
+  onOpenFeed: () => void;
   /** Пасхалка: клик по логотипу. */
   onLogoTap: () => void;
 }
@@ -80,6 +82,7 @@ export default function Sidebar({
   onOpenTerminal,
   isAdmin,
   youMode = false,
+  onOpenFeed,
   onLogoTap,
 }: Props) {
   const [query, setQuery] = useState("");
@@ -243,13 +246,16 @@ export default function Sidebar({
                 className="yc-brand-logo relative flex h-11 w-11 items-center justify-center overflow-hidden font-extrabold"
                 aria-label="Cordy"
               >
-                <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+                <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
               </button>
               <div className="min-w-0">
                 <p className="yc-brand-name text-[18px] leading-none font-extrabold tracking-tight">Cordy You</p>
               </div>
             </div>
             <div className="yc-side-actions flex items-center gap-1.5">
+              <button onClick={onOpenFeed} className="yc-icon-btn" aria-label="WinChat Open — лента" title="В WinChat Open">
+                <Sparkles className="h-4.5 w-4.5" strokeWidth={2} />
+              </button>
               {isAdmin && (
                 <button onClick={onOpenAdmin} className="yc-icon-btn" aria-label="Админ-панель" title="Админ-панель">
                   <ShieldCheck className="h-4.5 w-4.5" strokeWidth={2} />
@@ -365,10 +371,19 @@ export default function Sidebar({
           aria-label="Cordy"
           title="Cordy"
         >
-          <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+          <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
         </button>
 
         <div className="flex flex-1 flex-col items-center gap-1.5">
+          <button
+            onClick={onOpenFeed}
+            className="modern-rail-btn modern-rail-feed is-active"
+            aria-label="WinChat Open — лента"
+            title="В WinChat Open"
+          >
+            <Sparkles className="h-5 w-5" strokeWidth={2.1} />
+          </button>
+          <span className="my-1 h-px w-7 bg-black/8" aria-hidden />
           {RAIL_ITEMS.map(({ id, label, Icon }) => (
             <button
               key={id}
@@ -423,11 +438,11 @@ export default function Sidebar({
             className="hy-phone-logo flex h-12 w-12 items-center justify-center overflow-hidden rounded-[18px] bg-white shadow-md ring-1 ring-black/5 transition active:scale-95"
             aria-label="Cordy"
           >
-            <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+            <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="hy-phone-kicker">С наступающим · 2027</p>
-            <p className="hy-phone-title text-[20px] font-extrabold tracking-tight text-ink leading-none">Cordy</p>
+            <p className="hy-phone-kicker">WinChat Open · 9.0 closed alpha</p>
+            <p className="hy-phone-title text-[20px] font-extrabold tracking-tight text-ink leading-none">WinChat Open</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               <HappyYearCountdown inline />
               <span className="hy-phone-dialogs text-[11px] font-semibold text-black/40">{chats.length} диалогов</span>
@@ -443,6 +458,14 @@ export default function Sidebar({
               <Terminal className="h-4.5 w-4.5" />
             </button>
           )}
+          <button
+            onClick={onOpenFeed}
+            className="modern-icon-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-accent hover:bg-accent/15"
+            aria-label="WinChat Open — лента"
+            title="В WinChat Open"
+          >
+            <Sparkles className="h-4.5 w-4.5" />
+          </button>
           <button
             onClick={onOpenSettings}
             className="modern-icon-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-black/8 bg-white/80 text-black/55 hover:bg-white hover:text-ink"

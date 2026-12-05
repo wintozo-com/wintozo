@@ -131,6 +131,23 @@
   background: var(--color-accent);
 }
 
+/* Кнопка ленты WinChat Open — тёмная «9.0»-плитка в рейле. */
+.messenger-modern .modern-rail-feed,
+.messenger-modern .modern-rail-feed.is-active {
+  background: radial-gradient(120% 120% at 30% 0%, #17181d 0%, #06070c 70%);
+  color: #dbe6ff;
+  box-shadow: 0 12px 26px -14px rgba(43, 79, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(126, 162, 255, 0.28);
+}
+.messenger-modern .modern-rail-feed:hover {
+  background: radial-gradient(120% 120% at 30% 0%, #1d2130 0%, #0a0d16 70%);
+  color: #fff;
+  transform: translateY(-1px) scale(1.03);
+}
+.messenger-modern .modern-rail-feed.is-active::before {
+  background: linear-gradient(180deg, #2b4fff, #7ea2ff);
+}
+
 /* ---------- Main chat chrome ---------- */
 .messenger-modern main header {
   background: color-mix(in srgb, var(--color-accent-soft, #e8f0ff) 32%, rgba(255,255,255,0.94)) !important;

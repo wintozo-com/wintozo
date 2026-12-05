@@ -5,8 +5,13 @@
  */
 import { supabase } from "./supabase";
 
-/** Текущая версия клиента: Cordy 8.0. */
-export const APP_VERSION = "8.0.0";
+/** Текущая версия клиента: WinChat Open 9.0 (closed alpha). */
+export const APP_VERSION = "9.0.0-closed-alpha";
+
+/** Бренд текущей версии — везде по интерфейсу. */
+export const APP_NAME = "WinChat Open";
+/** Полная подпись версии в шапках и «О приложении». */
+export const APP_VERSION_LABEL = "WinChat Open 9.0.0-closed-alpha";
 
 /** Ссылка на APK в релизах GitHub. */
 export const DOWNLOAD_URL = "https://github.com/NikitaDev2015/wintozo/releases/latest";
@@ -342,10 +347,13 @@ const VERSION_MILESTONES = [
   "6.0.0-stable",
   "7.0.0",
   "7.0.1",
+  "8.0.0",
+  "9.0.0-closed-alpha",
+  "9.0.0",
 ];
 
 /**
- * Числовой id версии. Версии из списка вех получают номера 0..6;
+ * Числовой id версии. Версии из списка вех получают номера по порядку;
  * неизвестная версия вписывается между вехами по семантическому
  * порядку (например, 6.0.1 получит id между 5 и 6).
  */
@@ -353,10 +361,10 @@ export function getVersionId(version: string): number {
   const v = version.trim();
   const exact = VERSION_MILESTONES.indexOf(v);
   if (exact >= 0) return exact;
-  // Вписываем незнакомую версию в ряд по порядку сравнения.
+  // Считаем, сколько вех не новее нашей версии.
   let id = 0;
   for (const m of VERSION_MILESTONES) {
-    if (isVersionNewer(m, v)) id += 1;
+    if (!isVersionNewer(m, v)) id += 1;
   }
   return id;
 }
@@ -410,6 +418,18 @@ export interface ChangelogEntry {
 
 /** Что нового в текущих версиях (пополняется с каждым релизом). */
 export const CHANGELOGS: Record<string, ChangelogEntry> = {
+  "9.0.0": {
+    version: "9.0.0",
+    title: "WinChat Open 9.0 — снова WinChat",
+    items: [
+      "Cordy снова становится WinChat — и теперь это WinChat Open.",
+      "Новая соцсеть: лента с фото и видео, истории, лайки и комментарии.",
+      "Все сервера Cordy на месте: аккаунты, группы, каналы и сообщения не пропадут.",
+      "Новый OOBE 9.0 в стиле анонса: чёрный экран, белое WinChat и синее Open.",
+      "Реестр серверов в одном файле — winchat_servers.ts (6 серверов).",
+      "Исправлены баги, улучшена стабильность загрузки медиа.",
+    ],
+  },
   "8.0.0": {
     version: "8.0.0",
     title: "Cordy 8.0 — новое имя мессенджера",

@@ -6,18 +6,27 @@ import {
   type User,
 } from "@supabase/supabase-js";
 import { devServerConnect } from "./devLogs";
+/* WinChat Open — единая карта всех серверов (см. src/lib/winchat_servers.ts). */
+import {
+  CORDY_CORE_URL,
+  CORDY_CORE_KEY,
+  CORDY_AUTH_URL,
+  CORDY_AUTH_KEY,
+  CORDY_CALLS_URL,
+  CORDY_CALLS_KEY,
+} from "./winchat_servers";
 
-/** Сервер 1 — основной, там живут все прежние аккаунты. */
-export const SUPABASE_URL = "https://iksgubxxxspkjwsazrwq.supabase.co";
-export const SUPABASE_KEY = "sb_publishable_uEwTj3pmRCCbVg4HaQFeOg_GFmVoaHl";
+/** Сервер 1 (CORDY-CORE) — основной, там живут все прежние аккаунты. */
+export const SUPABASE_URL = CORDY_CORE_URL;
+export const SUPABASE_KEY = CORDY_CORE_KEY;
 
-/** Сервер 2 — второй endpoint аутентификации; аккаунты зеркалятся на сервер 1. */
-export const SUPABASE_URL_2 = "https://bjsjvozhkjktowqizidj.supabase.co";
-export const SUPABASE_KEY_2 = "sb_publishable_pQsDC-YJAlRMTtK1KrZrfg_mANAtL7B";
+/** Сервер 2 (CORDY-AUTH) — второй endpoint аутентификации; аккаунты зеркалятся на сервер 1. */
+export const SUPABASE_URL_2 = CORDY_AUTH_URL;
+export const SUPABASE_KEY_2 = CORDY_AUTH_KEY;
 
-/** Отдельный сервер только для сигнализации звонков. */
-export const CALLS_SUPABASE_URL = "https://aldaxgqrzargwjmmhfqp.supabase.co";
-export const CALLS_SUPABASE_KEY = "sb_publishable_UJdsiEttWw7QvoXpwCl-Vw_MIJybEFw";
+/** Сервер 3 (CORDY-CALLS) — только для сигнализации звонков. */
+export const CALLS_SUPABASE_URL = CORDY_CALLS_URL;
+export const CALLS_SUPABASE_KEY = CORDY_CALLS_KEY;
 
 devServerConnect(1, "system_info");
 

@@ -101,11 +101,11 @@ function FestiveBoot() {
         <span className="boot-fir__ripple boot-fir__ripple--two" />
         <div className="boot-fir__circle">
           <div className="boot-fir__logo">
-            <img src="/cordy-logo.svg" alt="" draggable={false} />
+            <img src="/logo.svg" alt="" draggable={false} />
             <span>C</span>
           </div>
         </div>
-        <div className="boot-fir__word">Cordy Messenger</div>
+        <div className="boot-fir__word">WinChat Open</div>
       </div>
     </div>
   );
@@ -182,10 +182,10 @@ export default function BootAnimation({
           <span className="boot__pulse" />
           <span className="boot__line" />
           <div className="boot__mark">
-            <img src="/cordy-logo.svg" alt="" draggable={false} />
+            <img src="/logo.svg" alt="" draggable={false} />
             <span className="boot__shine" />
           </div>
-          <div className="boot__word"><span>Cordy Messenger</span></div>
+          <div className="boot__word"><span>WinChat Open</span></div>
         </div>
       )}
     </div>

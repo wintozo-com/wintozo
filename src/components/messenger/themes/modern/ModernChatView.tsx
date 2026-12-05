@@ -1326,7 +1326,7 @@ export default function ChatView({
               {youMode ? (
                 <>
                   <div className="yc-empty-mark flex items-center justify-center">
-                    <img src="/cordy-logo.svg" alt="" className="yc-empty-logo" aria-hidden />
+                    <img src="/logo.svg" alt="" className="yc-empty-logo" aria-hidden />
                   </div>
                   <p className="yc-empty-title-lg mt-5 text-[17px] font-extrabold tracking-tight">
                     {chat.isSaved ? "Заметок пока нет" : "Сообщений пока нет"}

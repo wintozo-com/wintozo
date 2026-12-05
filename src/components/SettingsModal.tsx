@@ -326,7 +326,7 @@ export default function SettingsModal({
           <div className="flex items-center gap-2.5">
             {you && (
               <span className="you-logo flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px]">
-                <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+                <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
               </span>
             )}
             <h3

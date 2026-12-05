@@ -26,7 +26,7 @@ export default function YouLocked({ me, onBack, onGetWinPro }: Props) {
 
         <div className="relative">
           <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-[28px] bg-[var(--you-primary-container)] shadow-inner">
-            <img src="/cordy-logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+            <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
           </div>
 
           <div className="mt-5 flex items-center justify-center gap-2">

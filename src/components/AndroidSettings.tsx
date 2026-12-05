@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bug,
@@ -461,7 +461,7 @@ export default function AndroidSettings({
           {view === "menu" ? (
             <div className="flex items-center gap-2.5">
               <span className="cordy-android-brand-mark">
-                <img src="/cordy-logo.svg" alt="Cordy" draggable={false} />
+                <img src="/logo.svg" alt="Cordy" draggable={false} />
               </span>
               {modern ? (
                 <div>
@@ -670,8 +670,8 @@ export default function AndroidSettings({
               </div>
 
               <div className="cordy-android-foot">
-                 <img src="/cordy-logo.svg" alt="" draggable={false} />
-                 <span>Cordy Messenger</span>
+                 <img src="/logo.svg" alt="" draggable={false} />
+                 <span>WinChat Open</span>
                  <i />
                  <span>8.0</span>
                </div>
@@ -727,7 +727,7 @@ export default function AndroidSettings({
 
                   <div className="cordy-android-panel mt-4 p-4">
                     <span className="mb-2 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-                      <img src="/cordy-logo.svg" alt="" className="cordy-mini-logo" draggable={false} />
+                      <img src="/logo.svg" alt="" className="cordy-mini-logo" draggable={false} />
                       Секретные анимации
                     </span>
                     <div className="space-y-1.5">
@@ -783,7 +783,7 @@ export default function AndroidSettings({
           {/* ---------------- РЕЖИМ РАЗРАБОТЧИКА ---------------- */}
           {view === "dev" && (
             <div className="animate-fade-in">
-              <DevModePanel you={you} />
+              <DevModePanel you={you} isAdmin={isAdmin} onOpenTerminal={onOpenTerminal} />
             </div>
           )}
 
@@ -1087,7 +1087,7 @@ export default function AndroidSettings({
                     you ? "text-[var(--you-on-surface-variant)]" : "text-black/45"
                   )}
                 >
-                  <img src="/cordy-logo.svg" alt="" className="cordy-mini-logo" draggable={false} />
+                  <img src="/logo.svg" alt="" className="cordy-mini-logo" draggable={false} />
                   Бут-анимация
                 </span>
                 <BootStylePicker
@@ -1200,3 +1200,4 @@ export default function AndroidSettings({
     </div>
   );
 }
+

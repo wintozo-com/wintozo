@@ -89,7 +89,7 @@ function HeroBlock({ label, digit }: { label: string; digit: string }) {
           <span className="uc-hero-glow" />
           <span className="uc-hero-halo" />
           <span className="uc-hero-logo">
-            <img src="/cordy-logo.svg" alt="" draggable={false} />
+            <img src={isNine ? "/logo.svg" : "/cordy-logo.svg"} alt="" draggable={false} />
           </span>
           <span
             className={`uc-hero-digit uc-hero-digit--solo ${digitClass}`}
@@ -100,9 +100,12 @@ function HeroBlock({ label, digit }: { label: string; digit: string }) {
       </div>
 
       <div className="uc-hero-names" aria-live="polite">
-        {/* На экране обновления остаётся только новое имя — Cordy. */}
         <span className="uc-hero-name uc-hero-name--cordy">
-          {"Cordy".split("").map((ch, i) => (
+          {isNine ? "WinChat Open".split("").map((ch, i) => (
+            <span key={i} className="uc-hero-ch uc-hero-ch--in">
+              {ch}
+            </span>
+          )) : "Cordy".split("").map((ch, i) => (
             <span key={i} className="uc-hero-ch uc-hero-ch--in">
               {ch}
             </span>
