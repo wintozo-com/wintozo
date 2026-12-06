@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Bug, Camera, Check, CircleAlert, Download, History, Info, Loader2, Lock, LogOut, Mic, Palette, Sparkles, ShieldCheck, User, X } from "lucide-react";
-import { isGlassGranted, isVerified, supabase, type Profile, type VerifyLevel } from "../lib/supabase";
+import { Bell, Camera, Check, CircleAlert, Download, History, Loader2, Lock, LogOut, Palette, RefreshCw, Rocket, ShieldCheck, Sparkles, User, X } from "lucide-react";
+import { isVerified, supabase, type Profile, type VerifyLevel } from "../lib/supabase";
 import { filesUpload } from "../lib/blobStorage";
 import { badgeCodes, BADGE_IMAGES, BADGE_LABELS } from "../lib/badges";
 import { normalizeWinpass, validateBio, validateNickname, validatePassword } from "../lib/utils";
@@ -8,45 +8,25 @@ import Avatar from "./Avatar";
 import Crown from "./Crown";
 import Verified from "./Verified";
 import { cn } from "../utils/cn";
-import { ALL_THEMES, applyTheme, getCurrentTheme, getThemeById, GLASS_THEME_ID, saveThemeId, THEMES, WINPRO_THEMES, YOU_THEME_ID } from "../lib/themes";
+import { ALL_THEMES, applyTheme, getThemeById, GLASS_THEME_ID, saveThemeId, THEMES, WINPRO_THEMES, YOU_THEME_ID } from "../lib/themes";
 import {
   YOU_SEEDS,
+  YOU_SHAPES,
   applyYouPalette,
+  applyYouShape,
   getYouSeedId,
   getYouShape,
   saveYouSeedId,
+  saveYouShape,
   type YouShape,
 } from "../lib/materialYou";
 import { navigate } from "../lib/router";
 import { hasWinPro, winproDaysLeft, winproExpiresLabel } from "../lib/winpro";
 import { ANIMATIONS, getAnimationId, saveAnimationId } from "../lib/animations";
-import { getBootStyle, saveBootStyle, type BootStyle } from "../lib/bootAnimation";
-import BootStylePicker from "./BootStylePicker";
-import YouShapePicker from "./YouShapePicker";
-import AudioDevicePicker from "./AudioDevicePicker";
-import {
-  APP_VERSION,
-  fetchLatestVersion,
-  getCachedServerVersion,
-  isVersionNewer,
-} from "../lib/checkVersion";
-import {
-  getDeviceInfo,
-  reportDeviceStatus,
-  searchOta,
-  openUpdateCenter,
-  type DeviceInfo,
-} from "../lib/ota";
-import DevModePanel from "./DevModePanel";
-import UpdateCenterHost from "./UpdateCenterHost";
-import {
-  isDevMode,
-  registerVersionTap,
-  setDevMode,
-  subscribeDevMode,
-} from "../lib/devMode";
-import { devLog } from "../lib/devLogs";
-import "./cordy-settings.css";
+import { BOOT_STYLES, getBootStyle, saveBootStyle, type BootStyle } from "../lib/bootAnimation";
+import { APP_VERSION, DOWNLOAD_URL, fetchLatestVersion, isVersionNewer } from "../lib/checkVersion";
+import { initPush, savePushSubscription, subscribeWebPush, unsubscribeWebPush, getPlatform } from "../lib/push";
+import "./settings-winchat10.css";
 
 interface Props {
   me: Profile;
@@ -55,11 +35,13 @@ interface Props {
   onLogout: () => void;
   /** Ивент «Память о Wintozo»: показать плашку выбора интерфейса. */
   onShowLegacy?: () => void;
-  /** Режим Cordy You: показывать отдельное окно кастомизации «Cordy You». */
+  /** Режим WinChat You: показывать отдельное окно кастомизации «WinChat You». */
   youMode?: boolean;
+  /** Полноэкранные Android-настройки: крупные элементы и нижняя навигация. */
+  phoneMode?: boolean;
 }
 
-type Tab = "profile" | "customization" | "security" | "winpro" | "updates" | "about" | "audio" | "dev";
+type Tab = "profile" | "customization" | "security" | "winpro" | "update";
 
 /** Получить уровень галочки для профиля (вынесено из компонента) */
 const badgeLevel = (p?: Profile | null): Exclude<VerifyLevel, "user"> => {
@@ -76,6 +58,7 @@ export default function SettingsModal({
   onShowLegacy,
   initialTab = "profile",
   youMode = false,
+  phoneMode = false,
 }: Props & { initialTab?: Tab }) {
   const [nickname, setNickname] = useState(me.nickname);
   const [bio, setBio] = useState(me.bio ?? "");
@@ -87,8 +70,6 @@ export default function SettingsModal({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [wpCopied, setWpCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
-  /** Скрытый режим разработчика (4 нажатия на версию приложения). */
-  const [devMode, setDevModeState] = useState<boolean>(() => isDevMode());
 
   /* --- Смена пароля --- */
   const [newPw, setNewPw] = useState("");
@@ -101,82 +82,44 @@ export default function SettingsModal({
   const [animId, setAnimId] = useState<string>(() => getAnimationId());
   const [celebrate, setCelebrate] = useState(false);
 
-  /* --- Палитра --- */
-  const [currentId, setCurrentId] = useState<string>(
-    () => getCurrentTheme().id
-  );
-  /* --- Бут-анимация --- */
+  /* --- Стартовая заставка --- */
   const [bootStyle, setBootStyle] = useState<BootStyle>(() => getBootStyle());
-  /* --- Cordy You --- */
-  const [youSeed, setYouSeed] = useState<string>(() => getYouSeedId());
-  const [youShape, setYouShape] = useState<YouShape>(() => getYouShape());
 
-  /* --- О приложении: устройство, версии, проверка обновлений --- */
-  const [device, setDevice] = useState<DeviceInfo | null>(null);
-  const [serverVersion, setServerVersion] = useState<string | null>(() => getCachedServerVersion());
+  /* --- Обновления --- */
+  const [updateStatus, setUpdateStatus] = useState<"idle" | "checking" | "latest" | "available" | "error">("idle");
   const [latestVersion, setLatestVersion] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
 
-  /* Данные устройства подгружаются сразу при открытии настроек. */
+  /* --- Пуш-уведомления --- */
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushLoading, setPushLoading] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const [pushSupported, setPushSupported] = useState(false);
+
   useEffect(() => {
-    let alive = true;
-    void getDeviceInfo().then((d) => {
-      if (alive) setDevice(d);
-    });
-    return () => {
-      alive = false;
-    };
+    let cancelled = false;
+    (async () => {
+      const platform = getPlatform();
+      const supported = platform === "web" && typeof window !== "undefined" && "PushManager" in window && !!import.meta.env.VITE_PUBLIC_VAPID_KEY;
+      setPushSupported(supported);
+      if (supported && !cancelled) {
+        try {
+          const subscribed = await initPush();
+          setPushSubscribed(!!subscribed.subscribed);
+        } catch {
+          /* no-op */
+        }
+      }
+      return () => { cancelled = true; };
+    })();
   }, []);
 
-  /* Скрытый режим разработчика: следим за флагом. */
-  useEffect(() => subscribeDevMode(() => setDevModeState(isDevMode())), []);
-  useEffect(() => {
-    if (!devMode && activeTab === "dev") setActiveTab("about");
-  }, [devMode, activeTab]);
-
-  /** Проверить обновления: статус устройства + версия сервера + поиск OTA. */
-  async function checkUpdates() {
-    if (checking) return;
-    setChecking(true);
-    try {
-      const d = await reportDeviceStatus(true);
-      setDevice(d);
-      const [server, otaRes] = await Promise.all([
-        fetchLatestVersion(),
-        d.isAndroid && !d.isWintozoWeb ? searchOta(d.deviceId) : Promise.resolve(null),
-      ]);
-      setServerVersion(server);
-      openUpdateCenter(otaRes);
-      const latest =
-        otaRes?.version && server && isVersionNewer(otaRes.version, server)
-          ? otaRes.version
-          : server;
-      setLatestVersion(latest);
-    } catch {
-      /* нет сети — просто ничего не обновляем */
-    } finally {
-      setChecking(false);
-    }
-  }
-
-  /** Название устройства одной строкой. */
-  function deviceLabel(): string {
-    if (!device) return "…";
-    const name = [device.manufacturer, device.model].filter(Boolean).join(" ").trim();
-    if (name) return name;
-    return device.isWintozoWeb ? "Браузер (web)" : "Android";
-  }
-
-  /** Версия Android одной строкой. */
-  function androidLabel(): string {
-    if (!device) return "…";
-    if (!device.isAndroid) return "—";
-    // Нативное приложение: версия приходит от плагина.
-    if (!device.isWintozoWeb) return device.osVersion || "—";
-    // Android в браузере: разбираем версию из User-Agent.
-    const m = /Android\s+([\d.]+)/i.exec(typeof navigator !== "undefined" ? navigator.userAgent : "");
-    return m ? `Android ${m[1]}` : "Android";
-  }
+  /* --- Палитра --- */
+  const [currentId, setCurrentId] = useState<string>(
+    () => localStorage.getItem("winchat_theme_id") || GLASS_THEME_ID
+  );
+  /* --- WinChat You --- */
+  const [youSeed, setYouSeed] = useState<string>(() => getYouSeedId());
+  const [youShape, setYouShape] = useState<YouShape>(() => getYouShape());
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -277,31 +220,59 @@ export default function SettingsModal({
     { id: "customization", label: "Кастомизация", icon: Palette },
     { id: "security", label: "Безопасность", icon: ShieldCheck },
     { id: "winpro", label: "WinPro", icon: Sparkles },
-    { id: "updates", label: "Обновления", icon: Download },
-    { id: "about", label: "О приложении", icon: Info },
-    { id: "audio", label: "Микрофон", icon: Mic },
-    ...(devMode ? [{ id: "dev" as Tab, label: "Разработчик", icon: Bug }] : []),
+    { id: "update", label: "Обновление", icon: Download },
   ];
 
-  /** 4 нажатия на версию приложения открывают режим разработчика. */
-  function handleVersionTap() {
-    if (!registerVersionTap()) return;
-    devLog("developer mode unlocked by version taps");
-    setDevMode(true);
-    setDevModeState(true);
-    setActiveTab("dev");
-    scrollRef.current?.scrollTo({ top: 0 });
-  }
+  /* --- Проверка обновлений из настроек --- */
+  const checkUpdates = async () => {
+    setUpdateStatus("checking");
+    setLatestVersion(null);
+    const latest = await fetchLatestVersion();
+    if (!latest) {
+      setUpdateStatus("error");
+      return;
+    }
+    setLatestVersion(latest);
+    setUpdateStatus(isVersionNewer(latest, APP_VERSION) ? "available" : "latest");
+  };
 
+
+  /* --- Пуш-уведомления: обработчики --- */
+  const togglePush = async () => {
+    if (!pushSupported) {
+      setPushError("Пуш-уведомления недоступны в этом браузере или не задан VITE_PUBLIC_VAPID_KEY");
+      return;
+    }
+    setPushLoading(true);
+    setPushError(null);
+    try {
+      if (pushSubscribed) {
+        await unsubscribeWebPush();
+        setPushSubscribed(false);
+      } else {
+        const sub = await subscribeWebPush();
+        await savePushSubscription(sub.endpoint, sub.p256dh, sub.auth, navigator.userAgent);
+        setPushSubscribed(true);
+      }
+    } catch (err: any) {
+      setPushError(err?.message || "Не удалось изменить подписку на пуш-уведомления");
+    } finally {
+      setPushLoading(false);
+    }
+  };
 
   const showTab = (t: Tab) => (activeTab === t ? "animate-fade-in" : "hidden");
   const you = youMode || currentId === YOU_THEME_ID;
-  /** Cordy Glass виден в кастомизации только тем, у кого есть доступ (флаг профиля). */
-  const glassAllowed = isGlassGranted(me);
+  const phone = phoneMode;
   const myBadges = badgeCodes(me);
 
   return (
-    <div className="font-app fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+    <div
+      className={cn(
+        "font-app fixed inset-0 z-50 flex justify-center",
+        phone ? "items-stretch p-0" : "items-end sm:items-center sm:p-4"
+      )}
+    >
       <button
         aria-label="Закрыть"
         onClick={onClose}
@@ -309,13 +280,16 @@ export default function SettingsModal({
       />
       <div
         className={cn(
-          "cordy-settings ny-settings-surface animate-scale-in relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden shadow-2xl sm:max-h-[90dvh]",
+          "animate-scale-in relative flex w-full flex-col overflow-hidden shadow-2xl",
+          phone
+            ? "h-[100dvh] max-h-none max-w-none sm:h-[100dvh]"
+            : "max-h-[92dvh] max-w-md sm:max-h-[90dvh]",
           you
-            ? "cordy-settings--you you-gate-card rounded-t-[28px] sm:rounded-[36px]"
-            : "rounded-t-[26px] bg-white sm:rounded-[28px]"
+            ? "you-gate-card rounded-t-[28px] sm:rounded-[36px]"
+            : "rounded-t-[26px] bg-white sm:rounded-[28px]",
+          phone && "rounded-none sm:rounded-none"
         )}
       >
-        <UpdateCenterHost />
         {/* Шапка */}
         <div
           className={cn(
@@ -326,7 +300,7 @@ export default function SettingsModal({
           <div className="flex items-center gap-2.5">
             {you && (
               <span className="you-logo flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px]">
-                <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+                <img src="/logo.jpg" alt="WinChat" className="h-full w-full object-cover" />
               </span>
             )}
             <h3
@@ -356,7 +330,8 @@ export default function SettingsModal({
         <div
           className={cn(
             "shrink-0 border-b px-3 py-2 backdrop-blur sm:border-0 sm:px-8 sm:py-3",
-            you ? "border-[var(--you-outline-variant)]" : "border-black/5 bg-white/95 sm:bg-transparent"
+            you ? "border-[var(--you-outline-variant)]" : "border-black/5 bg-white/95 sm:bg-transparent",
+            phone && "hidden"
           )}
         >
           <div className={cn("flex gap-1.5 rounded-2xl p-1", you ? "bg-[var(--you-surface-container)]" : "bg-paper")}>
@@ -368,10 +343,6 @@ export default function SettingsModal({
                   key={t.id}
                   type="button"
                   onClick={() => {
-                    if (t.id === "updates") {
-                      void checkUpdates();
-                      return;
-                    }
                     setActiveTab(t.id);
                     scrollRef.current?.scrollTo({ top: 0 });
                   }}
@@ -399,7 +370,8 @@ export default function SettingsModal({
           ref={scrollRef}
           className={cn(
             "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-6 sm:pb-8",
-            you ? "text-[var(--you-on-surface)]" : ""
+            you ? "text-[var(--you-on-surface)]" : "",
+            phone && "px-4 pt-4 pb-[calc(6.2rem+env(safe-area-inset-bottom))]"
           )}
         >
           
@@ -513,13 +485,66 @@ export default function SettingsModal({
             </div>
           </div>
 
-          {/* ===== Микрофон ===== */}
-          <div className={showTab("audio")}>
-            <AudioDevicePicker />
-          </div>
-
           {/* ===== Кастомизация ===== */}
           <div className={showTab("customization")}>
+            {/* Стартовая заставка */}
+            <div className="mb-6">
+              <span className={cn("mb-3 flex items-center gap-2 text-[12px] font-bold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/45")}>
+                <Rocket className="h-3.5 w-3.5" />
+                Анимация запуска
+              </span>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {BOOT_STYLES.map((b, i) => {
+                  const on = bootStyle === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        saveBootStyle(b.id);
+                        setBootStyle(b.id);
+                      }}
+                      className={cn(
+                        "flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition active:scale-[0.98]",
+                        on
+                          ? you
+                            ? "border-[var(--you-primary)] bg-[var(--you-surface-highest)]"
+                            : "border-accent bg-accent-soft/60"
+                          : you
+                            ? "border-transparent bg-[var(--you-surface-container)] hover:border-[var(--you-outline-variant)]"
+                            : "border-transparent bg-paper hover:border-black/15"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[13px] font-black",
+                          on
+                            ? "bg-accent text-white"
+                            : you
+                              ? "bg-[var(--you-surface-highest)] text-[var(--you-on-surface-variant)]"
+                              : "bg-white text-black/45"
+                        )}
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-extrabold">{b.name}</span>
+                        <span className={cn("mt-0.5 block text-[10.5px] leading-snug font-semibold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/45")}>
+                          {b.description}
+                        </span>
+                      </span>
+                      {on && <Check className="h-4 w-4 shrink-0 text-accent" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className={cn("mt-2 text-[11px] font-semibold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/40")}>
+                Новая заставка появится при следующем запуске приложения.
+              </p>
+            </div>
+
             <div>
               <span className={cn("mb-3 flex items-center gap-2 text-[12px] font-bold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/45")}>
                 <Palette className="h-3.5 w-3.5" />
@@ -537,7 +562,12 @@ export default function SettingsModal({
                         saveThemeId(t.id);
                         applyTheme(t);
                         setCurrentId(t.id);
-                        if (youMode) navigate("/chats");
+                        if (t.id === GLASS_THEME_ID) {
+                          onClose();
+                          navigate("/themes/glass/chat");
+                        } else if (youMode) {
+                          navigate("/chats");
+                        }
                       }}
                       className={cn(
                         "group relative overflow-hidden rounded-2xl border-2 p-3 text-left transition-all active:scale-[0.97]",
@@ -596,19 +626,15 @@ export default function SettingsModal({
               </div>
 
               <div className="mt-3 grid grid-cols-3 gap-3">
-                {WINPRO_THEMES.filter((t) => t.id !== GLASS_THEME_ID || glassAllowed).map((t) => {
+                {WINPRO_THEMES.map((t) => {
                   const active = currentId === t.id;
                   const isYou = t.id === YOU_THEME_ID;
-                  const isGlass = t.id === GLASS_THEME_ID;
                   return (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => {
-                        if (isGlass) {
-                          // Glass открывается по флагу профиля, WinPro не требуется.
-                          if (!glassAllowed) return;
-                        } else if (!winPro) {
+                        if (!winPro) {
                           setActiveTab("winpro");
                           scrollRef.current?.scrollTo({ top: 0 });
                           return;
@@ -619,9 +645,6 @@ export default function SettingsModal({
                         if (isYou) {
                           onClose();
                           navigate("/themes/you/chat");
-                        } else if (isGlass) {
-                          onClose();
-                          navigate("/themes/glass/chat");
                         } else if (youMode) {
                           navigate("/chats");
                         }
@@ -631,11 +654,11 @@ export default function SettingsModal({
                         active
                           ? "border-accent shadow-lg shadow-accent/20"
                           : "border-transparent hover:border-black/15",
-                        !winPro && !isGlass && "opacity-60"
+                        !winPro && "opacity-60"
                       )}
                       style={{ background: t.chatBg }}
                     >
-                      {!winPro && !isGlass && (
+                      {!winPro && (
                         <span className="absolute inset-0 z-10 flex items-center justify-center bg-black/35 backdrop-blur-[1px]">
                           <Lock className="h-4 w-4 text-white" />
                         </span>
@@ -664,7 +687,7 @@ export default function SettingsModal({
                 })}
               </div>
 
-              {/* ===== Material You — Cordy You ===== */}
+              {/* ===== Material You — WinChat You ===== */}
               {currentId === YOU_THEME_ID && (
                 <div className="mt-5">
                   <div
@@ -754,34 +777,49 @@ export default function SettingsModal({
 
                     <div className="mt-5">
                       <p className="mb-2 text-[12px] font-bold text-[var(--you-on-surface-variant)]">
-                        Форма кнопок
+                        Форма
                       </p>
-                      <YouShapePicker value={youShape} onChange={setYouShape} />
+                      <div className="grid grid-cols-4 gap-2">
+                        {YOU_SHAPES.map((sh) => {
+                          const on = youShape === sh.id;
+                          return (
+                            <button
+                              key={sh.id}
+                              type="button"
+                              onClick={() => {
+                                saveYouShape(sh.id);
+                                setYouShape(sh.id);
+                                applyYouShape(sh.id);
+                              }}
+                              className={cn(
+                                "flex flex-col items-center gap-2 p-2.5 transition active:scale-95",
+                                on
+                                  ? "bg-[var(--you-surface-highest)] ring-2 ring-[var(--you-on-surface)]"
+                                  : "bg-[var(--you-surface-low)]/70 ring-1 ring-black/5"
+                              )}
+                              style={{ borderRadius: "var(--you-r-sm)" }}
+                            >
+                              <span
+                                className="h-8 w-full"
+                                style={{
+                                  borderRadius: sh.r,
+                                  background: on
+                                    ? "linear-gradient(135deg, var(--you-primary), var(--you-primary-strong))"
+                                    : "var(--you-surface-highest)",
+                                  boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--you-outline-variant) 60%, transparent)",
+                                }}
+                              />
+                              <span className="text-[10px] font-bold text-[var(--you-on-surface)]">
+                                {sh.name}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 </div>
               )}
-
-              {/* ===== Бут-анимация ===== */}
-              <div className="mt-5">
-                <span
-                  className={cn(
-                    "mb-3 flex items-center gap-2 text-[12px] font-bold",
-                    you ? "text-[var(--you-on-surface-variant)]" : "text-black/45"
-                  )}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Бут-анимация
-                </span>
-                <BootStylePicker
-                  value={bootStyle}
-                  you={you}
-                  onChange={(id) => {
-                    saveBootStyle(id);
-                    setBootStyle(id);
-                  }}
-                />
-              </div>
             </div>
           </div>
 
@@ -863,7 +901,7 @@ export default function SettingsModal({
                   </div>
                   <h4 className="mt-4 text-xl font-extrabold tracking-tight">WinPro</h4>
                   <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-black/50">
-                    Премиум-подписка Cordy: корона в профиле, серая галочка, эксклюзивные
+                    Премиум-подписка WinChat: корона в профиле, серая галочка, эксклюзивные
                     палитры и секретные анимации.
                   </p>
                   <div className="mt-5 space-y-2 text-left">
@@ -887,6 +925,74 @@ export default function SettingsModal({
             )}
           </div>
 
+
+          {/* ===== Обновление ===== */}
+          <div className={showTab("update")}>
+            <div className="wc-update-hero">
+              <span className="wc-update-orb is-one" aria-hidden />
+              <span className="wc-update-orb is-two" aria-hidden />
+              <span className="wc-update-glow" aria-hidden />
+
+              <div className="wc-update-head">
+                <span className="wc-update-eyebrow">
+                  <span className="wc-update-dot" aria-hidden />
+                  Обновление
+                </span>
+                <span className="wc-update-chip">v{APP_VERSION}</span>
+              </div>
+
+              <div className="wc-update-lockup">
+                <span className="wc-update-ten" aria-hidden>10</span>
+                <span className="wc-update-brand">WinChat</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={checkUpdates}
+                disabled={updateStatus === "checking"}
+                className="wc-update-btn"
+              >
+                {updateStatus === "checking" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" />
+                )}
+                {updateStatus === "checking" ? "Проверяем обновления…" : "Проверить обновления"}
+              </button>
+
+              {updateStatus === "latest" && (
+                <p className="wc-update-status is-ok">
+                  <Check className="h-3.5 w-3.5" />
+                  У вас последняя версия WinChat 10
+                </p>
+              )}
+
+              {updateStatus === "available" && (
+                <div className="wc-update-available">
+                  <p>
+                    Доступна версия <b>{latestVersion}</b>
+                  </p>
+                  <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
+                    <Download className="h-4 w-4" />
+                    Скачать обновление
+                  </a>
+                </div>
+              )}
+
+              {updateStatus === "error" && (
+                <p className="wc-update-status is-error">
+                  <CircleAlert className="h-3.5 w-3.5" />
+                  Не удалось проверить. Проверьте интернет.
+                </p>
+              )}
+
+              {updateStatus === "idle" && (
+                <p className="wc-update-hint">
+                  Проверим сервер и сообщим, если вышла новая версия.
+                </p>
+              )}
+            </div>
+          </div>
 
           {/* ===== Безопасность ===== */}
           <div className={showTab("security")}>
@@ -972,6 +1078,53 @@ export default function SettingsModal({
               </p>
             </div>
 
+            {/* --- Пуш-уведомления --- */}
+            <div className="mt-6">
+              <span className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
+                <Bell className="h-3.5 w-3.5" />
+                Пуш-уведомления
+              </span>
+              {!pushSupported ? (
+                <div className="rounded-xl border border-dashed border-black/20 bg-black/5 px-4 py-3 text-[12px] text-black/50">
+                  Пуш-уведомления недоступны: браузер не поддерживает Push API или не задан
+                  VITE_PUBLIC_VAPID_KEY.
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={togglePush}
+                    disabled={pushLoading}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition",
+                      pushSubscribed ? "border-green-400 bg-green-400/5 text-green-700" : "border-black/8 bg-white/60 hover:border-black/15"
+                    )}
+                  >
+                    <span className="flex flex-col">
+                      <span className="text-[12px] font-bold">
+                        {pushSubscribed ? "Пуш включён" : "Включить пуш-уведомления"}
+                      </span>
+                      <span className="text-[10px] font-medium text-black/40">
+                        {pushSubscribed ? "Вы будете получать уведомления о сообщениях" : "Разрешить уведомления о новых сообщениях"}
+                      </span>
+                    </span>
+                    {pushLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      pushSubscribed ? (
+                        <Check className="h-4 w-4 text-green-600" />
+                      ) : (
+                        <Bell className="h-4 w-4" />
+                      )
+                    )}
+                  </button>
+                  {pushError && (
+                    <p className="mt-1.5 text-[11px] font-medium text-red-600">{pushError}</p>
+                  )}
+                </>
+              )}
+            </div>
+
             <button
               onClick={onLogout}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/25 py-3 text-sm font-bold text-red-600 transition hover:bg-red-500/5 active:scale-[0.99]"
@@ -994,67 +1147,30 @@ export default function SettingsModal({
               </button>
             )}
           </div>
-
-          {/* ================= ТАБ: РЕЖИМ РАЗРАБОТЧИКА ================= */}
-          <div className={showTab("dev")}>
-            <DevModePanel you={you} />
-          </div>
-
-          {/* ================= ТАБ: О ПРИЛОЖЕНИИ ================= */}
-          <div className={showTab("about")}>
-            {/* Устройство и версии */}
-            <div>
-              <span className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-                <Info className="h-3.5 w-3.5" />
-                О приложении
-              </span>
-              <div className="overflow-hidden rounded-2xl border border-black/8 bg-white/60">
-                {[
-                  { label: "Устройство", value: deviceLabel() },
-                  { label: "Версия Android", value: androidLabel() },
-                  { label: "Версия приложения Cordy", value: device?.appVersion || APP_VERSION },
-                  { label: "Версия сервера Cordy", value: serverVersion ?? "…" },
-                  { label: "Самая новая версия", value: latestVersion ?? "—" },
-                ].map((row, i) => {
-                  const isVersion = row.label === "Версия приложения Cordy";
-                  const content = (
-                    <>
-                      <span className="shrink-0 text-[12px] font-bold text-black/45">{row.label}</span>
-                      <span className="truncate text-right font-mono text-[13px] font-bold text-ink">
-                        {row.value}
-                      </span>
-                    </>
-                  );
-                  return isVersion ? (
-                    <button
-                      key={row.label}
-                      type="button"
-                      onClick={handleVersionTap}
-                      title="Версия приложения"
-                      className={cn(
-                        "flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition active:bg-black/5",
-                        i > 0 && "border-t border-black/5"
-                      )}
-                    >
-                      {content}
-                    </button>
-                  ) : (
-                    <div
-                      key={row.label}
-                      className={cn(
-                        "flex items-center justify-between gap-3 px-4 py-3",
-                        i > 0 && "border-t border-black/5"
-                      )}
-                    >
-                      {content}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-          </div>
         </div>
+
+        {phone && (
+          <nav className="wc-android-nav" aria-label="Разделы настроек">
+            {tabs.map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(t.id);
+                    scrollRef.current?.scrollTo({ top: 0 });
+                  }}
+                  className={cn(active && "is-active")}
+                >
+                  <Icon className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                  {t.label}
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </div>
 
       {/* Анимация получения WinPro */}

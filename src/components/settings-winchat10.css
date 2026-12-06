@@ -1,0 +1,332 @@
+/* ============================================================
+   WinChat 10 — настройки
+   Карточка обновления: спокойное стекло, аккуратная «10»,
+   переливающийся WinChat и мягкая кнопка. Без тяжёлых фильтров,
+   чтобы Android-настройки не грелись и не дёргались.
+   ============================================================ */
+
+.wc-update-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 30px;
+  background:
+    radial-gradient(ellipse 72% 58% at 2% -6%, rgba(255, 255, 255, 1), transparent 62%),
+    radial-gradient(ellipse 64% 54% at 104% 0%, rgba(174, 152, 255, 0.3), transparent 64%),
+    radial-gradient(ellipse 70% 60% at 104% 108%, rgba(148, 182, 255, 0.3), transparent 66%),
+    linear-gradient(164deg, #f6faff 0%, #e6eefe 54%, #eef4ff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -20px 40px -32px rgba(44, 86, 232, 0.3),
+    0 24px 52px -40px rgba(28, 60, 140, 0.55);
+  text-align: center;
+  isolation: isolate;
+}
+
+.wc-update-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(122, 162, 255, 0.85), rgba(167, 139, 250, 0.85), transparent);
+}
+
+/* Мягкие световые пятна — только градиенты, без blur-фильтров. */
+.wc-update-orb {
+  position: absolute;
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0.75;
+}
+
+.wc-update-orb.is-one {
+  top: -46px;
+  left: -40px;
+  width: 150px;
+  height: 150px;
+  background: radial-gradient(circle, rgba(126, 162, 255, 0.55), rgba(126, 162, 255, 0) 70%);
+  animation: wc-orb-drift 12s ease-in-out infinite alternate;
+}
+
+.wc-update-orb.is-two {
+  right: -52px;
+  bottom: -34px;
+  width: 176px;
+  height: 176px;
+  background: radial-gradient(circle, rgba(178, 156, 255, 0.48), rgba(178, 156, 255, 0) 70%);
+  animation: wc-orb-drift 15s ease-in-out 1s infinite alternate-reverse;
+}
+
+.wc-update-glow {
+  position: absolute;
+  inset: 26% 12% auto;
+  height: 40%;
+  z-index: -1;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgba(126, 162, 255, 0.3), rgba(126, 162, 255, 0) 72%);
+}
+
+/* ---------- Шапка карточки ---------- */
+.wc-update-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wc-update-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #5d7399;
+}
+
+.wc-update-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #3f6df6;
+  box-shadow: 0 0 0 3px rgba(63, 109, 246, 0.14);
+}
+
+.wc-update-chip {
+  padding: 5px 11px;
+  border: 1px solid rgba(76, 123, 255, 0.18);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.68);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #3557a8;
+  white-space: nowrap;
+}
+
+/* ---------- Логотип-лок: 10 + WinChat ---------- */
+.wc-update-lockup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 12px 0 2px;
+}
+
+.wc-update-lockup::before {
+  content: "";
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  width: 190px;
+  height: 120px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgba(140, 175, 255, 0.35), rgba(140, 175, 255, 0) 72%);
+  pointer-events: none;
+}
+
+.wc-update-ten {
+  position: relative;
+  font-size: clamp(3.9rem, 16vw, 5.6rem);
+  font-weight: 900;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  color: transparent;
+  background: linear-gradient(
+    132deg,
+    #ffffff 0%,
+    #c3d6ff 20%,
+    #5d86f5 42%,
+    #8aa8ff 54%,
+    #a788fb 70%,
+    #ffffff 88%,
+    #b9ceff 100%
+  );
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0.9px rgba(255, 255, 255, 0.7);
+  animation: wc-update-shimmer 8s linear infinite;
+}
+
+.wc-update-brand {
+  position: relative;
+  margin-top: 2px;
+  font-size: clamp(1.35rem, 5.4vw, 1.7rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  background: linear-gradient(100deg, #2c56e8, #7aa2ff, #a78bfa, #7aa2ff, #2c56e8);
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: wc-update-shimmer 6s linear infinite;
+}
+
+/* ---------- Кнопка и статусы ---------- */
+.wc-update-btn {
+  position: relative;
+  display: flex;
+  width: 100%;
+  margin: 18px auto 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #6f93ff 0%, #3f6df6 52%, #7a5cf0 100%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 16px 30px -18px rgba(44, 86, 232, 0.8);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.wc-update-btn:active {
+  transform: scale(0.98);
+}
+
+.wc-update-btn:disabled {
+  opacity: 0.66;
+}
+
+.wc-update-status {
+  display: flex;
+  margin: 14px auto 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.wc-update-status.is-ok {
+  color: #2c56e8;
+}
+
+.wc-update-status.is-error {
+  color: #c33a3a;
+}
+
+.wc-update-hint {
+  margin: 12px auto 0;
+  max-width: 290px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: rgba(23, 53, 102, 0.46);
+}
+
+.wc-update-available {
+  margin: 14px auto 0;
+  max-width: 310px;
+  padding: 13px;
+  border: 1px solid rgba(76, 123, 255, 0.2);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.64);
+}
+
+.wc-update-available p {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: #173566;
+}
+
+.wc-update-available a {
+  display: flex;
+  margin-top: 9px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 14px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #7aa2ff, #3f6df6);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+/* ---------- Нижняя навигация Android-настроек ---------- */
+.wc-android-nav {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 -12px 30px -26px rgba(16, 18, 20, 0.4);
+}
+
+.wc-android-nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 2px;
+  border-radius: 16px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: rgba(16, 18, 20, 0.45);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.wc-android-nav button.is-active {
+  color: #2c56e8;
+  background: rgba(76, 123, 255, 0.1);
+}
+
+@keyframes wc-update-shimmer {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 240% 50%;
+  }
+}
+
+@keyframes wc-orb-drift {
+  from {
+    transform: translate3d(-6px, -4px, 0) scale(1);
+  }
+  to {
+    transform: translate3d(8px, 6px, 0) scale(1.1);
+  }
+}
+
+/* ---------- Android / слабые устройства ---------- */
+@media (max-width: 900px) {
+  .wc-update-hero {
+    border-radius: 26px;
+    padding: 14px 16px 18px;
+  }
+
+  .wc-update-ten,
+  .wc-update-brand,
+  .wc-update-orb {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wc-update-ten,
+  .wc-update-brand,
+  .wc-update-orb {
+    animation: none !important;
+  }
+}

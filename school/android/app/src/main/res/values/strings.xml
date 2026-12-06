@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Cordy School</string>
-    <string name="title_activity_main">Cordy School</string>
-    <string name="package_name">com.winchat.school</string>
-    <string name="custom_url_scheme">com.winchat.school</string>
-</resources>

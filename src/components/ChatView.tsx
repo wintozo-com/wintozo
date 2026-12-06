@@ -37,10 +37,10 @@ import { dateLabel, formatDuration, formatTime, isCircleVideoUrl, sameDay, uuid 
 import { filesUpload } from "../lib/blobStorage";
 import { compressVideo } from "../lib/videoCompress";
 import { loadSavedNotes, notifySavedNotesChanged, persistSavedNotes } from "../lib/savedNotes";
-import { useGlobalCalls } from "../context/CallsContext";
-import { devLog } from "../lib/devLogs";
+import { showMessageNotificationIfHidden } from "../lib/notify";
+import { useCalls } from "../hooks/useCalls";
 import { downloadMedia } from "../lib/mediaDownload";
-import { useCallUnlock } from "../hooks/useCallUnlock";
+import CallOverlay from "./CallOverlay";
 import Avatar from "./Avatar";
 import AudioMessage from "./AudioMessage";
 import VideoCircle from "./VideoCircle";
@@ -58,7 +58,7 @@ interface Props {
   onBack: () => void;
   onActivity: (m: Message) => void;
   onOpenInfo: () => void;
-  /** Режим Cordy You (Material You). */
+  /** Режим WinChat You (Material You). */
   youMode?: boolean;
 }
 
@@ -103,8 +103,6 @@ export default function ChatView({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
   const [editBusy, setEditBusy] = useState(false);
-  /** На телефоне действия показываем только по тапу на своё сообщение. */
-  const [actionsFor, setActionsFor] = useState<string | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const uncontrolledText = useRef("");
   /** Актуальный список сообщений — для синхронного сохранения локальных заметок. */
@@ -146,9 +144,10 @@ export default function ChatView({
   /** В каналах писать могут только владелец/админы (и глобальный @admin). */
   const canPost = canPostInChat(chat, me);
 
-  /* ---------- звонки: глобальный оверлей за пределами чата ---------- */
-  const calls = useGlobalCalls();
-  const { callsUnlocked, notePeerMessageClick } = useCallUnlock();
+  /* ---------- звонки ---------- */
+  const calls = useCalls(chat, me);
+  const callPeer: Profile | null =
+    calls.status === "incoming" && calls.incoming ? calls.incoming.from : chat.other;
 
   /** Получить уровень галочки для профиля */
   const badgeLevel = (p?: Profile | null): Exclude<VerifyLevel, "user"> => {
@@ -156,11 +155,6 @@ export default function ChatView({
     if (!["grey", "green", "full"].includes(lvl)) return "full";
     return lvl as Exclude<VerifyLevel, "user">;
   };
-
-  /* ---------- логи режима разработчика ---------- */
-  useEffect(() => {
-    devLog(`loading chat.tsx (chat ${chatId})`);
-  }, [chatId]);
 
   /* ---------- история + realtime ---------- */
   useEffect(() => {
@@ -179,7 +173,6 @@ export default function ChatView({
       };
       sync();
       setLoading(false);
-      devLog(`chat.tsx loaded from notes (${messagesRef.current.length} messages)`);
       const onSaved = (e: Event) => {
         const detail = (e as CustomEvent<{ userId?: string }>).detail;
         if (!detail?.userId || detail.userId === me.id) sync();
@@ -203,7 +196,6 @@ export default function ChatView({
         if (!cancelled) {
           setMessages((data as Message[]) || []);
           setLoading(false);
-          devLog(`chat.tsx loaded (${(data as Message[] | null)?.length ?? 0} messages)`);
         }
       });
 
@@ -224,6 +216,20 @@ export default function ChatView({
           setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
           setTypingName(null);
           onActivity(m);
+
+          const sender = memberById.get(m.sender_id) ?? chat.other ?? null;
+          const senderName = sender?.nickname || "Собеседник";
+          const chatTitle = chat.isGroup ? chat.title : "";
+          const preview = m.sticker_url ? "Стикер" : m.audio_url ? "Голосовое" : m.video_url ? "Видео" : m.image_url ? "Фото" : "";
+          const body = m.content || preview || "Новое сообщение";
+
+          showMessageNotificationIfHidden({
+            title: chatTitle ? `${chatTitle} · ${senderName}` : senderName,
+            body,
+            tag: `chat-${chatId}`,
+            url: `/chats`,
+            chatId,
+          });
         }
       )
       .on(
@@ -318,16 +324,6 @@ export default function ChatView({
     if (!content && !opts?.image && !opts?.stickerUrl && !opts?.audio && !opts?.video) return;
     if (!canPost) return flashError("В канале писать могут только администраторы");
     if (sending) return;
-    const kind = opts?.image
-      ? "photo"
-      : opts?.video
-        ? "video"
-        : opts?.audio
-          ? "voice"
-          : opts?.stickerUrl
-            ? "sticker"
-            : "text";
-    devLog(`sending message (${kind}, chat ${chatId})`);
     setSending(true);
     try {
       let image_url: string | null = null;
@@ -384,7 +380,6 @@ export default function ChatView({
         setMessages(next);
         notifySavedNotesChanged(me.id);
         onActivity(m);
-        devLog(`message sent (${kind}, chat ${chatId}, local notes)`);
         if (!opts?.audio && !opts?.video) {
           uncontrolledText.current = "";
           setHasText(false);
@@ -417,7 +412,6 @@ export default function ChatView({
       const m = data as Message;
       setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
       onActivity(m);
-      devLog(`message sent (${kind}, chat ${chatId})`);
       if (!opts?.audio && !opts?.video) {
         uncontrolledText.current = "";
         setHasText(false);
@@ -427,13 +421,7 @@ export default function ChatView({
         }
         autoResize();
       }
-    } catch (err) {
-      devLog(
-        `failed to send message (${kind}, chat ${chatId}): ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-        "error"
-      );
+    } catch {
       flashError(
         opts?.stickerUrl
           ? "Не удалось отправить стикер"
@@ -487,7 +475,7 @@ export default function ChatView({
     /* В Electron-обёртке (EXE/APK) нет HTTPS-ограничения — проверяем только API */
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       return flashError(
-        "Запись голоса недоступна в этом браузере. Откройте Cordy в актуальном Chrome, Safari или Firefox — а не во встроенном браузере мессенджера или соцсети.",
+        "Запись голоса недоступна в этом браузере. Откройте WinChat в актуальном Chrome, Safari или Firefox — а не во встроенном браузере мессенджера или соцсети.",
         9000
       );
     }
@@ -557,7 +545,7 @@ export default function ChatView({
 
     if (!navigator.mediaDevices?.getUserMedia) {
       return flashError(
-        "Запись видео недоступна. Откройте Cordy в актуальном Chrome, Safari или Firefox.",
+        "Запись видео недоступна. Откройте WinChat в актуальном Chrome, Safari или Firefox.",
         9000
       );
     }
@@ -791,7 +779,7 @@ export default function ChatView({
             className={cn(
               "rounded-full px-3.5 py-1.5 text-[11px] font-bold",
               youMode
-                ? "yc-date"
+                ? "you-date-chip"
                 : "bg-black/6 text-black/50"
             )}
           >
@@ -807,59 +795,30 @@ export default function ChatView({
         className={cn(
           "group flex items-end gap-2",
           own ? "justify-end" : "justify-start",
-          groupedNext ? "mb-1" : "mb-3.5",
-          youMode && "yc-msg-row"
+          groupedNext ? "mb-1" : "mb-3.5"
         )}
       >
         {!own &&
           (groupedNext ? (
             <div className="w-9 shrink-0" />
           ) : (
-            <Avatar
-              profile={sender}
-              size="sm"
-              className={cn("mb-0.5", youMode && "yc-msg-avatar")}
-            />
+            <Avatar profile={sender} size="sm" className="mb-0.5" />
           ))}
 
         {own && (
-          <div
-            className={cn(
-              "mb-2 flex items-center gap-0.5 transition",
-              actionsFor === m.id ? "opacity-100" : "pointer-events-none opacity-0",
-              "md:pointer-events-auto md:opacity-0 md:group-hover:opacity-100"
-            )}
-          >
+          <div className="mb-2 flex items-center gap-0.5 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
             {m.content && (
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  startEdit(m);
-                  setActionsFor(null);
-                }}
-                className={cn(
-                  "rounded-full p-1.5 transition",
-                  youMode
-                    ? "yc-msg-action"
-                    : "text-black/25 hover:bg-accent/10 hover:text-accent"
-                )}
+                onClick={() => startEdit(m)}
+                className="rounded-full p-1.5 text-black/25 transition hover:bg-accent/10 hover:text-accent"
                 aria-label="Редактировать сообщение"
               >
                 <Pencil className="h-3.5 w-3.5" />
               </button>
             )}
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setActionsFor(null);
-                removeMessage(m.id);
-              }}
-              className={cn(
-                "rounded-full p-1.5 transition",
-                youMode
-                  ? "yc-msg-action yc-msg-action-danger"
-                  : "text-black/25 hover:bg-red-500/10 hover:text-red-500"
-              )}
+              onClick={() => removeMessage(m.id)}
+              className="rounded-full p-1.5 text-black/25 transition hover:bg-red-500/10 hover:text-red-500"
               aria-label="Удалить сообщение"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -867,41 +826,21 @@ export default function ChatView({
           </div>
         )}
 
-        <div
-          className={cn(
-            "animate-msg-in max-w-[78%] sm:max-w-[65%]",
-            (own || (!callsUnlocked && !chat.isSaved && !chat.isGroup)) && "cursor-pointer"
-          )}
-          onClick={() => {
-            if (own) {
-              setActionsFor((current) => (current === m.id ? null : m.id));
-              return;
-            }
-            if (!chat.isSaved && !chat.isGroup && chat.other) notePeerMessageClick();
-          }}
-        >
+        <div className="animate-msg-in max-w-[78%] sm:max-w-[65%]">
           <div
             className={cn(
-              "overflow-hidden text-[15px] leading-relaxed font-medium",
+              "overflow-hidden rounded-[20px] text-[15px] leading-relaxed font-medium",
               m.sticker_url
                 ? "bg-transparent p-0"
                 : cn(
                     m.image_url || m.audio_url || m.video_url ? "p-1.5" : "px-4 py-2.5",
                     own
                       ? youMode
-                        ? cn(
-                            "yc-bubble yc-bubble-own",
-                            groupedPrev && "yc-stack-own",
-                            !groupedNext && "yc-tail-own"
-                          )
-                        : "rounded-[20px] rounded-br-lg bg-ink text-white"
+                        ? "you-msg-own"
+                        : "rounded-br-lg bg-ink text-white"
                       : youMode
-                        ? cn(
-                            "yc-bubble yc-bubble-other",
-                            groupedPrev && "yc-stack-other",
-                            !groupedNext && "yc-tail-other"
-                          )
-                        : "rounded-[20px] rounded-bl-lg bg-white text-ink shadow-sm ring-1 ring-black/8"
+                        ? "you-msg-other"
+                        : "rounded-bl-lg bg-white text-ink shadow-sm ring-1 ring-black/8"
                   )
             )}
           >
@@ -909,7 +848,7 @@ export default function ChatView({
               <p
                 className={cn(
                   "mb-0.5 flex items-center gap-1 text-[12px] font-bold",
-                  youMode ? "yc-sender" : "text-accent",
+                  youMode ? "text-[var(--you-primary)]" : "text-accent",
                   (m.image_url || m.audio_url || m.video_url) && "px-2.5 pt-1"
                 )}
               >
@@ -1067,13 +1006,7 @@ export default function ChatView({
                   <span
                     className={cn(
                       "float-right mt-3 ml-3 font-mono text-[10px]",
-                      youMode
-                        ? "yc-bubble-time"
-                        : m.sticker_url
-                          ? "text-black/40"
-                          : own
-                            ? "text-white/45"
-                            : "text-black/35"
+                      m.sticker_url ? "text-black/40" : own ? "text-white/45" : "text-black/35"
                     )}
                   >
                     {formatTime(m.created_at)}
@@ -1087,11 +1020,7 @@ export default function ChatView({
               <p
                 className={cn(
                   "px-3 pb-1 text-right font-mono text-[10px]",
-                  youMode
-                    ? "yc-bubble-time"
-                    : own
-                      ? "text-white/45"
-                      : "text-black/35"
+                  own ? "text-white/45" : "text-black/35"
                 )}
               >
                 {formatTime(m.created_at)}
@@ -1137,27 +1066,27 @@ export default function ChatView({
   );
 
   return (
-    <div className={cn("flex h-full flex-col", youMode ? "you-chat yc-chat" : "bg-paper")}>
+    <div className={cn("flex h-full flex-col", youMode ? "you-chat" : "bg-paper")}>
       {/* Шапка */}
       <header
         className={cn(
-          "flex items-center gap-2 backdrop-blur sm:gap-3",
+          "flex items-center gap-2 px-3 py-2 backdrop-blur sm:gap-3 sm:px-4 sm:py-3",
           youMode
-            ? "yc-appbar"
-            : "border-b border-black/8 bg-white/70 px-3 py-2 sm:px-4 sm:py-3"
+            ? "you-appbar rounded-b-[24px] border-b"
+            : "border-b border-black/8 bg-white/70"
         )}
       >
         <button
           onClick={onBack}
           className={cn(
-            "md:hidden",
+            "-ml-1 rounded-full p-2 transition md:hidden",
             youMode
-              ? "yc-appbar-back"
-              : "-ml-1 rounded-full p-2 transition hover:bg-black/5"
+              ? "you-fab h-10 w-10 shrink-0"
+              : "hover:bg-black/5"
           )}
           aria-label="Назад к чатам"
         >
-          <ArrowLeft className="h-5 w-5" />
+          <ArrowLeft className={youMode ? "h-5 w-5" : "h-5 w-5"} />
         </button>
         <button
           onClick={onOpenInfo}
@@ -1171,15 +1100,9 @@ export default function ChatView({
             group={chat.isGroup}
             channel={chat.isChannel}
             online={chat.isGroup || chat.isSaved ? null : online}
-            className={youMode ? "yc-appbar-avatar" : undefined}
           />
           <div className="min-w-0 flex-1">
-            <p
-              className={cn(
-                "flex min-w-0 items-center gap-1 text-[16px] font-extrabold tracking-tight",
-                youMode && "yc-appbar-title"
-              )}
-            >
+            <p className="flex min-w-0 items-center gap-1 text-[16px] font-extrabold tracking-tight">
               {chat.isSaved && (
                 <Star
                   className="mr-0.5 h-4 w-4 shrink-0 text-amber-500"
@@ -1202,37 +1125,25 @@ export default function ChatView({
             </p>
             <p
               className={cn(
-                youMode
-                  ? cn(
-                      "yc-appbar-status",
-                      typingName !== null && "is-typing",
-                      typingName === null && online && !chat.isGroup && !chat.isSaved && "is-online"
-                    )
-                  : cn(
-                      "truncate text-xs font-semibold",
-                      typingName !== null
-                        ? "text-accent"
-                        : online && !chat.isGroup
-                          ? "text-emerald-600"
-                          : "text-black/40"
-                    )
+                "truncate text-xs font-semibold",
+                typingName !== null
+                  ? youMode
+                    ? "text-[var(--you-primary)]"
+                    : "text-accent"
+                  : online && !chat.isGroup
+                    ? youMode
+                      ? "text-[var(--you-on-surface-variant)]"
+                      : "text-emerald-600"
+                    : "text-black/40"
               )}
             >
-              {youMode &&
-                typingName === null &&
-                online &&
-                !chat.isGroup &&
-                !chat.isSaved && <span className="yc-status-dot" aria-hidden />}
               {statusLine}
             </p>
           </div>
         </button>
         {chat.isSaved ? (
           <span
-            className={cn(
-              "rounded-full p-2",
-              youMode ? "yc-appbar-action yc-appbar-action-gold" : "text-amber-500"
-            )}
+            className="rounded-full p-2 text-amber-500"
             title="Заметки хранятся только на этом устройстве"
             aria-label="Локальные заметки"
           >
@@ -1244,7 +1155,7 @@ export default function ChatView({
             className={cn(
               "rounded-full p-2 transition",
               youMode
-                ? "yc-appbar-action"
+                ? "text-[var(--you-on-surface-variant)] hover:bg-[var(--you-secondary-container)] hover:text-[var(--you-on-secondary-container)]"
                 : "text-black/40 hover:bg-black/5 hover:text-ink"
             )}
             aria-label="Информация о чате"
@@ -1253,40 +1164,42 @@ export default function ChatView({
           </button>
         )}
 
-        {/* Звонки: глобальный админ (@admin) или разблокировано 5 кликами по сообщению */}
-        {!chat.isSaved && !chat.isGroup && chat.other && (isGlobalAdmin(me) || callsUnlocked) && (
+        {/* Звонки: только для глобального админа (@admin) в личных чатах */}
+        {!chat.isSaved && !chat.isGroup && chat.other && isGlobalAdmin(me) && (
           <>
-            <div className="relative mt-1 flex flex-col items-center leading-none">
-              <span className="pointer-events-none absolute -top-2 rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600 px-1.5 py-[2px] text-[8px] font-black tracking-[0.08em] text-white shadow-[0_2px_6px_rgba(16,185,129,0.35)]">
-                BETA
-              </span>
-              <button
-                onClick={() => void calls.startCall(chat, "voice")}
-                className={cn(
-                  "rounded-full p-2 transition",
-                  youMode
-                    ? "yc-appbar-action"
-                    : "text-emerald-500 hover:bg-emerald-500/10 hover:text-emerald-600"
-                )}
-                aria-label="Голосовой звонок"
-                title="Голосовой звонок (BETA)"
-              >
-                <Phone className="h-5 w-5" strokeWidth={1.9} />
-              </button>
-            </div>
+            <button
+              onClick={() => void calls.startCall(chat, "voice")}
+              className={cn(
+                "rounded-full p-2 transition",
+                youMode
+                  ? "text-[var(--you-on-surface-variant)] hover:bg-[var(--you-secondary-container)] hover:text-[var(--you-primary)]"
+                  : "text-black/40 hover:bg-black/5 hover:text-ink"
+              )}
+              aria-label="Голосовой звонок"
+              title="Голосовой звонок"
+            >
+              <Phone className="h-5 w-5" strokeWidth={1.9} />
+            </button>
+            <button
+              onClick={() => void calls.startCall(chat, "video")}
+              className={cn(
+                "rounded-full p-2 transition",
+                youMode
+                  ? "text-[var(--you-on-surface-variant)] hover:bg-[var(--you-secondary-container)] hover:text-[var(--you-primary)]"
+                  : "text-black/40 hover:bg-black/5 hover:text-ink"
+              )}
+              aria-label="Видеозвонок"
+              title="Видеозвонок"
+            >
+              <Video className="h-5 w-5" strokeWidth={1.9} />
+            </button>
           </>
         )}
       </header>
 
       {/* Лента */}
-      <div
-        ref={boxRef}
-        className={cn(
-          "flex-1 overflow-y-auto",
-          youMode ? "yc-feed px-4 py-5 sm:px-7" : "px-4 py-6 sm:px-8"
-        )}
-      >
-        <div className={cn("mx-auto max-w-[820px]", youMode && "yc-feed-inner")}>
+      <div ref={boxRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+        <div className="mx-auto max-w-[820px]">
           {loading ? (
             <div
               className={cn(
@@ -1301,35 +1214,24 @@ export default function ChatView({
             <div className="animate-fade-in flex flex-col items-center pt-20 text-center">
               <div
                 className={cn(
-                  "flex items-center justify-center",
+                  "flex h-20 w-20 items-center justify-center rounded-[26px] shadow-lg",
                   youMode
-                    ? "yc-empty-mark"
-                    : "h-20 w-20 rounded-[26px] bg-white shadow-lg shadow-sm ring-1 ring-black/8"
+                    ? "you-logo"
+                    : "bg-white shadow-sm ring-1 ring-black/8"
                 )}
               >
                 <MessageCircle
-                  className={cn(
-                    "h-8 w-8",
-                    youMode ? "hidden" : "text-black/30"
-                  )}
+                  className={cn("h-8 w-8", youMode ? "text-white" : "text-black/30")}
                   strokeWidth={1.6}
                 />
-                {youMode && (
-                  <img src="/logo.svg" alt="" className="yc-empty-logo" aria-hidden />
-                )}
               </div>
-              <p
-                className={cn(
-                  "mt-4 text-[17px] font-extrabold tracking-tight",
-                  youMode && "yc-empty-title-lg"
-                )}
-              >
+              <p className="mt-4 text-[17px] font-extrabold tracking-tight">
                 {chat.isSaved ? "Заметок пока нет" : "Сообщений пока нет"}
               </p>
               <p
                 className={cn(
                   "mt-1 max-w-[280px] text-[13px] leading-relaxed font-medium",
-                  youMode ? "yc-empty-sub-lg" : "text-black/45"
+                  youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/45"
                 )}
               >
                 {chat.isSaved
@@ -1353,9 +1255,10 @@ export default function ChatView({
       {/* Ввод */}
       <footer
         className={cn(
+          "px-3 py-2.5 backdrop-blur sm:px-8",
           youMode
-            ? "yc-bottom"
-            : "border-t border-black/8 bg-white/70 px-2 py-2 backdrop-blur sm:px-8 sm:py-2.5"
+            ? "you-bottombar rounded-t-[28px] border-t"
+            : "border-t border-black/8 bg-white/70"
         )}
       >
         <div className="mx-auto max-w-[820px]">
@@ -1367,25 +1270,13 @@ export default function ChatView({
           )}
 
           {!canPost ? (
-            <div
-              className={cn(
-                "flex items-center justify-center gap-2 text-center text-[13px] font-semibold",
-                youMode
-                  ? "yc-notice"
-                  : "rounded-[22px] border border-black/8 bg-black/[0.03] px-4 py-4 text-black/45"
-              )}
-            >
+            <div className="flex items-center justify-center gap-2 rounded-[22px] border border-black/8 bg-black/[0.03] px-4 py-4 text-center text-[13px] font-semibold text-black/45">
               <Megaphone className="h-4 w-4 shrink-0" />
               Только администраторы канала могут писать
             </div>
           ) : videoRecording ? (
             /* --- Панель записи видеокружка --- */
-            <div
-              className={cn(
-                "animate-fade-in flex items-center gap-2 rounded-[22px] border border-purple-500/25 bg-purple-500/8 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5",
-                youMode && "yc-record-panel"
-              )}
-            >
+            <div className="animate-fade-in flex items-center gap-3 rounded-[22px] border border-purple-500/25 bg-purple-500/8 px-4 py-2.5">
               {/* Миниатюра превью */}
               <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-black">
                 <video
@@ -1397,11 +1288,11 @@ export default function ChatView({
                 />
               </div>
               {/* Таймер */}
-              <span className="shrink-0 font-mono text-sm font-bold text-purple-600 tabular-nums">
+              <span className="font-mono text-sm font-bold text-purple-600 tabular-nums">
                 {formatDuration(videoRecSeconds)}
               </span>
               {/* Анимированные полоски */}
-              <span className="flex min-w-0 flex-1 items-center gap-[3px] overflow-hidden">
+              <span className="flex flex-1 items-center gap-[3px] overflow-hidden">
                 {Array.from({ length: 28 }).map((_, i) => (
                   <span
                     key={i}
@@ -1416,7 +1307,7 @@ export default function ChatView({
               {/* Отмена */}
               <button
                 onClick={cancelVideoRecording}
-                className="shrink-0 rounded-full p-1.5 text-black/45 transition hover:bg-black/5 hover:text-ink sm:p-2"
+                className="rounded-full p-2 text-black/45 transition hover:bg-black/5 hover:text-ink"
                 aria-label="Отменить запись видео"
               >
                 <X className="h-4.5 w-4.5" />
@@ -1424,24 +1315,19 @@ export default function ChatView({
               {/* Отправить */}
               <button
                 onClick={stopVideoRecording}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-500 text-white transition hover:bg-purple-600 active:scale-95 sm:h-10 sm:w-10"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-500 text-white transition hover:bg-purple-600 active:scale-95"
                 aria-label="Отправить видеокружок"
               >
                 <ArrowUp className="h-5 w-5" strokeWidth={2.4} />
               </button>
             </div>
           ) : recording ? (
-            <div
-              className={cn(
-                "animate-fade-in flex items-center gap-2 rounded-[22px] border border-red-500/25 bg-red-500/8 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5",
-                youMode && "yc-record-panel"
-              )}
-            >
-              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" />
-              <span className="shrink-0 font-mono text-sm font-bold text-red-600 tabular-nums">
+            <div className="animate-fade-in flex items-center gap-3 rounded-[22px] border border-red-500/25 bg-red-500/8 px-4 py-2.5">
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
+              <span className="font-mono text-sm font-bold text-red-600 tabular-nums">
                 {formatDuration(recSeconds)}
               </span>
-              <span className="flex min-w-0 flex-1 items-center gap-[3px] overflow-hidden">
+              <span className="flex flex-1 items-center gap-[3px] overflow-hidden">
                 {Array.from({ length: 28 }).map((_, i) => (
                   <span
                     key={i}
@@ -1455,37 +1341,37 @@ export default function ChatView({
               </span>
               <button
                 onClick={cancelRecording}
-                className="shrink-0 rounded-full p-1.5 text-black/45 transition hover:bg-black/5 hover:text-ink sm:p-2"
+                className="rounded-full p-2 text-black/45 transition hover:bg-black/5 hover:text-ink"
                 aria-label="Отменить запись"
               >
                 <X className="h-4.5 w-4.5" />
               </button>
               <button
                 onClick={stopRecording}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-500 text-white transition hover:bg-red-600 active:scale-95 sm:h-10 sm:w-10"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-red-500 text-white transition hover:bg-red-600 active:scale-95"
                 aria-label="Отправить голосовое"
               >
                 <ArrowUp className="h-5 w-5" strokeWidth={2.4} />
               </button>
             </div>
           ) : (
-            <div className="flex items-end gap-1.5 sm:gap-2">
+            <div className="flex items-end gap-2">
               <div
                 className={cn(
-                  "flex min-w-0 flex-1 items-end",
+                  "flex flex-1 items-end gap-1 px-2 py-1.5 transition",
                   youMode
-                    ? "yc-composer"
-                    : "gap-0.5 rounded-[22px] border border-black/10 bg-white px-1 py-1 shadow-sm transition focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent/10 sm:gap-1 sm:px-2 sm:py-1.5"
+                    ? "you-composer"
+                    : "rounded-[22px] border border-black/10 bg-white shadow-sm focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent/10"
                 )}
               >
                 <button
                   onClick={() => fileRef.current?.click()}
                   disabled={uploading || compressing || sending}
                   className={cn(
-                    "shrink-0 disabled:opacity-50",
+                    "rounded-full p-2.5 transition disabled:opacity-50",
                     youMode
-                      ? "yc-composer-icon"
-                      : "rounded-full p-2 text-black/40 transition hover:bg-black/5 hover:text-accent sm:p-2.5"
+                      ? "text-[var(--you-on-surface-variant)] hover:text-[var(--you-primary)]"
+                      : "text-black/40 hover:bg-black/5 hover:text-accent"
                   )}
                   aria-label="Прикрепить фото или видео"
                   title="Фото или видео"
@@ -1500,10 +1386,10 @@ export default function ChatView({
                   onClick={() => setStickerPickerOpen(true)}
                   disabled={compressing || sending}
                   className={cn(
-                    "shrink-0 disabled:opacity-50",
+                    "rounded-full p-2.5 transition disabled:opacity-50",
                     youMode
-                      ? "yc-composer-icon"
-                      : "rounded-full p-2 text-black/40 transition hover:bg-black/5 hover:text-accent sm:p-2.5"
+                      ? "text-[var(--you-on-surface-variant)] hover:text-[var(--you-primary)]"
+                      : "text-black/40 hover:bg-black/5 hover:text-accent"
                   )}
                   aria-label="Открыть меню стикеров"
                   title="Стикеры"
@@ -1544,9 +1430,9 @@ export default function ChatView({
                   }}
                   placeholder={chat.isSaved ? "Заметка" : "Сообщение"}
                   className={cn(
-                    "max-h-32 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-[15px] font-medium outline-none sm:px-2",
+                    "max-h-32 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-[15px] font-medium outline-none",
                     youMode
-                      ? "yc-composer-input"
+                      ? "placeholder:text-[var(--you-on-surface-variant)]"
                       : "placeholder:text-black/30"
                   )}
                 />
@@ -1571,10 +1457,8 @@ export default function ChatView({
                   onClick={() => send()}
                   disabled={sending || compressing}
                   className={cn(
-                    "shrink-0 transition",
-                    youMode
-                      ? "yc-send"
-                      : "flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white hover:bg-black active:scale-95 disabled:opacity-25 sm:h-11 sm:w-11"
+                    "flex h-10 w-10 shrink-0 items-center justify-center transition active:scale-95 disabled:opacity-25 sm:h-11 sm:w-11",
+                    youMode ? "you-fab" : "rounded-full bg-ink text-white hover:bg-black"
                   )}
                   aria-label="Отправить сообщение"
                 >
@@ -1590,10 +1474,10 @@ export default function ChatView({
                     onClick={startVideoRecording}
                     disabled={sending || compressing}
                     className={cn(
-                      "shrink-0 transition",
+                      "flex h-10 w-10 shrink-0 items-center justify-center transition active:scale-95 disabled:opacity-40 sm:h-11 sm:w-11",
                       youMode
-                        ? "yc-send yc-send-tonal"
-                        : "flex h-10 w-10 items-center justify-center rounded-full bg-purple-500 text-white hover:bg-purple-600 active:scale-95 disabled:opacity-40 sm:h-11 sm:w-11"
+                        ? "you-fab-tonal"
+                        : "rounded-full bg-purple-500 text-white hover:bg-purple-600"
                     )}
                     aria-label="Записать видеокружок"
                     title="Видеокружок"
@@ -1604,10 +1488,8 @@ export default function ChatView({
                     onClick={startRecording}
                     disabled={sending || compressing}
                     className={cn(
-                      "shrink-0 transition",
-                      youMode
-                        ? "yc-send"
-                        : "flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white hover:bg-black active:scale-95 disabled:opacity-40 sm:h-11 sm:w-11"
+                      "flex h-10 w-10 shrink-0 items-center justify-center transition active:scale-95 disabled:opacity-40 sm:h-11 sm:w-11",
+                      youMode ? "you-fab" : "rounded-full bg-ink text-white hover:bg-black"
                     )}
                     aria-label="Записать голосовое сообщение"
                     title="Голосовое сообщение"
@@ -1623,14 +1505,7 @@ export default function ChatView({
             </div>
           )}
 
-          <p
-            className={cn(
-              "text-center",
-              youMode
-                ? "yc-hint"
-                : "mt-1.5 font-mono text-[9px] tracking-wide text-black/30 sm:mt-2 sm:text-[10px]"
-            )}
-          >
+          <p className="mt-2 text-center font-mono text-[10px] tracking-wide text-black/30">
             {compressing
               ? `сжимаем видео… ${Math.round(compressPct * 100)}%`
               : uploading
@@ -1723,6 +1598,27 @@ export default function ChatView({
         </div>
       )}
 
+      {/* Экран звонка */}
+      {calls.status !== "idle" && (
+        <CallOverlay
+          status={calls.status}
+          kind={calls.kind}
+          peer={callPeer}
+          title={chat.isGroup ? chat.title : null}
+          peerStream={calls.peerStream}
+          localStream={calls.localStream}
+          elapsed={calls.elapsed}
+          muted={calls.muted}
+          camOff={calls.camOff}
+          error={calls.error}
+          onAccept={() => void calls.acceptCall()}
+          onDecline={() => calls.declineCall()}
+          onCancel={() => calls.endCall()}
+          onEnd={() => calls.endCall()}
+          onToggleMute={() => calls.toggleMute()}
+          onToggleCamera={() => calls.toggleCamera()}
+        />
+      )}
     </div>
   );
 }

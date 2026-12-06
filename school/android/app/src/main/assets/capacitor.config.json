@@ -1,0 +1,8 @@
+{
+	"appId": "com.winchat.school",
+	"appName": "Cordy School",
+	"webDir": "dist",
+	"android": {
+		"allowMixedContent": true
+	}
+}

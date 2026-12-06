@@ -1,0 +1,9 @@
+package-lock.json
+package.json
+school/package-lock.json
+school/package.json
+school/tsconfig.json
+school/vite.config.ts
+tsconfig.json
+tsconfig.tsbuildinfo
+vite.config.ts

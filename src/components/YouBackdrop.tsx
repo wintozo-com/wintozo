@@ -94,7 +94,7 @@ export default function YouBackdrop() {
         </>
       )}
 
-      {(seed === "ocean" || seed === "laguna") && (
+      {seed === "ocean" && (
         <>
           <div className="you-waves">
             <svg viewBox="0 0 1200 320" preserveAspectRatio="none">
@@ -148,7 +148,7 @@ export default function YouBackdrop() {
         </div>
       )}
 
-      {(seed === "sunset" || seed === "amber") && (
+      {seed === "sunset" && (
         <>
           <div className="you-sun-rays" />
           <div className="you-sun" />
@@ -156,7 +156,7 @@ export default function YouBackdrop() {
         </>
       )}
 
-      {(seed === "cherry" || seed === "sakura") && (
+      {seed === "cherry" && (
         <div className="you-petals">
           {cherryPetals.map((p, i) => (
             <span
@@ -184,7 +184,7 @@ export default function YouBackdrop() {
         </div>
       )}
 
-      {(seed === "dark" || seed === "cosmos") && (
+      {seed === "dark" && (
         <>
           <div className="you-stars">
             {stars.map((s, i) => (
@@ -203,16 +203,6 @@ export default function YouBackdrop() {
           </div>
           <div className="you-moon" />
         </>
-      )}
-
-      {seed === "cosmos" && (
-        <div className="you-orbits">
-          <span />
-          <span />
-          <span />
-          <span />
-          <i />
-        </div>
       )}
 
       {seed === "red" && (
@@ -244,7 +234,7 @@ export default function YouBackdrop() {
         </div>
       )}
 
-      {(seed === "beige" || seed === "graphite") && (
+      {seed === "beige" && (
         <div className="you-arcs">
           <span />
           <span />

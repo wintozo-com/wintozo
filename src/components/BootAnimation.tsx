@@ -101,18 +101,18 @@ function FestiveBoot() {
         <span className="boot-fir__ripple boot-fir__ripple--two" />
         <div className="boot-fir__circle">
           <div className="boot-fir__logo">
-            <img src="/logo.svg" alt="" draggable={false} />
-            <span>C</span>
+            <img src="/logo.jpg" alt="" draggable={false} />
+            <span>W</span>
           </div>
         </div>
-        <div className="boot-fir__word">WinChat Open</div>
+        <div className="boot-fir__word">WinChat</div>
       </div>
     </div>
   );
 }
 
 /**
- * Стартовый экран Cordy. Стандартная заставка наследует светлую или
+ * Стартовый экран WinChat. Стандартная заставка наследует светлую или
  * тёмную тему мессенджера; вариант dots сохраняет свою анимацию орбит.
  */
 export default function BootAnimation({
@@ -166,7 +166,7 @@ export default function BootAnimation({
       data-variant={variant}
       role="status"
       aria-live="polite"
-      aria-label="Загрузка Cordy"
+      aria-label="Загрузка WinChat"
     >
       {variant === "classic" ? (
         <FestiveBoot />
@@ -182,10 +182,10 @@ export default function BootAnimation({
           <span className="boot__pulse" />
           <span className="boot__line" />
           <div className="boot__mark">
-            <img src="/logo.svg" alt="" draggable={false} />
+            <img src="/logo.jpg" alt="" draggable={false} />
             <span className="boot__shine" />
           </div>
-          <div className="boot__word"><span>WinChat Open</span></div>
+          <div className="boot__word"><span>WinChat</span></div>
         </div>
       )}
     </div>

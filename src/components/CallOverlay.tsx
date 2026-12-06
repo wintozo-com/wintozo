@@ -84,8 +84,30 @@ function useCallTheme(): CallThemeId {
   return theme;
 }
 
-const CALL_GRADIENT =
-  "radial-gradient(circle at 50% 18%, rgba(96,165,250,0.18), transparent 38%), radial-gradient(circle at 50% 90%, rgba(52,211,153,0.12), transparent 42%), #070b18";
+const CALL_BACKGROUNDS: Record<CallThemeId, string> = {
+  "material-you":
+    "radial-gradient(ellipse 55% 42% at 10% 0%, color-mix(in srgb, var(--you-primary, #7c4dff) 35%, transparent), transparent 62%), radial-gradient(ellipse 45% 40% at 90% 12%, color-mix(in srgb, var(--you-secondary, #ff7a6b) 28%, transparent), transparent 60%), linear-gradient(180deg, var(--you-surface-low, #f7f0ff), var(--you-surface, #efe5ff))",
+  glass:
+    "radial-gradient(ellipse 55% 42% at 4% -4%, rgba(111,163,255,.58) 0%, transparent 56%), radial-gradient(ellipse 50% 44% at 98% 2%, rgba(185,144,255,.5) 0%, transparent 58%), linear-gradient(168deg, #e3eaf6 0%, #d2dcef 38%, #d8e1f2 64%, #c8d3ea 100%)",
+  "new-year":
+    "radial-gradient(ellipse 55% 42% at 4% -4%, #bfe8ff 0%, transparent 56%), radial-gradient(ellipse 50% 44% at 98% 2%, #ffe0ac 0%, transparent 58%), linear-gradient(168deg, #f4fbff 0%, #e4f3ff 38%, #fff5e6 64%, #e7f4ff 100%)",
+  ocean:
+    "radial-gradient(circle at 50% 18%, rgba(34,211,238,.2), transparent 38%), radial-gradient(circle at 50% 90%, rgba(14,116,144,.22), transparent 45%), linear-gradient(180deg,#082f49,#031525)",
+  sunset:
+    "radial-gradient(circle at 30% 15%, rgba(251,146,60,.24), transparent 40%), radial-gradient(circle at 70% 85%, rgba(236,72,153,.18), transparent 45%), linear-gradient(180deg,#431407,#1c0a05)",
+  emerald:
+    "radial-gradient(circle at 50% 18%, rgba(52,211,153,.2), transparent 38%), radial-gradient(circle at 50% 90%, rgba(16,185,129,.14), transparent 45%), linear-gradient(180deg,#052e2b,#021713)",
+  rose:
+    "radial-gradient(circle at 50% 18%, rgba(251,113,133,.2), transparent 38%), radial-gradient(circle at 50% 90%, rgba(244,114,182,.14), transparent 45%), linear-gradient(180deg,#4a1230,#1f0715)",
+  "midnight-gold":
+    "radial-gradient(circle at 50% 18%, rgba(212,175,55,.18), transparent 38%), radial-gradient(circle at 50% 90%, rgba(184,134,11,.12), transparent 45%), linear-gradient(180deg,#1d1607,#0d0903)",
+  "neon-aurora":
+    "radial-gradient(circle at 35% 18%, rgba(0,214,143,.2), transparent 38%), radial-gradient(circle at 70% 85%, rgba(0,147,255,.16), transparent 45%), linear-gradient(180deg,#041b16,#020c0a)",
+  "royal-purple":
+    "radial-gradient(circle at 50% 18%, rgba(167,139,250,.22), transparent 38%), radial-gradient(circle at 50% 90%, rgba(236,72,153,.12), transparent 45%), linear-gradient(180deg,#24123f,#12081f)",
+  default:
+    "radial-gradient(circle at 50% 18%, rgba(96,165,250,0.18), transparent 38%), radial-gradient(circle at 50% 90%, rgba(52,211,153,0.12), transparent 42%), #070b18",
+};
 
 function CallAvatar({ peer }: { peer: Profile | null }) {
   const seed = peer
@@ -140,19 +162,13 @@ function CallShell({
     <div
       data-call-theme={theme}
       data-call-status={status}
-      className="cordy-call animate-call-in fixed inset-0 z-[130] flex items-center justify-center overflow-hidden px-6 text-white"
-      style={theme === "default" ? { background: CALL_GRADIENT } : undefined}
+      className="cordy-call animate-call-in fixed inset-0 z-[130] flex h-[100dvh] w-screen items-center justify-center overflow-hidden px-6"
+      style={{ background: CALL_BACKGROUNDS[theme] }}
     >
-      <div className="cordy-call-bg pointer-events-none absolute inset-0" aria-hidden />
-      <div className="cordy-call-aurora pointer-events-none absolute inset-0" aria-hidden />
-      <div className="cordy-call-orbit pointer-events-none absolute inset-0" aria-hidden>
-        <span />
-        <span />
-      </div>
-      <div className="cordy-call-vignette pointer-events-none absolute inset-0" aria-hidden />
-      <div className="cordy-call-glow pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-white/[0.04] to-transparent" />
+      <div className="cordy-call-bg pointer-events-none absolute inset-0" aria-hidden style={{ background: CALL_BACKGROUNDS[theme] }} />
+      <div className="cordy-call-glow pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-white/[0.06] to-transparent" />
       <CallLogOverlay />
-      <div className="cordy-call-content relative flex h-full w-full max-w-md flex-col items-center justify-center gap-7 py-[max(24px,env(safe-area-inset-top))]">
+      <div className="cordy-call-content relative flex h-full w-full max-w-md flex-col items-center justify-center gap-7 py-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
         {children}
       </div>
     </div>

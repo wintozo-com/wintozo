@@ -1,19 +1,20 @@
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, Sparkles } from "lucide-react";
+import { hasWinPro } from "../lib/winpro";
 import type { Profile } from "../lib/supabase";
 
 interface Props {
   me?: Profile | null;
   onBack: () => void;
+  onGetWinPro: () => void;
 }
 
 /**
- * Экран-заглушка для /themes/glass/* без доступа к Glass
- * (флаг is_winchat_glass_true в профиле).
+ * Экран-заглушка для /themes/glass/* без активного WinPro.
  * Сделан в духе Liquid Glass: прозрачные стеклянные панели, сильное
  * размытие, крупные скругления и мягкие голубые блики.
  */
-export default function GlassLocked({ me, onBack }: Props) {
-  void me;
+export default function GlassLocked({ me, onBack, onGetWinPro }: Props) {
+  const active = hasWinPro(me);
 
   return (
     <div className="font-app relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#e7edf6] px-5 py-10">
@@ -32,11 +33,18 @@ export default function GlassLocked({ me, onBack }: Props) {
 
         <div className="relative">
           <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-[30px] border border-white/90 bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_20px_40px_-24px_rgba(31,55,96,0.7)]">
-            <img src="/logo.svg" alt="Cordy" className="h-full w-full object-cover" />
+            <img src="/logo.jpg" alt="WinChat" className="h-full w-full object-cover" />
+          </div>
+
+          <div className="mt-5 flex items-center justify-center gap-2">
+            <span className="flex items-center gap-1 rounded-full border border-white/80 bg-white/60 px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-[#1a2434]/80 backdrop-blur">
+              <Sparkles className="h-3 w-3" />
+              WinPro
+            </span>
           </div>
 
           <h1 className="mt-3 text-[32px] leading-tight font-extrabold tracking-tight text-[#1a2434]">
-            Cordy <span className="bg-gradient-to-r from-[#3f6df6] to-[#7aa2ff] bg-clip-text text-transparent">Glass</span>
+            WinChat <span className="bg-gradient-to-r from-[#3f6df6] to-[#7aa2ff] bg-clip-text text-transparent">Glass</span>
           </h1>
           <p className="mx-auto mt-3 max-w-[320px] text-[14px] leading-relaxed font-medium text-[#1a2434]/60">
             Интерфейс из «жидкого стекла»: прозрачные панели, глубокое размытие,
@@ -58,6 +66,7 @@ export default function GlassLocked({ me, onBack }: Props) {
             {[
               "Прозрачные стеклянные панели и сильное размытие",
               "Отдельный маршрут /themes/glass/chat",
+              "Очень крупные скругления и глянцевые блики",
             ].map((text) => (
               <div key={text} className="flex items-start gap-2.5">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/90 bg-white/70 text-[#3f6df6]">
@@ -71,11 +80,18 @@ export default function GlassLocked({ me, onBack }: Props) {
           </div>
 
           <button
+            onClick={onGetWinPro}
+            className="mt-7 flex w-full items-center justify-center gap-2 rounded-full border border-white bg-white/60 px-5 py-3.5 text-[15px] font-extrabold text-[#2c56e8] shadow-[inset_0_1px_0_rgba(255,255,255,1),0_16px_34px_-20px_rgba(28,60,120,0.5)] backdrop-blur-2xl backdrop-saturate-150 transition hover:bg-white/80 active:scale-[0.98]"
+          >
+            {active ? "Открыть WinChat Glass" : "Оформить WinPro"}
+          </button>
+
+          <button
             onClick={onBack}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-white bg-white/60 px-5 py-3.5 text-[15px] font-extrabold text-[#2c56e8] shadow-[inset_0_1px_0_rgba(255,255,255,1),0_16px_34px_-20px_rgba(28,60,120,0.5)] backdrop-blur-2xl backdrop-saturate-150 transition hover:bg-white/80 active:scale-[0.98]"
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-white/60 bg-white/35 px-5 py-3 text-[13px] font-bold text-[#1a2434]/70 backdrop-blur transition hover:bg-white/55 active:scale-[0.98]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Вернуться в обычный Cordy
+            Вернуться в обычный WinChat
           </button>
         </div>
       </div>

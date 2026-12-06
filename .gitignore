@@ -3,6 +3,3 @@ dist/
 node_modules/ 
 dist/ 
 .tmp/
-ai/
-winchat_releases/
-WinChat_Open/

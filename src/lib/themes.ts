@@ -4,7 +4,6 @@
  */
 
 import { applyYouPalette, getYouSeedId } from "./materialYou";
-import { applyNyDark, getNyDark } from "./nyTheme";
 
 /** id темы Material You — она включает отдельный режим WinChat You. */
 export const YOU_THEME_ID = "material-you";
@@ -12,49 +11,44 @@ export const YOU_THEME_ID = "material-you";
 /** id темы Liquid Glass — отдельный режим WinChat Glass. */
 export const GLASS_THEME_ID = "glass";
 
-/** Классическая палитра включает праздничное ледяное оформление. */
-export const CLASSIC_THEME_ID = "ink-blue";
-/** Старый id сохраняется только для переноса настроек предыдущих версий. */
-const LEGACY_NEW_YEAR_THEME_ID = "new-year";
-
 export const THEMES = [
   {
-    id: CLASSIC_THEME_ID,
-    name: "Классика",
-    description: "Зимняя классика: ледяное стекло, мягкий свет и снег",
-    accent: "#1f7fb8",
-    accentSoft: "rgba(214,239,255,0.75)",
-    chatBg: "#eaf6ff",
-    headerBg: "rgba(255,255,255,0.62)",
-    border: "rgba(255,255,255,0.85)",
-    gradientFrom: "#a9e5ff",
-    gradientTo: "#ffd9a0",
-    ownerMsg: "#0d3c63",
-    ownerMsgText: "#eaf7ff",
-    otherMsg: "rgba(255,255,255,0.74)",
-    otherMsgText: "#123a5c",
-    otherMsgBorder: "rgba(255,255,255,0.92)",
-    chatTitle: "#0d3452",
-    chatSubtitle: "rgba(13,52,82,0.55)",
+    id: GLASS_THEME_ID,
+    name: "WinChat Glass",
+    description: "Прозрачное «жидкое стекло»: размытие, глянцевые блики и очень крупные скругления",
+    accent: "#3f6df6",
+    accentSoft: "rgba(255,255,255,0.65)",
+    chatBg: "#e7edf6",
+    headerBg: "rgba(255,255,255,0.55)",
+    border: "rgba(255,255,255,0.75)",
+    gradientFrom: "#7aa2ff",
+    gradientTo: "#c4d6ff",
+    ownerMsg: "#3f6df6",
+    ownerMsgText: "#ffffff",
+    otherMsg: "rgba(255,255,255,0.62)",
+    otherMsgText: "#1a2434",
+    otherMsgBorder: "rgba(255,255,255,0.85)",
+    chatTitle: "#1a2434",
+    chatSubtitle: "rgba(26,36,52,0.55)",
   },
   {
     id: "ocean",
     name: "Океан",
-    description: "Глубокий аквамарин и тёплый коралл — бриз океана",
-    accent: "#0284c7",
-    accentSoft: "#e0f2fe",
-    chatBg: "#eef8ff",
-    headerBg: "rgba(238,248,255,0.9)",
-    border: "rgba(2,132,199,0.12)",
-    gradientFrom: "#22d3ee",
-    gradientTo: "#0369a1",
-    ownerMsg: "#075985",
-    ownerMsgText: "#e0f7ff",
+    description: "Глубокий тёмный, бирюзовый акцент — спокойствие моря",
+    accent: "#06b6d4",
+    accentSoft: "#ecfeff",
+    chatBg: "#f0fdfa",
+    headerBg: "rgba(255,255,255,0.9)",
+    border: "rgba(0,0,0,0.06)",
+    gradientFrom: "#06b6d4",
+    gradientTo: "#0ea5e9",
+    ownerMsg: "#0c4a6e",
+    ownerMsgText: "#ecfeff",
     otherMsg: "#ffffff",
-    otherMsgText: "#08374d",
-    otherMsgBorder: "rgba(2,132,199,0.18)",
-    chatTitle: "#06364a",
-    chatSubtitle: "rgba(6,54,74,0.5)",
+    otherMsgText: "#0c4a6e",
+    otherMsgBorder: "rgba(6,182,212,0.15)",
+    chatTitle: "#075985",
+    chatSubtitle: "rgba(6,74,110,0.45)",
   },
   {
     id: "sunset",
@@ -74,44 +68,6 @@ export const THEMES = [
     otherMsgBorder: "rgba(249,115,22,0.12)",
     chatTitle: "#431407",
     chatSubtitle: "rgba(67,20,7,0.45)",
-  },
-  {
-    id: "emerald",
-    name: "Изумруд",
-    description: "Свежая мята и глубокий изумруд — прохлада утра",
-    accent: "#0f9d76",
-    accentSoft: "#e6fff6",
-    chatBg: "#effcf6",
-    headerBg: "rgba(239,252,246,0.92)",
-    border: "rgba(15,157,118,0.14)",
-    gradientFrom: "#34d399",
-    gradientTo: "#0e7490",
-    ownerMsg: "#064e3b",
-    ownerMsgText: "#d1fae5",
-    otherMsg: "#ffffff",
-    otherMsgText: "#064e3b",
-    otherMsgBorder: "rgba(15,157,118,0.16)",
-    chatTitle: "#064e3b",
-    chatSubtitle: "rgba(6,78,59,0.45)",
-  },
-  {
-    id: "rose",
-    name: "Роза",
-    description: "Пудровые оттенки и ягодный акцент — нежность и характер",
-    accent: "#e0578a",
-    accentSoft: "#fff0f5",
-    chatBg: "#fff5f8",
-    headerBg: "rgba(255,245,248,0.92)",
-    border: "rgba(224,87,138,0.14)",
-    gradientFrom: "#f472b6",
-    gradientTo: "#a855f7",
-    ownerMsg: "#7a1f43",
-    ownerMsgText: "#ffe4ee",
-    otherMsg: "#ffffff",
-    otherMsgText: "#5a1530",
-    otherMsgBorder: "rgba(224,87,138,0.16)",
-    chatTitle: "#5a1530",
-    chatSubtitle: "rgba(90,21,48,0.45)",
   },
 ] as const;
 
@@ -177,7 +133,7 @@ export const WINPRO_THEMES = [
   {
     id: YOU_THEME_ID,
     name: "Material You",
-    description: "Выразительная палитра Cordy You: насыщенные тона, блобы и крупные формы",
+    description: "Выразительная палитра WinChat You: насыщенные тона, блобы и крупные формы",
     accent: "#7c4dff",
     accentSoft: "#e4d7ff",
     chatBg: "#efe5ff",
@@ -190,25 +146,6 @@ export const WINPRO_THEMES = [
     otherMsg: "#f7f0ff",
     otherMsgText: "#1d1233",
     otherMsgBorder: "rgba(136,115,163,0.18)",
-  },
-  {
-    id: GLASS_THEME_ID,
-    name: "Cordy Glass",
-    description: "Прозрачное «жидкое стекло»: размытие, глянцевые блики и очень крупные скругления",
-    accent: "#3f6df6",
-    accentSoft: "rgba(255,255,255,0.65)",
-    chatBg: "#e7edf6",
-    headerBg: "rgba(255,255,255,0.55)",
-    border: "rgba(255,255,255,0.75)",
-    gradientFrom: "#7aa2ff",
-    gradientTo: "#c4d6ff",
-    ownerMsg: "#3f6df6",
-    ownerMsgText: "#ffffff",
-    otherMsg: "rgba(255,255,255,0.62)",
-    otherMsgText: "#1a2434",
-    otherMsgBorder: "rgba(255,255,255,0.85)",
-    chatTitle: "#1a2434",
-    chatSubtitle: "rgba(26,36,52,0.55)",
   },
 ] as const;
 
@@ -223,10 +160,9 @@ export function getAllThemes(includeWinPro: boolean): Array<Theme | WinProTheme>
   return includeWinPro ? [...THEMES, ...WINPRO_THEMES] : [...THEMES];
 }
 
-/** Получить тему по id, иначе дефолт (Классика) */
+/** Получить тему по id, иначе дефолт (WinChat Glass) */
 export function getThemeById(id: string): Theme | WinProTheme | undefined {
-  const normalizedId = id === LEGACY_NEW_YEAR_THEME_ID ? CLASSIC_THEME_ID : id;
-  const found = [...THEMES, ...WINPRO_THEMES].find((t) => t.id === normalizedId);
+  const found = [...THEMES, ...WINPRO_THEMES].find((t) => t.id === id);
   return found ?? THEMES[0];
 }
 
@@ -243,11 +179,6 @@ export function isYouTheme(id: string): boolean {
 /** Проверить, что включён режим WinChat Glass (Liquid Glass) */
 export function isGlassTheme(id: string): boolean {
   return id === GLASS_THEME_ID;
-}
-
-/** Ледяное оформление теперь часть классической палитры. */
-export function isNewYearTheme(id: string): boolean {
-  return id === CLASSIC_THEME_ID || id === LEGACY_NEW_YEAR_THEME_ID;
 }
 
 export interface ChatThemeColors {
@@ -306,52 +237,14 @@ export function getChatThemeColors(): ChatThemeColors {
 /** Получить текущую тему из localStorage (id сохраняется при выборе) */
 export function getCurrentTheme(): Theme {
   let id = "";
-  try {
-    id = localStorage.getItem("winchat_theme_id") || "";
-    if (id === LEGACY_NEW_YEAR_THEME_ID) {
-      id = CLASSIC_THEME_ID;
-      localStorage.setItem("winchat_theme_id", id);
-    }
-  } catch {}
+  try { id = localStorage.getItem("winchat_theme_id") || ""; } catch {}
   return getThemeById(id) as Theme;
 }
 
 /** Сохранить id выбранной темы */
 export function saveThemeId(id: string): void {
-  try { localStorage.setItem("winchat_theme_id", id === LEGACY_NEW_YEAR_THEME_ID ? CLASSIC_THEME_ID : id); } catch {}
+  try { localStorage.setItem("winchat_theme_id", id); } catch {}
 }
-
-/** CSS-переменные Material You, которые applyYouPalette задаёт inline.
- *  Сбрасываются, когда активна не-You тема (например, Glass): иначе инлайн-значения
- *  перекрывают стили темы и Liquid Glass начинает выглядеть как Material You. */
-const YOU_INLINE_VARS = [
-  "--you-primary",
-  "--you-on-primary",
-  "--you-primary-strong",
-  "--you-primary-container",
-  "--you-on-primary-container",
-  "--you-secondary",
-  "--you-on-secondary",
-  "--you-secondary-container",
-  "--you-on-secondary-container",
-  "--you-tertiary",
-  "--you-on-tertiary",
-  "--you-tertiary-container",
-  "--you-on-tertiary-container",
-  "--you-surface",
-  "--you-surface-low",
-  "--you-surface-container",
-  "--you-surface-high",
-  "--you-surface-highest",
-  "--you-on-surface",
-  "--you-on-surface-variant",
-  "--you-outline",
-  "--you-outline-variant",
-  "--you-r",
-  "--you-r-sm",
-  "--you-r-lg",
-  "--you-shape-clip",
-] as const;
 
 /** Применить тему к CSS-переменным документа. */
 export function applyTheme(theme: Theme | WinProTheme): void {
@@ -368,13 +261,6 @@ export function applyTheme(theme: Theme | WinProTheme): void {
   // WinChat Glass: прозрачные стеклянные панели (CSS-слой .theme-glass).
   document.documentElement.classList.toggle("theme-glass", isGlassTheme(theme.id));
 
-  // Зимнее ледяное стекло — часть классической палитры.
-  const newYear = isNewYearTheme(theme.id);
-  document.documentElement.classList.toggle("theme-newyear", newYear);
-  /* Тёмная новогодняя тема не должна протекать в You, Glass и другие палитры:
-     иначе html.ny-dark перекрывает их фон и интерфейс становится чёрным. */
-  applyNyDark(newYear && getNyDark());
-
   // WinChat You: отдельная тональная схема Material You + «обои» пользователя.
   if (isYouTheme(theme.id)) {
     document.documentElement.classList.add("theme-you");
@@ -384,12 +270,6 @@ export function applyTheme(theme: Theme | WinProTheme): void {
     delete document.documentElement.dataset.youSeed;
     delete document.documentElement.dataset.youScheme;
     document.documentElement.style.colorScheme = "";
-    /* Выключаем inline-переменные You, если сейчас активна другая тема
-       (например, Glass): иначе они перекрывают стили темы и Liquid Glass
-       начинает выглядеть как Material You. */
-    YOU_INLINE_VARS.forEach((name) => {
-      document.documentElement.style.removeProperty(name);
-    });
     r.removeProperty("--color-ink");
     r.removeProperty("--color-ink-soft");
   }
