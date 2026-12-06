@@ -25,7 +25,6 @@ import {
 import {
   canPostInChat,
   chatSeed,
-  isGlobalAdmin,
   isVerified,
   supabase,
   type ChatItem,
@@ -1164,8 +1163,8 @@ export default function ChatView({
           </button>
         )}
 
-        {/* Звонки: только для глобального админа (@admin) в личных чатах */}
-        {!chat.isSaved && !chat.isGroup && chat.other && isGlobalAdmin(me) && (
+        {/* Звонки: доступны всем в личных чатах (группы/заметки — звонков не бывает) */}
+        {!chat.isSaved && !chat.isGroup && chat.other && (
           <>
             <button
               onClick={() => void calls.startCall(chat, "voice")}
@@ -1355,10 +1354,10 @@ export default function ChatView({
               </button>
             </div>
           ) : (
-            <div className="flex items-end gap-2">
+            <div className="flex min-w-0 items-end gap-2">
               <div
                 className={cn(
-                  "flex flex-1 items-end gap-1 px-2 py-1.5 transition",
+                  "flex min-w-0 flex-1 items-end gap-1 px-2 py-1.5 transition",
                   youMode
                     ? "you-composer"
                     : "rounded-[22px] border border-black/10 bg-white shadow-sm focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent/10"

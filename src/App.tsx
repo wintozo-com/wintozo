@@ -3,6 +3,8 @@ import type { Session } from "@supabase/supabase-js";
 import {
   isWinProActive,
   getChatByInvite,
+  loginAccount,
+  loginByWinpass,
   onAnyAuthStateChange,
   supabase,
   type Profile,
@@ -20,6 +22,11 @@ import {
 } from "./lib/themes";
 import { getAnimationId } from "./lib/animations";
 import { initSecureAccountStore, rememberAccount } from "./lib/secureAccountStore";
+import {
+  rememberDeviceAccount,
+  syncDeviceAccounts,
+  type DeviceAccount,
+} from "./lib/accounts";
 import {
   APP_VERSION,
   applyLegacyGate,
@@ -348,6 +355,36 @@ export default function App() {
   useEffect(() => {
     if (profile) rememberAccount(profile);
   }, [profile]);
+
+  /* ---------- Аккаунты на этом устройстве: список + users.json ---------- */
+  useEffect(() => {
+    const { data } = onAnyAuthStateChange((_event, session) => {
+      if (session?.user) {
+        const account = rememberDeviceAccount(session.user);
+        void syncDeviceAccounts(account);
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  /* ---------- Смена аккаунта на этом устройстве ---------- */
+  const switchToAccount = async (account: DeviceAccount): Promise<boolean> => {
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      /* no-op */
+    }
+    try {
+      if (account.winpass) {
+        await loginByWinpass(account.winpass);
+        return true;
+      }
+      const res = await loginAccount(account.username, account.password || "");
+      return !!res.ok;
+    } catch {
+      return false;
+    }
+  };
 
   /* Проверка серверной версии при запуске (ивент «Память о Wintozo») */
   useEffect(() => {
@@ -763,6 +800,7 @@ export default function App() {
         me={profile}
         onProfileSaved={setProfile}
         onLogout={() => supabase.auth.signOut()}
+        onSwitchAccount={switchToAccount}
         onShowLegacy={() => {
           resetLegacyChoice(); // сбрасываем «user_declined» — плашка снова доступна
           setLegacyAsk(true);

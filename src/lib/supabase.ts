@@ -690,7 +690,7 @@ export function genInviteCode(): string {
  *   2. signInWithPassword(username, temp_password)
  * Секретный ключ в браузере не используется — вся привилегия на стороне Postgres.
  */
-export async function loginByWinpass(winpass: string): Promise<void> {
+export async function loginByWinpass(winpass: string): Promise<string> {
   const code = normalizeWinpass(winpass);
   const res = await findWinpass(code);
   if (!res.ok || !res.username || !res.temp_password) {
@@ -719,6 +719,7 @@ export async function loginByWinpass(winpass: string): Promise<void> {
   });
   if (signErr) throw new Error(signErr.message);
   setPreferredAuthServer(username, authServer);
+  return username;
 }
 
 /**

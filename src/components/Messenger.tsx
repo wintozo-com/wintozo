@@ -19,6 +19,7 @@ import YouBackdrop from "./YouBackdrop";
 import { cn } from "../utils/cn";
 import { loadSavedNotes, SAVED_CHAT_ID } from "../lib/savedNotes";
 import { isPhoneDevice } from "../lib/oobe";
+import type { DeviceAccount } from "../lib/accounts";
 
 /** «Избранное» всегда закреплено сверху, остальные — по времени. */
 const bySavedThenDate = (a: ChatItem, b: ChatItem) =>
@@ -69,6 +70,8 @@ interface Props {
   onYouChatRoute?: (chatId: string | null) => void;
   /** Выйти из WinChat You в обычный интерфейс. */
   onExitYou?: () => void;
+  /** Смена аккаунта на этом устройстве (Настройки → Безопасность → Сменить аккаунт). */
+  onSwitchAccount?: (account: DeviceAccount) => void | Promise<unknown>;
   /** Открыть настройки по адресу /themes/you/settings. */
   onOpenYouSettings?: () => void;
   /** Настройки закрыли — вернуть адрес на /themes/you/chat. */
@@ -124,6 +127,7 @@ export default function Messenger({
   initialChatId = null,
   onYouChatRoute,
   onExitYou,
+  onSwitchAccount,
   onOpenYouSettings,
   onYouSettingsClosed,
   inviteChatId = null,
@@ -468,6 +472,7 @@ export default function Messenger({
           }}
           onSaved={onProfileSaved}
           onLogout={onLogout}
+          onSwitchAccount={onSwitchAccount}
           onShowLegacy={onShowLegacy}
           initialTab={initialSettingsTab}
           youMode={youMode}

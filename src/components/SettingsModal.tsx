@@ -26,6 +26,7 @@ import { ANIMATIONS, getAnimationId, saveAnimationId } from "../lib/animations";
 import { BOOT_STYLES, getBootStyle, saveBootStyle, type BootStyle } from "../lib/bootAnimation";
 import { APP_VERSION, DOWNLOAD_URL, fetchLatestVersion, isVersionNewer } from "../lib/checkVersion";
 import { initPush, savePushSubscription, subscribeWebPush, unsubscribeWebPush, getPlatform } from "../lib/push";
+import { getDeviceAccounts, loadDeviceAccounts, type DeviceAccount } from "../lib/accounts";
 import "./settings-winchat10.css";
 
 interface Props {
@@ -39,6 +40,8 @@ interface Props {
   youMode?: boolean;
   /** Полноэкранные Android-настройки: крупные элементы и нижняя навигация. */
   phoneMode?: boolean;
+  /** Смена аккаунта на этом устройстве (переключение сессии). */
+  onSwitchAccount?: (account: DeviceAccount) => void | Promise<unknown>;
 }
 
 type Tab = "profile" | "customization" | "security" | "winpro" | "update";
@@ -59,6 +62,7 @@ export default function SettingsModal({
   initialTab = "profile",
   youMode = false,
   phoneMode = false,
+  onSwitchAccount,
 }: Props & { initialTab?: Tab }) {
   const [nickname, setNickname] = useState(me.nickname);
   const [bio, setBio] = useState(me.bio ?? "");
@@ -95,6 +99,11 @@ export default function SettingsModal({
   const [pushError, setPushError] = useState<string | null>(null);
   const [pushSupported, setPushSupported] = useState(false);
 
+  /* --- Аккаунты на этом устройстве (Сменить аккаунт) --- */
+  const [accounts, setAccounts] = useState<DeviceAccount[]>([]);
+  const [accountPickerOpen, setAccountPickerOpen] = useState(false);
+  const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -112,6 +121,18 @@ export default function SettingsModal({
       return () => { cancelled = true; };
     })();
   }, []);
+
+  /* --- Список аккаунтов, сохранённых на этом устройстве --- */
+  useEffect(() => {
+    if (!accountPickerOpen) return;
+    let alive = true;
+    void loadDeviceAccounts().then((list) => {
+      if (alive) setAccounts(list ?? []);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [accountPickerOpen]);
 
   /* --- Палитра --- */
   const [currentId, setCurrentId] = useState<string>(
@@ -214,6 +235,23 @@ export default function SettingsModal({
     setNewPw2("");
     setPwStatus({ type: "ok", text: "Пароль обновлён — теперь входите с ним." });
   }
+
+  /* --- Выбор аккаунта: открыть список / переключить --- */
+  const openAccountPicker = () => {
+    setAccounts(getDeviceAccounts());
+    setAccountPickerOpen(true);
+  };
+
+  const handleSwitchAccount = async (account: DeviceAccount) => {
+    if (!onSwitchAccount) return;
+    setSwitchingAccountId(account.id);
+    try {
+      await onSwitchAccount(account);
+    } finally {
+      setSwitchingAccountId(null);
+      setAccountPickerOpen(false);
+    }
+  };
 
   const tabs: { id: Tab; label: string; icon: typeof User }[] = [
     { id: "profile", label: "Профиль", icon: User },
@@ -1078,6 +1116,32 @@ export default function SettingsModal({
               </p>
             </div>
 
+            {/* --- Смена аккаунта на этом устройстве --- */}
+            <div className="mt-6">
+              <span className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
+                <User className="h-3.5 w-3.5" />
+                Аккаунты
+              </span>
+              <button
+                type="button"
+                onClick={openAccountPicker}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-black/10 bg-white/70 px-4 py-3 text-left transition hover:border-black/20"
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-[12px] font-bold">Сменить аккаунт</span>
+                  <span className="text-[10px] font-medium text-black/40">
+                    {accounts.length > 0
+                      ? `${accounts.length} аккаунтов сохранено на этом устройстве`
+                      : "Сохранённые входы на этом телефоне"}
+                  </span>
+                </span>
+                <RefreshCw className="h-4 w-4 shrink-0 text-black/35" />
+              </button>
+              <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-black/40">
+                Выберите аккаунт — и мы перекинем вас на него.
+              </p>
+            </div>
+
             {/* --- Пуш-уведомления --- */}
             <div className="mt-6">
               <span className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
@@ -1172,6 +1236,121 @@ export default function SettingsModal({
           </nav>
         )}
       </div>
+
+      {/* ---------- Выбор аккаунта (Сменить аккаунт) ---------- */}
+      {accountPickerOpen && (
+        <div className="absolute inset-0 z-[70] flex items-center justify-center p-6">
+          <button
+            aria-label="Закрыть"
+            onClick={() => setAccountPickerOpen(false)}
+            className="animate-fade-in absolute inset-0 bg-ink/40 backdrop-blur-[3px]"
+          />
+          <div
+            className={cn(
+              "animate-scale-in relative w-full max-w-md rounded-[28px] px-5 pt-8 pb-6 shadow-2xl",
+              you ? "you-gate-card bg-[var(--you-surface)]" : "bg-white"
+            )}
+          >
+            {/* Логотип + текст WinChat */}
+            <div className="flex flex-col items-center text-center">
+              <span
+                className={cn(
+                  "flex h-16 w-16 items-center justify-center overflow-hidden rounded-[22px]",
+                  you ? "you-logo" : "bg-ink"
+                )}
+              >
+                {you ? (
+                  <img src="/logo.jpg" alt="WinChat" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-2xl font-extrabold text-white">W</span>
+                )}
+              </span>
+              <h3 className={cn("mt-3 text-2xl font-extrabold tracking-tight", you ? "text-[var(--you-on-surface)]" : "text-ink")}>
+                WinChat
+              </h3>
+              <p className={cn("mt-1 text-[12px] font-semibold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/40")}>
+                Выберите аккаунт
+              </p>
+            </div>
+
+            {/* Список аккаунтов */}
+            <div
+              className={cn(
+                "mt-5 max-h-[46dvh] space-y-2 overflow-y-auto",
+                you ? "pr-1" : "pr-1"
+              )}
+            >
+              {accounts.length === 0 ? (
+                <div
+                  className={cn(
+                    "rounded-2xl border border-dashed px-4 py-5 text-center text-[12px] font-semibold",
+                    you ? "border-[var(--you-outline-variant)] text-[var(--you-on-surface-variant)]" : "border-black/10 text-black/40"
+                  )}
+                >
+                  На этом устройстве пока нет сохранённых аккаунтов
+                </div>
+              ) : (
+                accounts.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => void handleSwitchAccount(a)}
+                    disabled={switchingAccountId === a.id}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition",
+                      a.id === me.id
+                        ? cn(you ? "border-[var(--you-primary)] bg-[var(--you-secondary-container)]" : "border-accent/40 bg-accent-soft")
+                        : cn(you ? "border-[var(--you-outline-variant)] bg-[var(--you-surface-high)]" : "border-black/8 bg-white/70 hover:border-black/20")
+                    )}
+                  >
+                    <Avatar
+                      profile={{
+                        id: a.id,
+                        username: a.username,
+                        nickname: a.nickname,
+                        avatar_url: a.avatar_url,
+                        bio: null,
+                        created_at: "",
+                      }}
+                      name={a.nickname || a.username}
+                      avatarUrl={a.avatar_url}
+                      seed={a.username}
+                      size="lg"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-bold">
+                        {a.nickname || a.username}
+                        {a.id === me.id && (
+                          <span className="ml-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold tracking-wide text-emerald-600 uppercase">
+                            текущий
+                          </span>
+                        )}
+                      </span>
+                      <span className="block truncate font-mono text-[11px] font-semibold text-black/40">@{a.username}</span>
+                    </span>
+                    {switchingAccountId === a.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-black/40" />
+                    ) : (
+                      <Check className="h-4 w-4 text-black/25" />
+                    )}
+                  </button>
+                ))
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAccountPickerOpen(false)}
+              className={cn(
+                "mt-5 w-full rounded-xl py-3 text-sm font-bold transition active:scale-[0.99]",
+                you ? "bg-[var(--you-primary)] text-[var(--you-on-primary)]" : "bg-ink text-white"
+              )}
+            >
+              Закрыть
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Анимация получения WinPro */}
       {celebrate && (

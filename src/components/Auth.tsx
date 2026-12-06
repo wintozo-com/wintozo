@@ -15,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import { emailFor, loginByWinpass, supabase } from "../lib/supabase";
+import { saveDeviceAccountCreds } from "../lib/accounts";
 import { rememberLegacyPassword } from "./LegacyScreen";
 import { normalizeWinpass, validateNickname, validatePassword, validateUsername } from "../lib/utils";
 void normalizeWinpass; // канонизация в supabase.loginByWinpass
@@ -166,6 +167,8 @@ export default function Auth({ initialMode }: { initialMode?: "login" | "registe
               : setError(mapAuthError(siErr));
           }
         }
+        /* Запоминаем пароль нового аккаунта в списке устройств. */
+        saveDeviceAccountCreds(username.trim().toLowerCase(), password, null);
 
         /* Забрать WinPass, который выдал триггер на сервере */
         const uid = data.user?.id;
@@ -188,6 +191,8 @@ export default function Auth({ initialMode }: { initialMode?: "login" | "registe
           password,
         });
         if (inErr) return setError(mapAuthError(inErr));
+        /* Запоминаем пароль в списке аккаунтов этого устройства (для смены аккаунта). */
+        saveDeviceAccountCreds(username.trim().toLowerCase(), password, null);
       }
     } catch (errCaught) {
       setError(mapAuthError(errCaught));
@@ -207,7 +212,9 @@ export default function Auth({ initialMode }: { initialMode?: "login" | "registe
     setLoading(true);
     try {
       // Вход по WinPass без пароля — сервер сам сбрасывает пароль и выдаёт сессию
-      await loginByWinpass(code);
+      const wpUser = await loginByWinpass(code);
+      // Запоминаем WinPass в списке аккаунтов этого устройства (для смены аккаунта).
+      saveDeviceAccountCreds(wpUser, null, code);
     } catch (errCaught) {
       setError(mapAuthError(errCaught));
     } finally {

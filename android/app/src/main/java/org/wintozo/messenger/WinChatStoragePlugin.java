@@ -53,6 +53,8 @@ public class WinChatStoragePlugin extends Plugin {
     private static final String SETTINGS_FILE = "account_settings.enc";
     private static final String MARKER_NAME = ".winchat";
     private static final int GCM_TAG_BITS = 128;
+    /** Список аккаунтов: /sdcard/WinChat/data/accounts/users.json */
+    private static final String ACCOUNTS_FILE_NAME = "users.json";
 
     /* ============================================================
        Папки
@@ -409,6 +411,92 @@ public class WinChatStoragePlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Не удалось очистить настройки: " + e.getMessage());
         }
+    }
+
+    /* ============================================================
+       Список аккаунтов: /sdcard/WinChat/data/accounts/users.json
+       ============================================================ */
+
+    @PluginMethod
+    public void saveAccounts(PluginCall call) {
+        String data = call.getString("data");
+        if (data == null) {
+            call.reject("Нет данных для сохранения");
+            return;
+        }
+        try {
+            File dir = accountsDir(getContext());
+            dir.mkdirs();
+            File target = new File(dir, ACCOUNTS_FILE_NAME);
+            File temp = new File(dir, ACCOUNTS_FILE_NAME + ".tmp");
+            try (FileOutputStream out = new FileOutputStream(temp)) {
+                out.write(data.getBytes(StandardCharsets.UTF_8));
+                out.flush();
+                out.getFD().sync();
+            }
+            if (target.exists() && !target.delete()) {
+                // Перезапишем ниже.
+            }
+            if (!temp.renameTo(target)) {
+                try (FileOutputStream out = new FileOutputStream(target)) {
+                    out.write(data.getBytes(StandardCharsets.UTF_8));
+                }
+                temp.delete();
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("saved", true);
+            ret.put("path", target.getAbsolutePath());
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Не удалось сохранить аккаунты: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void loadAccounts(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            File target = new File(accountsDir(getContext()), ACCOUNTS_FILE_NAME);
+            ret.put("exists", target.exists());
+            ret.put("path", target.getAbsolutePath());
+            if (!target.exists()) {
+                ret.put("data", (String) null);
+                call.resolve(ret);
+                return;
+            }
+            byte[] bytes = readAll(target);
+            ret.put("data", new String(bytes, StandardCharsets.UTF_8));
+            call.resolve(ret);
+        } catch (Exception e) {
+            ret.put("data", (String) null);
+            ret.put("error", e.getMessage());
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void clearAccounts(PluginCall call) {
+        try {
+            File target = new File(accountsDir(getContext()), ACCOUNTS_FILE_NAME);
+            boolean removed = !target.exists() || target.delete();
+            JSObject ret = new JSObject();
+            ret.put("cleared", removed);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Не удалось очистить список аккаунтов: " + e.getMessage());
+        }
+    }
+
+    /** Папка аккаунтов: /sdcard/WinChat/data/accounts/. */
+    private static File accountsDir(Context context) {
+        File storage = Environment.getExternalStorageDirectory();
+        if (storage == null) {
+            File fallback = context.getExternalFilesDir(null);
+            if (fallback == null) fallback = context.getFilesDir();
+            storage = fallback;
+        }
+        return new File(new File(new File(storage, "WinChat"), "data"), "accounts");
     }
 
     private static byte[] readAll(File file) throws Exception {

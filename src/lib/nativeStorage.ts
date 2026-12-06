@@ -33,6 +33,9 @@ interface WinChatStoragePlugin {
   saveSettings(options: { data: string }): Promise<{ saved: boolean; path?: string }>;
   loadSettings(): Promise<{ data: string | null; exists: boolean; path?: string; error?: string }>;
   clearSettings(): Promise<{ cleared: boolean }>;
+  saveAccounts(options: { data: string }): Promise<{ saved: boolean; path?: string }>;
+  loadAccounts(): Promise<{ data: string | null; exists: boolean; path?: string; error?: string }>;
+  clearAccounts(): Promise<{ cleared: boolean }>;
   saveLogs(options: { content: string }): Promise<{ saved: boolean; path?: string; error?: string }>;
 }
 
@@ -95,6 +98,39 @@ export async function clearSettingsNative(): Promise<boolean> {
     return !!res.cleared;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Список аккаунтов, зарегистрированных на устройстве, — /sdcard/WinChat/data/accounts/users.json
+ */
+export async function saveAccountsNative(data: string): Promise<{ saved: boolean; path?: string } | null> {
+  if (!isNativeStorageAvailable()) return null;
+  try {
+    const res = await WinChatStorage.saveAccounts({ data });
+    return res ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadAccountsNative(): Promise<{ data: string | null; exists: boolean; path?: string; error?: string } | null> {
+  if (!isNativeStorageAvailable()) return null;
+  try {
+    const res = await WinChatStorage.loadAccounts();
+    return res ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearAccountsNative(): Promise<{ cleared: boolean } | null> {
+  if (!isNativeStorageAvailable()) return null;
+  try {
+    const res = await WinChatStorage.clearAccounts();
+    return res ?? null;
+  } catch {
+    return null;
   }
 }
 
