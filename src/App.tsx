@@ -143,6 +143,108 @@ function SettingsPreview() {
   );
 }
 
+/* __WC_GLASS_PREVIEW__ — временный стенд Liquid Glass. */
+function GlassPreview() {
+  useEffect(() => {
+    document.documentElement.classList.add("theme-glass");
+    return () => document.documentElement.classList.remove("theme-glass");
+  }, []);
+  return (
+    <div className="font-app you-shell flex h-dvh w-full overflow-hidden">
+      <div className="you-front h-full w-full md:w-[380px] md:shrink-0">
+        <div className="you-sidebar flex h-full flex-col gap-3 p-4">
+          <div className="flex items-center gap-3">
+            <span className="you-logo flex h-11 w-11 items-center justify-center overflow-hidden">
+              <img src="/logo.jpg" alt="" className="h-full w-full object-cover" />
+            </span>
+            <div>
+              <p className="text-[15px] font-extrabold tracking-tight">WinChat</p>
+              <p className="text-[11px] font-semibold text-[var(--you-on-surface-variant)]">Liquid Glass</p>
+            </div>
+            <span className="you-fab ml-auto flex h-9 w-9 items-center justify-center text-lg">+</span>
+          </div>
+          <div className="you-search px-4 py-3 text-[13px] font-semibold text-[var(--you-on-surface-variant)]">
+            Поиск
+          </div>
+          <p className="px-2 pt-2 text-[10px] font-extrabold tracking-[0.16em] uppercase text-[var(--you-on-surface-variant)]">
+            Чаты
+          </p>
+          <div className="you-row-selected flex items-center gap-3 px-3 py-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-sm font-bold text-white">
+              А
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-bold">Александр</p>
+              <p className="truncate text-[12px] font-medium text-[var(--you-on-surface-variant)]">
+                Стекло получилось очень глубоким
+              </p>
+            </div>
+            <span className="you-pill rounded-full px-2 py-0.5 text-[9px] font-bold">12:40</span>
+          </div>
+          {["Мария", "Команда WinChat", "Дизайн"].map((n, i) => (
+            <div key={n} className="you-row-hover flex items-center gap-3 px-3 py-3">
+              <span
+                className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white"
+                style={{ background: ["#f472b6", "#34d399", "#a78bfa"][i] }}
+              >
+                {n.slice(0, 1)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-bold">{n}</p>
+                <p className="truncate text-[12px] font-medium text-[var(--you-on-surface-variant)]">
+                  Последнее сообщение в чате
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <main className="you-front min-w-0 flex-1">
+        <div className="you-chat flex h-full flex-col">
+          <header className="you-appbar flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-sm font-bold text-white">
+              А
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[15px] font-bold text-white">Александр</p>
+              <p className="text-[11px] font-semibold text-white/60">в сети</p>
+            </div>
+            <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white/80">
+              Звонок
+            </span>
+          </header>
+
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 py-6">
+            <span className="you-date-chip mx-auto rounded-full px-4 py-1.5">Сегодня</span>
+            <div className="you-msg-other max-w-[72%] px-5 py-3.5 text-[13.5px] font-medium leading-relaxed">
+              Привет! Как тебе новая тема?
+            </div>
+            <div className="you-msg-own ml-auto max-w-[72%] px-5 py-3.5 text-[13.5px] font-medium leading-relaxed text-white">
+              Выглядит гораздо масштабнее. Стекло как настоящее.
+            </div>
+            <div className="you-msg-other max-w-[72%] px-5 py-3.5 text-[13.5px] font-medium leading-relaxed">
+              Острова, свет и глубина — совсем другой уровень.
+            </div>
+            <div className="you-msg-own ml-auto max-w-[60%] px-5 py-3.5 text-[13.5px] font-medium leading-relaxed text-white">
+              Именно этого и хотелось
+            </div>
+          </div>
+
+          <div className="you-bottombar px-5 py-4">
+            <div className="flex items-center gap-2">
+              <div className="you-composer flex min-w-0 flex-1 items-center px-4 py-3 text-[13.5px] font-medium text-[var(--you-on-surface-variant)]">
+                Сообщение…
+              </div>
+              <span className="you-fab flex h-11 w-11 items-center justify-center text-lg">➤</span>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -756,6 +858,7 @@ export default function App() {
 
   /* __WC_SETTINGS_PREVIEW__ */
   if (path === "/__preview/settings") return <SettingsPreview />;
+  if (path === "/__preview/glass") return <GlassPreview />;
 
   /* ---------- Маршруты старого интерфейса ---------- */
   if (path.startsWith(LEGACY_PREFIX)) {
