@@ -11,6 +11,8 @@
   min-height: 100dvh;
   width: 100%;
   padding: clamp(14px, 3vw, 32px);
+  padding-top: max(clamp(14px, 3vw, 32px), env(safe-area-inset-top, 0px));
+  padding-bottom: max(clamp(14px, 3vw, 32px), env(safe-area-inset-bottom, 0px));
   overflow-x: hidden;
   isolation: isolate;
   color: #0d1b34;

@@ -446,7 +446,7 @@ export default function Messenger({
 
   return (
     <div
-      className={cn("font-app flex h-dvh overflow-hidden", youMode ? "you-shell" : "bg-paper")}
+      className={cn("wc-safe-y font-app flex h-dvh overflow-hidden", youMode ? "you-shell" : "bg-paper")}
       style={viewportHeight ? { height: viewportHeight } : undefined}
     >
       {/* Живой фон Material You */}

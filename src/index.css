@@ -60,6 +60,16 @@ body {
   transition: background-color 0.35s ease, color 0.35s ease;
 }
 
+/* ---------- Safe area (Android edge-to-edge / вырез экрана) ----------
+   Корневые контейнеры на всю высоту (h-dvh) получают внутренние отступы
+   под статус-бар и системную навигацию. box-sizing: border-box (preflight)
+   сохраняет общую высоту 100dvh, поэтому контент не вылезает за экран.
+   На десктопе env(...) = 0 — отступы не влияют. */
+.wc-safe-y {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* ---------- Тёмный режим палитры ---------- */
 .theme-dark body {
   color: var(--color-ink-dark);

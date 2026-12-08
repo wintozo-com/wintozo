@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   Bell,
   Camera,
@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Type,
   User,
   X,
 } from "lucide-react";
@@ -45,6 +46,11 @@ import { navigate } from "../lib/router";
 import { hasWinPro, winproDaysLeft, winproExpiresLabel } from "../lib/winpro";
 import { ANIMATIONS, getAnimationId, saveAnimationId } from "../lib/animations";
 import { BOOT_STYLES, getBootStyle, saveBootStyle, type BootStyle } from "../lib/bootAnimation";
+import {
+  clearCustomFont,
+  getCustomFontName,
+  saveCustomFont,
+} from "../lib/customFont";
 import { APP_VERSION, DOWNLOAD_URL, fetchLatestVersion, isVersionNewer } from "../lib/checkVersion";
 import { initPush, savePushSubscription, subscribeWebPush, unsubscribeWebPush, getPlatform } from "../lib/push";
 import { getDeviceAccounts, loadDeviceAccounts, type DeviceAccount } from "../lib/accounts";
@@ -112,6 +118,43 @@ export default function SettingsModal({
 
   /* --- Стартовая заставка --- */
   const [bootStyle, setBootStyle] = useState<BootStyle>(() => getBootStyle());
+
+  /* --- Свой шрифт --- */
+  const [customFontName, setCustomFontName] = useState<string | null>(() => getCustomFontName());
+  const [fontBusy, setFontBusy] = useState(false);
+  const [fontError, setFontError] = useState<string | null>(null);
+  const fontInputRef = useRef<HTMLInputElement>(null);
+
+  const onPickFont = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!/\.(ttf|otf)$/i.test(file.name)) {
+      setFontError("Поддерживаются только файлы .ttf или .otf");
+      return;
+    }
+    setFontError(null);
+    setFontBusy(true);
+    try {
+      const name = await saveCustomFont(file);
+      setCustomFontName(name);
+    } catch {
+      setFontError("Не удалось применить шрифт. Попробуйте другой файл.");
+    } finally {
+      setFontBusy(false);
+    }
+  };
+
+  const onResetFont = async () => {
+    setFontBusy(true);
+    try {
+      await clearCustomFont();
+      setCustomFontName(null);
+      setFontError(null);
+    } finally {
+      setFontBusy(false);
+    }
+  };
 
   /* --- Обновления --- */
   const [updateStatus, setUpdateStatus] = useState<"idle" | "checking" | "latest" | "available" | "error">("idle");
@@ -830,6 +873,67 @@ export default function SettingsModal({
                           );
                         })}
                       </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="wc-set-card">
+                  <div className="wc-set-cardhead">
+                    <span className="wc-set-cardicon">
+                      <Type className="h-4 w-4" strokeWidth={2.1} />
+                    </span>
+                    <div>
+                      <p className="wc-set-cardtitle">Свой шрифт</p>
+                      <p className="wc-set-cardsub">Загрузите .ttf — применится ко всему WinChat</p>
+                    </div>
+                  </div>
+
+                  <div className="wc-set-fontrow">
+                    <span className="wc-set-fontname">
+                      {customFontName || "Стандартный шрифт WinChat"}
+                    </span>
+                  </div>
+
+                  <div className="wc-set-fontactions">
+                    <button
+                      type="button"
+                      className="wc-set-primary"
+                      onClick={() => fontInputRef.current?.click()}
+                      disabled={fontBusy}
+                    >
+                      {fontBusy ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          <Type className="h-4 w-4" />
+                          Выбрать шрифт
+                        </>
+                      )}
+                    </button>
+                    {customFontName && (
+                      <button
+                        type="button"
+                        className="wc-set-fontreset"
+                        onClick={onResetFont}
+                        disabled={fontBusy}
+                      >
+                        Отменить
+                      </button>
+                    )}
+                  </div>
+
+                  <input
+                    ref={fontInputRef}
+                    type="file"
+                    accept=".ttf,.otf,font/ttf,font/otf"
+                    hidden
+                    onChange={onPickFont}
+                  />
+
+                  {fontError && (
+                    <div className="wc-set-error">
+                      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{fontError}</span>
                     </div>
                   )}
                 </div>

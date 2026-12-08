@@ -747,6 +747,70 @@
   color: var(--s-accent);
 }
 
+/* ---------- Свой шрифт ---------- */
+.wc-set-fontrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  border: 1px solid var(--s-line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.46);
+}
+
+.wc-set-root.is-you .wc-set-fontrow {
+  background: var(--you-surface-container);
+}
+
+.wc-set-fontname {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--s-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wc-set-fontactions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.wc-set-fontactions .wc-set-primary {
+  flex: 1;
+}
+
+.wc-set-fontreset {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 13px 16px;
+  border: 1px solid var(--s-line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--s-text);
+  font-size: 13px;
+  font-weight: 800;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.wc-set-fontreset:active {
+  transform: scale(0.98);
+}
+
+.wc-set-fontreset:disabled {
+  opacity: 0.5;
+}
+
+.wc-set-root.is-you .wc-set-fontreset {
+  background: var(--you-surface-high);
+  color: var(--you-on-surface);
+}
+
 /* ---------- Палитры ---------- */
 .wc-set-subtitle {
   display: flex;
@@ -1722,6 +1786,24 @@
 
 .wc-set-panel.is-phone .wc-set-head {
   padding: 14px 14px 10px;
+}
+
+/* На телефоне подписи плиток (анимации запуска и т.п.) переносим на
+   несколько строк вместо обрезки в одну строку — иначе текст не влезает. */
+.wc-set-panel.is-phone .wc-set-tile {
+  align-items: flex-start;
+}
+
+.wc-set-panel.is-phone .wc-set-tiletext b,
+.wc-set-panel.is-phone .wc-set-tiletext small {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.wc-set-panel.is-phone .wc-set-tilecheck {
+  margin-top: 2px;
 }
 
 @media (max-width: 380px) {
