@@ -2,11 +2,17 @@
  * Уведомления о новых сообщениях — браузер + Android (WebView).
  * Не пуш-подписки, а обычные локальные уведомления при получении сообщения.
  */
+import {
+  isNativeNotifyAvailable,
+  requestNativeNotifyPermission,
+  showNativeNotification,
+} from './nativeNotify'
 
 let permissionRequested = false
 
 /** Запросить разрешение на уведомления (один раз). */
 export async function requestNotifyPermission(): Promise<boolean> {
+  if (isNativeNotifyAvailable()) return requestNativeNotifyPermission()
   if (typeof window === 'undefined' || !('Notification' in window)) return false
   if (permissionRequested) return Notification.permission === 'granted'
   permissionRequested = true
@@ -32,6 +38,15 @@ export function showMessageNotification({
   url?: string
   chatId?: string | null
 }) {
+  if (isNativeNotifyAvailable()) {
+    void showNativeNotification({
+      title,
+      body,
+      tag,
+      chatId,
+    })
+    return
+  }
   if (typeof window === 'undefined' || !('Notification' in window)) return
   if (Notification.permission !== 'granted') return
 
@@ -41,7 +56,7 @@ export function showMessageNotification({
     tag,
     data: { url, chatId },
     renotify: true,
-  })
+  } as NotificationOptions)
 
   notification.onclick = () => {
     window.focus()

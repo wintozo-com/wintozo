@@ -18,14 +18,17 @@ interface Props {
   elapsed: number;
   muted: boolean;
   error: string | null;
+  kind?: "voice" | "video";
+  camOff?: boolean;
   iceState?: string;
   callStats?: { outbound: number; inbound: number; pair: string };
-  onDismissError: () => void;
+  onDismissError?: () => void;
   onAccept: () => void;
   onDecline: () => void;
   onCancel: () => void;
   onEnd: () => void;
   onToggleMute: () => void;
+  onToggleCamera?: () => void;
 }
 
 type CallThemeId =

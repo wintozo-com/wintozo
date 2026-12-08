@@ -5,14 +5,14 @@ import {
   CircleAlert,
   Eye,
   EyeOff,
-  ImagePlus,
   KeyRound,
   Lock,
   Loader2,
+  LogIn,
   ShieldCheck,
   TriangleAlert,
   User,
-  Zap,
+  UserPlus,
 } from "lucide-react";
 import { emailFor, loginByWinpass, supabase } from "../lib/supabase";
 import { saveDeviceAccountCreds } from "../lib/accounts";
@@ -20,26 +20,25 @@ import { rememberLegacyPassword } from "./LegacyScreen";
 import { normalizeWinpass, validateNickname, validatePassword, validateUsername } from "../lib/utils";
 void normalizeWinpass; // канонизация в supabase.loginByWinpass
 import { cn } from "../utils/cn";
+import "./auth-glass.css";
 
-const inputCls =
-  "w-full rounded-xl border border-black/10 bg-white py-3 pr-4 pl-11 text-[15px] font-medium outline-none transition placeholder:text-black/30 focus:border-accent focus:ring-4 focus:ring-accent/15";
+const inputCls = "wc-auth-input";
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-        {label}
-      </span>
+    <label className="wc-auth-fieldblock">
+      <span className="wc-auth-label">{label}</span>
       {children}
+      {hint && <p className="wc-auth-hint">{hint}</p>}
     </label>
   );
 }
 
-const FEATURES = [
-  { icon: Zap, title: "Мгновенная доставка", sub: "Realtime-сообщения без обновления страницы" },
-  { icon: ImagePlus, title: "Фотографии в чате", sub: "Отправляйте снимки прямо в диалог" },
-  { icon: ShieldCheck, title: "Защита на уровне БД", sub: "Row Level Security и изолированные диалоги" },
-];
+const MODE_TABS = [
+  { id: "login", label: "Вход", icon: LogIn },
+  { id: "register", label: "Регистрация", icon: UserPlus },
+  { id: "winpass", label: "WinPass", icon: KeyRound },
+] as const;
 
 /** Достаёт читаемый текст из любой ошибки (никогда не вернёт "{}"). */
 function rawMessage(err: unknown): string {
@@ -225,24 +224,20 @@ export default function Auth({ initialMode }: { initialMode?: "login" | "registe
   /* ---------- Экран-подарок: выданный WinPass ---------- */
   if (issuedWinpass) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-paper px-5">
-        <div className="animate-scale-in w-full max-w-[420px] rounded-[28px] bg-white p-8 text-center shadow-2xl">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-[22px] bg-accent-soft">
-            <ShieldCheck className="h-8 w-8 text-accent" />
+      <div className="wc-auth">
+        <div className="wc-auth-issued">
+          <div className="wc-auth-issuedicon">
+            <ShieldCheck className="h-7 w-7" strokeWidth={1.9} />
           </div>
-          <h2 className="text-xl font-extrabold tracking-tight">Аккаунт создан!</h2>
-          <p className="mt-2 text-sm font-medium leading-relaxed text-black/50">
+          <h2>Аккаунт создан</h2>
+          <p>
             Сохраните <b>WinPass</b> — это ваш код восстановления. Он навсегда привязан к аккаунту и
             поможет войти, если вы забудете пароль.
           </p>
 
-          <div className="relative mt-6 rounded-2xl border border-dashed border-accent/40 bg-accent-soft px-4 py-5">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-accent/70">
-              Ваш WinPass
-            </p>
-            <p className="mt-2 break-all font-mono text-lg font-extrabold text-ink">
-              {issuedWinpass}
-            </p>
+          <div className="wc-auth-passbox">
+            <span>Ваш WinPass</span>
+            <strong>{issuedWinpass}</strong>
           </div>
 
           <button
@@ -251,21 +246,15 @@ export default function Auth({ initialMode }: { initialMode?: "login" | "registe
               setCopied(true);
               setTimeout(() => setCopied(false), 1800);
             }}
-            className={cn(
-              "mt-4 w-full rounded-xl py-3 text-sm font-bold transition active:scale-[0.99]",
-              copied ? "bg-emerald-500 text-white" : "bg-ink text-white hover:bg-black"
-            )}
+            className={cn("wc-auth-issuedbtn is-primary", copied && "is-copied")}
           >
             {copied ? "Скопировано ✓" : "Скопировать код"}
           </button>
 
-          <button
-            onClick={() => setIssuedWinpass(null)}
-            className="mt-3 w-full rounded-xl border border-black/10 py-3 text-sm font-bold text-black/60 transition hover:bg-black/5"
-          >
+          <button onClick={() => setIssuedWinpass(null)} className="wc-auth-issuedbtn is-ghost">
             Войти в мессенджер
           </button>
-          <p className="mt-4 text-[11px] font-semibold text-black/35">
+          <p className="wc-auth-issuednote">
             После закрытия окна код можно посмотреть в Настройках профиля.
           </p>
         </div>
@@ -274,216 +263,162 @@ export default function Auth({ initialMode }: { initialMode?: "login" | "registe
   }
 
   return (
-    <div className="flex min-h-dvh bg-paper">
-      {/* ---- Брендовая панель ---- */}
-      <aside className="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-ink p-12 text-white lg:flex xl:w-1/2 xl:p-16">
-        <div className="dot-grid absolute inset-0 opacity-70" />
-        <div className="animate-drift absolute -right-40 -bottom-44 h-[520px] w-[520px] rounded-full bg-accent/50 blur-[150px]" />
-        <div
-          className="animate-drift absolute -top-32 -left-28 h-96 w-96 rounded-full bg-white/10 blur-[130px]"
-          style={{ animationDelay: "-7s" }}
-        />
-
-        <header className="relative flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-lg font-extrabold text-ink">
-            W
-          </div>
-          <span className="text-xl font-extrabold tracking-tight">WinChat</span>
-        </header>
-
-        <div className="relative">
-          <h1 className="max-w-xl text-[56px] leading-[1.02] font-extrabold tracking-[-0.035em] xl:text-[68px]">
-            Пишите.
-            <br />
-            Делитесь.
-            <br />
-            <span className="text-accent">В моменте.</span>
-          </h1>
-          <ul className="mt-12 space-y-4">
-            {FEATURES.map(({ icon: Icon, title, sub }) => (
-              <li key={title} className="flex items-center gap-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5">
-                  <Icon className="h-5 w-5 text-white/85" strokeWidth={1.8} />
-                </span>
-                <div>
-                  <p className="text-[15px] font-bold">{title}</p>
-                  <p className="text-[13px] font-medium text-white/45">{sub}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+    <div className="wc-auth">
+      <div className="wc-auth-card">
+        <div className="wc-auth-brand">
+          <span className="wc-auth-logo">
+            <img src="/logo.jpg" alt="WinChat" />
+          </span>
+          <span className="wc-auth-brandname">WinChat</span>
         </div>
 
-        <div aria-hidden="true" />
-      </aside>
-
-      {/* ---- Форма ---- */}
-      <main className="relative flex flex-1 items-center justify-center px-5 py-10">
-        <div className="dot-grid-dark absolute inset-0 opacity-40 lg:hidden" />
-        <div className="animate-slide-up relative w-full max-w-[400px]">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink text-lg font-extrabold text-white">
-              W
-            </div>
-            <span className="text-xl font-extrabold tracking-tight">WinChat</span>
-          </div>
-
-          <h2 className="text-[28px] font-extrabold tracking-tight">
-            {mode === "login" ? "С возвращением" : "Создать аккаунт"}
+        <div className="wc-auth-cardhead">
+          <h2>
+            {mode === "login" ? "Вход" : mode === "register" ? "Регистрация" : "WinPass"}
           </h2>
-          <p className="mt-1 text-sm font-medium text-black/45">
+          <p>
             {mode === "login"
-              ? "Войдите в свой аккаунт"
-              : "Никнейм, username и пароль"}
+              ? "Введите username и пароль"
+              : mode === "register"
+                ? "Придумайте никнейм, username и пароль"
+                : "Введите код восстановления"}
           </p>
+        </div>
 
-          {serverOk === "fail" && (
-            <div className="animate-fade-in mt-5 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[13px] leading-relaxed font-semibold text-amber-800">
-              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                Сервер не настроен: таблица <span className="font-mono">profiles</span> не найдена.
-                Выполните целиком <span className="font-mono">winchat_setup.sql</span> в SQL Editor
-                проекта Supabase — иначе регистрация не заработает.
-              </span>
+        <div className="wc-auth-switch" role="tablist" aria-label="Способ входа">
+          {MODE_TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={mode === id}
+              onClick={() => {
+                setMode(id);
+                setError(null);
+                setNotice(null);
+              }}
+              className={cn(mode === id && "is-active")}
+            >
+              <Icon strokeWidth={2.1} />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {serverOk === "fail" && (
+          <div className="wc-auth-alert is-warn is-server" style={{ marginTop: 14 }}>
+            <TriangleAlert />
+            <span>
+              Сервер не настроен: таблица <b>profiles</b> не найдена. Выполните целиком{" "}
+              <b>winchat_setup.sql</b> в SQL Editor проекта Supabase — иначе регистрация не
+              заработает.
+            </span>
+          </div>
+        )}
+
+        <form onSubmit={mode === "winpass" ? submitWinpass : submit} className="wc-auth-form">
+          {mode === "register" && (
+            <Field label="Никнейм">
+              <div className="wc-auth-field">
+                <User className="wc-auth-fieldicon" />
+                <input
+                  className={inputCls}
+                  placeholder="Как вас видят люди"
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  autoComplete="nickname"
+                />
+              </div>
+            </Field>
+          )}
+
+          {mode === "winpass" && (
+            <Field
+              label="WinPass"
+              hint="После входа по WinPass прежний пароль сбрасывается — новый задайте в Настройки → Безопасность."
+            >
+              <div className="wc-auth-field">
+                <KeyRound className="wc-auth-fieldicon" />
+                <input
+                  className={cn(inputCls, "is-mono")}
+                  placeholder="33b42-a1b2c3d4e5f6"
+                  value={wpInput}
+                  onChange={(e) => setWpInput(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+            </Field>
+          )}
+
+          {(mode === "login" || mode === "register") && (
+            <Field
+              label="Username"
+              hint={
+                mode === "register" ? "Английские строчные буквы, цифры, «_» и «.»" : undefined
+              }
+            >
+              <div className="wc-auth-field">
+                <AtSign className="wc-auth-fieldicon" />
+                <input
+                  className={cn(inputCls, "is-mono")}
+                  placeholder="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value.replace(/\s/g, ""))}
+                  autoComplete="username"
+                />
+              </div>
+            </Field>
+          )}
+
+          {(mode === "login" || mode === "register") && (
+            <Field label="Пароль">
+              <div className="wc-auth-field">
+                <Lock className="wc-auth-fieldicon" />
+                <input
+                  className={cn(inputCls, "has-action")}
+                  type={showPw ? "text" : "password"}
+                  placeholder="Минимум 6 символов"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((s) => !s)}
+                  className="wc-auth-eye"
+                  aria-label={showPw ? "Скрыть пароль" : "Показать пароль"}
+                >
+                  {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </Field>
+          )}
+
+          {error && (
+            <div className="wc-auth-alert is-error">
+              <CircleAlert />
+              <span>{error}</span>
+            </div>
+          )}
+          {notice && (
+            <div className="wc-auth-alert is-notice">
+              <ShieldCheck />
+              <span>{notice}</span>
             </div>
           )}
 
-          <div className="mt-7 flex rounded-xl bg-black/5 p-1">
-            {([
-              ["login", "Вход"],
-              ["register", "Регистрация"],
-              ["winpass", "По WinPass"],
-            ] as const).map(([m, label]) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setMode(m);
-                  setError(null);
-                  setNotice(null);
-                }}
-                className={cn(
-                  "flex-1 rounded-lg py-2 text-sm font-bold transition",
-                  mode === m
-                    ? "bg-ink text-white shadow-sm"
-                    : "text-black/45 hover:text-ink"
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <form onSubmit={mode === "winpass" ? submitWinpass : submit} className="mt-6 space-y-4">
-            {mode === "register" && (
-              <Field label="Никнейм">
-                <div className="relative">
-                  <User className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-black/35" />
-                  <input
-                    className={inputCls}
-                    placeholder="Как вас видят люди"
-                    value={nickname}
-                    onChange={(e) => setNickname(e.target.value)}
-                    autoComplete="nickname"
-                  />
-                </div>
-              </Field>
+          <button type="submit" disabled={loading} className="wc-auth-submit">
+            {loading ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <>
+                {mode === "login" ? "Войти" : mode === "register" ? "Создать аккаунт" : "Войти"}
+                <ArrowRight />
+              </>
             )}
-
-            {mode === "winpass" && (
-              <Field label="WinPass">
-                <div className="relative">
-                  <KeyRound className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-black/35" />
-                  <input
-                    className={cn(inputCls, "font-mono")}
-                    placeholder="33b42-a1b2c3d4e5f6"
-                    value={wpInput}
-                    onChange={(e) => setWpInput(e.target.value)}
-                    autoComplete="off"
-                  />
-                </div>
-                <p className="mt-1.5 text-xs font-medium text-black/40">
-                  Код восстановления, полученный при регистрации. Внимание: после входа по WinPass
-                  прежний пароль сбрасывается — новый задайте в Настройки → Безопасность.
-                </p>
-              </Field>
-            )}
-
-            {(mode === "login" || mode === "register") && (
-              <Field label="Username">
-                <div className="relative">
-                  <AtSign className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-black/35" />
-                  <input
-                    className={cn(inputCls, "font-mono")}
-                    placeholder="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value.replace(/\s/g, ""))}
-                    autoComplete="username"
-                  />
-                </div>
-                {mode === "register" && (
-                  <p className="mt-1.5 text-xs font-medium text-black/40">
-                    Английские строчные буквы, цифры, «_» и «.»
-                  </p>
-                )}
-              </Field>
-            )}
-
-            {(mode === "login" || mode === "register") && (
-              <Field label="Пароль">
-                <div className="relative">
-                  <Lock className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-black/35" />
-                  <input
-                    className={cn(inputCls, "pr-11")}
-                    type={showPw ? "text" : "password"}
-                    placeholder="Минимум 6 символов"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete={mode === "login" ? "current-password" : "new-password"}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPw((s) => !s)}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 rounded-lg p-1.5 text-black/35 transition hover:bg-black/5 hover:text-ink"
-                    aria-label={showPw ? "Скрыть пароль" : "Показать пароль"}
-                  >
-                    {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </Field>
-            )}
-
-            {error && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-red-500/20 bg-red-500/8 px-4 py-3 text-sm font-semibold text-red-600 animate-fade-in">
-                <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-            {notice && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-accent/25 bg-accent-soft px-4 py-3 text-sm font-semibold text-accent animate-fade-in">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{notice}</span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="group flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-3.5 text-[15px] font-bold text-white transition hover:bg-black active:scale-[0.99] disabled:opacity-60"
-            >
-              {loading ? (
-                <Loader2 className="h-4.5 w-4.5 animate-spin" />
-              ) : (
-                <>
-                  {mode === "login" ? "Войти" : mode === "register" ? "Создать аккаунт" : "Войти по WinPass"}
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </>
-              )}
-            </button>
-          </form>
-
-        </div>
-      </main>
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   supabase,
   type ChatItem,
@@ -20,6 +20,8 @@ import { cn } from "../utils/cn";
 import { loadSavedNotes, SAVED_CHAT_ID } from "../lib/savedNotes";
 import { isPhoneDevice } from "../lib/oobe";
 import type { DeviceAccount } from "../lib/accounts";
+import { callLogPreview, parseCallContent } from "../lib/callMessages";
+import { requestNotifyPermission, showMessageNotificationIfHidden } from "../lib/notify";
 
 /** «Избранное» всегда закреплено сверху, остальные — по времени. */
 const bySavedThenDate = (a: ChatItem, b: ChatItem) =>
@@ -71,7 +73,7 @@ interface Props {
   /** Выйти из WinChat You в обычный интерфейс. */
   onExitYou?: () => void;
   /** Смена аккаунта на этом устройстве (Настройки → Безопасность → Сменить аккаунт). */
-  onSwitchAccount?: (account: DeviceAccount) => void | Promise<unknown>;
+  onSwitchAccount?: (account: DeviceAccount) => boolean | void | Promise<boolean | void>;
   /** Открыть настройки по адресу /themes/you/settings. */
   onOpenYouSettings?: () => void;
   /** Настройки закрыли — вернуть адрес на /themes/you/chat. */
@@ -143,6 +145,16 @@ export default function Messenger({
   const [adminOpen, setAdminOpen] = useState(false);
   const [termOpen, setTermOpen] = useState(false);
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  const chatsRef = useRef<ChatItem[]>([]);
+
+  useEffect(() => {
+    chatsRef.current = chats;
+  }, [chats]);
+
+  /* Разрешение на уведомления: на Android — нативное, в браузере — Push API. */
+  useEffect(() => {
+    void requestNotifyPermission();
+  }, [me.id]);
 
   /* ---------- высота под мобильную клавиатуру ---------- */
   useEffect(() => {
@@ -288,7 +300,36 @@ export default function Messenger({
           table: "messages",
           filter: `chat_id=in.(${chatIdsKey})`,
         },
-        (payload) => applyIncoming(payload.new as Message)
+        (payload) => {
+          const m = payload.new as Message;
+          applyIncoming(m);
+          if (m.sender_id === me.id) return;
+
+          const chat = chatsRef.current.find((c) => c.id === m.chat_id);
+          const sender = chat?.members.find((p) => p.id === m.sender_id) ?? chat?.other ?? null;
+          const senderName = sender?.nickname || "Собеседник";
+          const chatTitle = chat?.isGroup ? chat.title : "";
+          const call = parseCallContent(m.content);
+          const preview = call
+            ? callLogPreview(call, false)
+            : m.sticker_url
+              ? "Стикер"
+              : m.audio_url
+                ? "Голосовое сообщение"
+                : m.video_url
+                  ? "Видео"
+                  : m.image_url
+                    ? "Фото"
+                    : m.content || "Новое сообщение";
+
+          showMessageNotificationIfHidden({
+            title: chatTitle ? `${chatTitle} · ${senderName}` : senderName,
+            body: preview,
+            tag: `chat-${m.chat_id}`,
+            url: "/chats",
+            chatId: m.chat_id,
+          });
+        }
       )
       .on(
         "postgres_changes",

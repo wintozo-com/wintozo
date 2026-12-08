@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         // Локальный плагин OTA (скачивание APK + системный установщик).
         registerPlugin(WinChatOtaPlugin.class);
         registerPlugin(WinChatStoragePlugin.class);
+        registerPlugin(WinChatNotifyPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Сразу создаём DCIM/WinChat/Photos, DCIM/WinChat/Video

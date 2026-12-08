@@ -23,8 +23,10 @@ import {
 import { getAnimationId } from "./lib/animations";
 import { initSecureAccountStore, rememberAccount } from "./lib/secureAccountStore";
 import {
+  loadDeviceAccounts,
   rememberDeviceAccount,
   syncDeviceAccounts,
+  updateDeviceAccountSession,
   type DeviceAccount,
 } from "./lib/accounts";
 import {
@@ -58,6 +60,7 @@ import {
   saveBootStyle,
 } from "./lib/bootAnimation";
 import Messenger from "./components/Messenger";
+import SettingsModal from "./components/SettingsModal";
 import LegacyScreen from "./components/LegacyScreen";
 import YouLocked from "./components/YouLocked";
 import OobeUpdate10 from "./components/winchat/system/oobe/OobeUpdate10";
@@ -105,6 +108,40 @@ function useRoute(): string {
 }
 
 export { navigate } from "./lib/router";
+
+/* __WC_SETTINGS_PREVIEW__ — временный стенд для визуальной проверки настроек. */
+function SettingsPreview() {
+  const qs = new URLSearchParams(window.location.search);
+  const tab = (qs.get("tab") || "profile") as "profile" | "customization" | "security" | "winpro" | "update";
+  const phone = qs.get("phone") === "1";
+  const you = qs.get("you") === "1";
+  const [me, setMe] = useState<Profile>({
+    id: "preview-user",
+    username: "alexander",
+    nickname: "Александр",
+    avatar_url: null,
+    bio: "Люблю чистые интерфейсы и быстрые сообщения.",
+    verify_status: "full",
+    verified: true,
+    winpass: "33b42-a1b2c3d4e5f6",
+    winpro_until:
+      qs.get("pro") === "0" ? null : new Date(Date.now() + 86400000 * 24).toISOString(),
+    badges: "1",
+    created_at: new Date().toISOString(),
+  });
+  return (
+    <SettingsModal
+      me={me}
+      onClose={() => undefined}
+      onSaved={setMe}
+      onLogout={() => undefined}
+      initialTab={tab}
+      youMode={you}
+      phoneMode={phone}
+      onSwitchAccount={() => undefined}
+    />
+  );
+}
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -358,32 +395,57 @@ export default function App() {
 
   /* ---------- Аккаунты на этом устройстве: список + users.json ---------- */
   useEffect(() => {
-    const { data } = onAnyAuthStateChange((_event, session) => {
-      if (session?.user) {
-        const account = rememberDeviceAccount(session.user);
-        void syncDeviceAccounts(account);
-      }
+    // При запуске подтягиваем список из /sdcard/WinChat/data/accounts/users.json
+    // (на ПК нативного файла нет — остаётся localStorage).
+    void loadDeviceAccounts();
+
+    const { data } = onAnyAuthStateChange((event, session) => {
+      if (!session?.user) return;
+      updateDeviceAccountSession(session);
+      const account = rememberDeviceAccount(session.user, session);
+      // Не пишем файл на каждый TOKEN_REFRESHED — достаточно обновить токены
+      // в localStorage, а на диск сохраняем при входе/смене аккаунта.
+      if (event !== "TOKEN_REFRESHED") void syncDeviceAccounts(account);
     });
     return () => data.subscription.unsubscribe();
   }, []);
 
   /* ---------- Смена аккаунта на этом устройстве ---------- */
   const switchToAccount = async (account: DeviceAccount): Promise<boolean> => {
-    try {
-      await supabase.auth.signOut();
-    } catch {
-      /* no-op */
+    // 1) Самый быстрый и надёжный путь — восстановить сохранённую сессию.
+    if (account.access_token && account.refresh_token) {
+      try {
+        const { error } = await supabase.auth.setSession({
+          access_token: account.access_token,
+          refresh_token: account.refresh_token,
+        });
+        if (!error) return true;
+      } catch {
+        /* пробуем другие способы */
+      }
     }
-    try {
-      if (account.winpass) {
+
+    // 2) Вход по WinPass (если сессия истекла / не сохранилась).
+    if (account.winpass) {
+      try {
         await loginByWinpass(account.winpass);
         return true;
+      } catch {
+        /* пробуем пароль */
       }
-      const res = await loginAccount(account.username, account.password || "");
-      return !!res.ok;
-    } catch {
-      return false;
     }
+
+    // 3) Обычный вход по паролю.
+    if (account.password) {
+      try {
+        const res = await loginAccount(account.username, account.password);
+        return !!res.ok;
+      } catch {
+        return false;
+      }
+    }
+
+    return false;
   };
 
   /* Проверка серверной версии при запуске (ивент «Память о Wintozo») */
@@ -691,6 +753,9 @@ export default function App() {
       />
     );
   }
+
+  /* __WC_SETTINGS_PREVIEW__ */
+  if (path === "/__preview/settings") return <SettingsPreview />;
 
   /* ---------- Маршруты старого интерфейса ---------- */
   if (path.startsWith(LEGACY_PREFIX)) {

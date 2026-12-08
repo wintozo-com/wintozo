@@ -1,16 +1,29 @@
 @import "tailwindcss";
 
+/* Основной шрифт WinChat — TikTok Sans (variable: opsz, slnt, wdth, wght). */
 @font-face {
-  font-family: "WinChat Sans";
-  src: url("./components/fonts/winchat_font.ttf") format("truetype");
+  font-family: "TikTok Sans";
+  src: url("./components/fonts/TikTok_sans/TikTokSans-VariableFont_opsz,slnt,wdth,wght.ttf")
+    format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-stretch: 75% 125%;
+  font-display: swap;
+}
+
+/* Шрифт темы WinChat You — Google Sans (variable: GRAD, opsz, wght). */
+@font-face {
+  font-family: "Google Sans WinChat";
+  src: url("./components/fonts/Pixel_sans_gogole_winchat/GoogleSans-VariableFont_GRAD,opsz,wght.ttf")
+    format("truetype");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 
 @theme {
-  --font-sans: "WinChat Sans", "Roboto", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-app: "WinChat Sans", "Roboto", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "TikTok Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-app: "TikTok Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
 
   --color-ink: #101214;
@@ -37,6 +50,10 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  font-weight: 413;
+  font-style: normal;
+  font-variation-settings: "slnt" -2, "wdth" 109.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overscroll-behavior: none;
@@ -133,6 +150,10 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  font-weight: 413;
+  font-style: normal;
+  font-variation-settings: "slnt" -2, "wdth" 109.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overscroll-behavior: none;
@@ -1102,20 +1123,30 @@ body {
   border-color: color-mix(in srgb, var(--you-outline-variant) 72%, transparent);
 }
 
-/* ---------- Шрифт Material You: Libre Franklin ---------- */
-.theme-you body,
-.theme-you input,
-.theme-you textarea,
-.theme-you select,
-.theme-you button {
-  font-family: "WinChat Sans", "Libre Franklin", Roboto, ui-sans-serif, system-ui, sans-serif;
-}
-.theme-you .font-mono,
-.theme-you code {
-  font-family: var(--font-mono);
+/* ---------- Шрифт Material You: Google Sans WinChat ----------
+   В режиме You весь текст — только Google Sans, включая элементы с
+   утилитами font-app / font-sans / font-mono. */
+.theme-you,
+.theme-you *,
+.theme-you *::before,
+.theme-you *::after {
+  font-family: "Google Sans WinChat", ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
 }
 .theme-you {
   font-feature-settings: "ss01" on;
+}
+
+/* Heading 1 в WinChat You: 28px, наклон 0, optical size auto, вес 483. */
+.theme-you h1,
+.theme-you .you-heading-1 {
+  font-family: "Google Sans WinChat", ui-sans-serif, system-ui, sans-serif;
+  font-size: 28px;
+  font-style: normal;
+  font-optical-sizing: auto;
+  font-weight: 483;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 /* ---------- Живые анимации Material You ---------- */
@@ -1945,7 +1976,7 @@ body {
 .theme-glass textarea,
 .theme-glass select,
 .theme-glass button {
-  font-family: "Nunito", "Libre Franklin", Roboto, ui-sans-serif, system-ui, sans-serif;
+  font-family: "TikTok Sans", ui-sans-serif, system-ui, sans-serif;
 }
 .theme-glass .font-mono,
 .theme-glass code {
@@ -2414,13 +2445,13 @@ body {
    OOBE — приветственные экраны (обновление 5.0.0 / установка)
    ============================================================ */
 
-/* Шрифт OOBE — стеклянная Nunito (как в WinChat Glass) */
+/* Шрифт OOBE — TikTok Sans (как в WinChat Glass) */
 .oobe-font,
 .oobe-font input,
 .oobe-font button,
 .oobe-font textarea,
 .oobe-font select {
-  font-family: "Nunito", "Libre Franklin", Roboto, ui-sans-serif, system-ui, sans-serif;
+  font-family: "TikTok Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
 @keyframes oobe-rise {

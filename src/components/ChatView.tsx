@@ -14,6 +14,10 @@ import {
   Mic,
   Pencil,
   Phone,
+  PhoneIncoming,
+  PhoneMissed,
+  PhoneOff,
+  PhoneOutgoing,
   Plus,
   Star,
   Sticker,
@@ -36,7 +40,7 @@ import { dateLabel, formatDuration, formatTime, isCircleVideoUrl, sameDay, uuid 
 import { filesUpload } from "../lib/blobStorage";
 import { compressVideo } from "../lib/videoCompress";
 import { loadSavedNotes, notifySavedNotesChanged, persistSavedNotes } from "../lib/savedNotes";
-import { showMessageNotificationIfHidden } from "../lib/notify";
+import { callLogView, parseCallContent } from "../lib/callMessages";
 import { useCalls } from "../hooks/useCalls";
 import { downloadMedia } from "../lib/mediaDownload";
 import CallOverlay from "./CallOverlay";
@@ -144,7 +148,7 @@ export default function ChatView({
   const canPost = canPostInChat(chat, me);
 
   /* ---------- звонки ---------- */
-  const calls = useCalls(chat, me);
+  const calls = useCalls(me);
   const callPeer: Profile | null =
     calls.status === "incoming" && calls.incoming ? calls.incoming.from : chat.other;
 
@@ -215,20 +219,6 @@ export default function ChatView({
           setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
           setTypingName(null);
           onActivity(m);
-
-          const sender = memberById.get(m.sender_id) ?? chat.other ?? null;
-          const senderName = sender?.nickname || "Собеседник";
-          const chatTitle = chat.isGroup ? chat.title : "";
-          const preview = m.sticker_url ? "Стикер" : m.audio_url ? "Голосовое" : m.video_url ? "Видео" : m.image_url ? "Фото" : "";
-          const body = m.content || preview || "Новое сообщение";
-
-          showMessageNotificationIfHidden({
-            title: chatTitle ? `${chatTitle} · ${senderName}` : senderName,
-            body,
-            tag: `chat-${chatId}`,
-            url: `/chats`,
-            chatId,
-          });
         }
       )
       .on(
@@ -788,6 +778,47 @@ export default function ChatView({
       );
     }
 
+    const callEntry = parseCallContent(m.content);
+    if (callEntry) {
+      const view = callLogView(callEntry, own);
+      const CallIcon =
+        view.icon === "missed"
+          ? PhoneMissed
+          : view.icon === "out"
+            ? PhoneOutgoing
+            : view.icon === "in"
+              ? PhoneIncoming
+              : view.icon === "off"
+                ? PhoneOff
+                : Phone;
+      rows.push(
+        <div key={m.id} className="my-3 flex justify-center">
+          <div
+            className={cn(
+              "flex max-w-[92%] items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] font-semibold",
+              youMode ? "you-date-chip" : "bg-black/5 text-black/55",
+              view.icon === "missed" && !youMode && "bg-red-500/10 text-red-600"
+            )}
+          >
+            <CallIcon className="h-4 w-4 shrink-0" strokeWidth={2.1} />
+            <span className="truncate">{view.title}</span>
+            {view.kind === "video" && (
+              <Video className="h-3.5 w-3.5 shrink-0 opacity-50" strokeWidth={2} />
+            )}
+            {view.duration > 0 && (
+              <span className="shrink-0 font-mono text-[11px] opacity-70">
+                {formatDuration(view.duration)}
+              </span>
+            )}
+            <span className="shrink-0 font-mono text-[10px] opacity-50">
+              {formatTime(m.created_at)}
+            </span>
+          </div>
+        </div>
+      );
+      return;
+    }
+
     rows.push(
       <div
         key={m.id}
@@ -1254,7 +1285,7 @@ export default function ChatView({
       {/* Ввод */}
       <footer
         className={cn(
-          "px-3 py-2.5 backdrop-blur sm:px-8",
+          "px-2 py-2.5 backdrop-blur sm:px-8",
           youMode
             ? "you-bottombar rounded-t-[28px] border-t"
             : "border-t border-black/8 bg-white/70"
@@ -1354,10 +1385,10 @@ export default function ChatView({
               </button>
             </div>
           ) : (
-            <div className="flex min-w-0 items-end gap-2">
+            <div className="flex min-w-0 items-end gap-1 sm:gap-2">
               <div
                 className={cn(
-                  "flex min-w-0 flex-1 items-end gap-1 px-2 py-1.5 transition",
+                  "flex min-w-0 flex-1 items-end gap-0.5 px-1 py-1 transition sm:gap-1 sm:px-2 sm:py-1.5",
                   youMode
                     ? "you-composer"
                     : "rounded-[22px] border border-black/10 bg-white shadow-sm focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent/10"
@@ -1367,7 +1398,7 @@ export default function ChatView({
                   onClick={() => fileRef.current?.click()}
                   disabled={uploading || compressing || sending}
                   className={cn(
-                    "rounded-full p-2.5 transition disabled:opacity-50",
+                    "shrink-0 rounded-full p-1.5 transition disabled:opacity-50 sm:p-2.5",
                     youMode
                       ? "text-[var(--you-on-surface-variant)] hover:text-[var(--you-primary)]"
                       : "text-black/40 hover:bg-black/5 hover:text-accent"
@@ -1376,16 +1407,16 @@ export default function ChatView({
                   title="Фото или видео"
                 >
                   {uploading || compressing ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
+                    <Loader2 className="h-4.5 w-4.5 animate-spin sm:h-5 sm:w-5" />
                   ) : (
-                    <ImagePlus className="h-5 w-5" strokeWidth={1.8} />
+                    <ImagePlus className="h-4.5 w-4.5 sm:h-5 sm:w-5" strokeWidth={1.8} />
                   )}
                 </button>
                 <button
                   onClick={() => setStickerPickerOpen(true)}
                   disabled={compressing || sending}
                   className={cn(
-                    "rounded-full p-2.5 transition disabled:opacity-50",
+                    "shrink-0 rounded-full p-1.5 transition disabled:opacity-50 sm:p-2.5",
                     youMode
                       ? "text-[var(--you-on-surface-variant)] hover:text-[var(--you-primary)]"
                       : "text-black/40 hover:bg-black/5 hover:text-accent"
@@ -1393,7 +1424,7 @@ export default function ChatView({
                   aria-label="Открыть меню стикеров"
                   title="Стикеры"
                 >
-                  <Sticker className="h-5 w-5" strokeWidth={1.8} />
+                  <Sticker className="h-4.5 w-4.5 sm:h-5 sm:w-5" strokeWidth={1.8} />
                 </button>
                 <textarea
                   ref={textRef}
@@ -1429,7 +1460,7 @@ export default function ChatView({
                   }}
                   placeholder={chat.isSaved ? "Заметка" : "Сообщение"}
                   className={cn(
-                    "max-h-32 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-[15px] font-medium outline-none",
+                    "max-h-32 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-[14.5px] font-medium outline-none sm:px-2 sm:text-[15px]",
                     youMode
                       ? "placeholder:text-[var(--you-on-surface-variant)]"
                       : "placeholder:text-black/30"
@@ -1456,7 +1487,7 @@ export default function ChatView({
                   onClick={() => send()}
                   disabled={sending || compressing}
                   className={cn(
-                    "flex h-10 w-10 shrink-0 items-center justify-center transition active:scale-95 disabled:opacity-25 sm:h-11 sm:w-11",
+                    "flex h-9 w-9 shrink-0 items-center justify-center transition active:scale-95 disabled:opacity-25 sm:h-11 sm:w-11",
                     youMode ? "you-fab" : "rounded-full bg-ink text-white hover:bg-black"
                   )}
                   aria-label="Отправить сообщение"
@@ -1473,7 +1504,7 @@ export default function ChatView({
                     onClick={startVideoRecording}
                     disabled={sending || compressing}
                     className={cn(
-                      "flex h-10 w-10 shrink-0 items-center justify-center transition active:scale-95 disabled:opacity-40 sm:h-11 sm:w-11",
+                      "hidden h-9 w-9 shrink-0 items-center justify-center transition active:scale-95 disabled:opacity-40 min-[380px]:flex sm:h-11 sm:w-11",
                       youMode
                         ? "you-fab-tonal"
                         : "rounded-full bg-purple-500 text-white hover:bg-purple-600"
@@ -1481,22 +1512,22 @@ export default function ChatView({
                     aria-label="Записать видеокружок"
                     title="Видеокружок"
                   >
-                    <Video className="h-5 w-5" strokeWidth={1.9} />
+                    <Video className="h-4.5 w-4.5 sm:h-5 sm:w-5" strokeWidth={1.9} />
                   </button>
                   <button
                     onClick={startRecording}
                     disabled={sending || compressing}
                     className={cn(
-                      "flex h-10 w-10 shrink-0 items-center justify-center transition active:scale-95 disabled:opacity-40 sm:h-11 sm:w-11",
+                      "flex h-9 w-9 shrink-0 items-center justify-center transition active:scale-95 disabled:opacity-40 sm:h-11 sm:w-11",
                       youMode ? "you-fab" : "rounded-full bg-ink text-white hover:bg-black"
                     )}
                     aria-label="Записать голосовое сообщение"
                     title="Голосовое сообщение"
                   >
                     {sending ? (
-                      <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Mic className="h-5 w-5" strokeWidth={1.9} />
+                      <Mic className="h-4.5 w-4.5 sm:h-5 sm:w-5" strokeWidth={1.9} />
                     )}
                   </button>
                 </>

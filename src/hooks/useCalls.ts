@@ -7,6 +7,7 @@ import { pushCallLog } from "../lib/callLogs";
 import { getSelectedAudioInput } from "../lib/audioDevices";
 import { getIceServers } from "../lib/iceServers";
 import { CordyRelay, type RelayPacket } from "../lib/cordyRelay";
+import { encodeCallContent, type CallLogStatus } from "../lib/callMessages";
 
 /** Вид звонка: голосовой или с камерой. */
 export type CallKind = "voice" | "video";
@@ -51,7 +52,7 @@ export interface CallSignal {
 }
 
 /** Длительность «дозвона» до автоотмены/автоотка. */
-const CALL_TIMEOUT_MS = 60_000;
+const CALL_TIMEOUT_MS = 43_000;
 
 /** Подсказка для мобильного Chrome при открытии сайта по http://192.168.x.x. */
 const INSECURE_CALL_HINT =
@@ -271,6 +272,9 @@ export function useCalls(me: Profile | null) {
   const [status, setStatusState] = useState<CallStatus>("idle");
   const statusRef = useRef<CallStatus>("idle");
   const setStatus = useCallback((s: CallStatus) => {
+    if (s === "active" && statusRef.current !== "active") {
+      connectedAtRef.current = Date.now();
+    }
     statusRef.current = s;
     setStatusState(s);
     callLog(`status: ${s}`);
@@ -336,6 +340,12 @@ export function useCalls(me: Profile | null) {
   const relayRef = useRef<CordyRelay | null>(null);
   const relayStartedRef = useRef(false);
   const zeroRtpTicksRef = useRef(0);
+  /** Когда звонок реально соединился — для длительности в журнале чата. */
+  const connectedAtRef = useRef<number | null>(null);
+  /** Один звонок = одна запись в чате (защита от дублей). */
+  const callLogWrittenRef = useRef<Set<string>>(new Set());
+  /** Оффер реально ушёл собеседнику — только тогда пишем запись в чат. */
+  const offerSentRef = useRef(false);
 
   const meRef = useRef<Profile | null>(me);
   meRef.current = me;
@@ -348,6 +358,37 @@ export function useCalls(me: Profile | null) {
     chatIdRef.current = chat.id;
     peerIdRef.current = chat.other?.id ?? "";
     setActiveChat(chat);
+  }, []);
+
+  /**
+   * Записать событие звонка в чат. Пишет только инициатор — так у обоих
+   * участников появляется ровно одна запись (собеседник видит её как входящую).
+   */
+  const writeCallLog = useCallback((outcome: CallLogStatus) => {
+    if (roleRef.current !== "caller" || !offerSentRef.current) return;
+    const callId = callIdRef.current;
+    const chatId = chatIdRef.current;
+    const meId = meRef.current?.id;
+    if (!callId || !chatId || !meId) return;
+    if (callLogWrittenRef.current.has(callId)) return;
+    callLogWrittenRef.current.add(callId);
+
+    const duration = connectedAtRef.current
+      ? Math.max(0, Math.round((Date.now() - connectedAtRef.current) / 1000))
+      : 0;
+    const content = encodeCallContent({
+      dir: "out",
+      kind: kindRef.current,
+      status: outcome,
+      duration,
+    });
+    callLog(`call log: ${outcome}, ${duration}s`, "debug");
+    void supabase
+      .from("messages")
+      .insert({ chat_id: chatId, sender_id: meId, content })
+      .then(({ error }) => {
+        if (error) callLog(`call log insert failed: ${error.message}`, "warn");
+      });
   }, []);
 
   /** Завершить медиа/сигнализацию текущей сессии. */
@@ -370,6 +411,8 @@ export function useCalls(me: Profile | null) {
     relayRef.current = null;
     relayStartedRef.current = false;
     zeroRtpTicksRef.current = 0;
+    connectedAtRef.current = null;
+    offerSentRef.current = false;
     setStatus("idle");
     setElapsed(0);
     setIceState("");
@@ -630,6 +673,17 @@ export function useCalls(me: Profile | null) {
           `call end received: callId=${sig.callId} reason=${sig.reason ?? "none"} status=${statusRef.current} from=${sig.from} device=${sig.deviceId ?? "none"}`,
           "warn"
         );
+        // Запись в чат делает инициатор: у собеседника она появится как входящая.
+        const wasActive = statusRef.current === "active";
+        writeCallLog(
+          wasActive
+            ? "completed"
+            : sig.reason === "decline"
+              ? "declined"
+              : sig.reason === "timeout"
+                ? "missed"
+                : "cancelled"
+        );
         cleanup();
         setIncoming(null);
       }
@@ -727,7 +781,7 @@ export function useCalls(me: Profile | null) {
       mainBroadcastRef.current = null;
       mainBroadcastReadyRef.current = false;
     };
-  }, [me?.id, cleanup, rememberChat, setIncoming, setKind, setRole, setStatus, startRelay]);
+  }, [me?.id, cleanup, rememberChat, setIncoming, setKind, setRole, setStatus, startRelay, writeCallLog]);
 
   /* ---------- уборка старых сигналов звонков ---------- */
   useEffect(() => {
@@ -756,10 +810,25 @@ export function useCalls(me: Profile | null) {
       }, CALL_TIMEOUT_MS);
     }
     if (status === "outgoing") {
-      later(() => cleanup(), CALL_TIMEOUT_MS);
+      later(() => {
+        writeCallLog("missed");
+        // Сообщаем собеседнику, что дозвон не удался, иначе он будет звонить
+        // до собственного таймаута.
+        sendSignal({
+          type: "call_end",
+          callId: callIdRef.current ?? "",
+          from: meRef.current?.id ?? "",
+          to: peerIdRef.current,
+          chatId: chatIdRef.current ?? undefined,
+          kind: kindRef.current,
+          reason: "timeout",
+        });
+        cleanup();
+        setIncoming(null);
+      }, CALL_TIMEOUT_MS);
     }
     return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [status, cleanup, sendSignal, setIncoming]);
+  }, [status, cleanup, sendSignal, setIncoming, writeCallLog]);
 
   /* ---------- таймер длительности звонка ---------- */
   useEffect(() => {
@@ -877,6 +946,7 @@ export function useCalls(me: Profile | null) {
       rememberChat(chat);
       const callId = uuid();
       callIdRef.current = callId;
+      offerSentRef.current = false;
       kindRef.current = k;
       setKind(k);
       setRole("caller");
@@ -954,6 +1024,7 @@ export function useCalls(me: Profile | null) {
           kind: k,
           sdp: offer.sdp ?? "",
         });
+        offerSentRef.current = true;
       } catch (e) {
         callLog(
           `start failed: ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`,
@@ -1137,6 +1208,7 @@ export function useCalls(me: Profile | null) {
   /** Завершить/отменить звонок (вызов, отмена, сброс). */
   const endCall = useCallback(() => {
     if (statusRef.current === "idle") return;
+    writeCallLog(statusRef.current === "active" ? "completed" : "cancelled");
     sendSignal({
       type: "call_end",
       callId: callIdRef.current ?? "",
@@ -1148,7 +1220,7 @@ export function useCalls(me: Profile | null) {
     });
     cleanup();
     setIncoming(null);
-  }, [cleanup, sendSignal, setIncoming]);
+  }, [cleanup, sendSignal, setIncoming, writeCallLog]);
 
   const toggleMute = useCallback(() => {
     const next = !muted;

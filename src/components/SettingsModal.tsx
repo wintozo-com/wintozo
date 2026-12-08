@@ -1,5 +1,26 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, Camera, Check, CircleAlert, Download, History, Loader2, Lock, LogOut, Palette, RefreshCw, Rocket, ShieldCheck, Sparkles, User, X } from "lucide-react";
+import {
+  Bell,
+  Camera,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  Copy,
+  Download,
+  History,
+  KeyRound,
+  Loader2,
+  Lock,
+  LogOut,
+  Palette,
+  RefreshCw,
+  Rocket,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  User,
+  X,
+} from "lucide-react";
 import { isVerified, supabase, type Profile, type VerifyLevel } from "../lib/supabase";
 import { filesUpload } from "../lib/blobStorage";
 import { badgeCodes, BADGE_IMAGES, BADGE_LABELS } from "../lib/badges";
@@ -28,6 +49,7 @@ import { APP_VERSION, DOWNLOAD_URL, fetchLatestVersion, isVersionNewer } from ".
 import { initPush, savePushSubscription, subscribeWebPush, unsubscribeWebPush, getPlatform } from "../lib/push";
 import { getDeviceAccounts, loadDeviceAccounts, type DeviceAccount } from "../lib/accounts";
 import "./settings-winchat10.css";
+import "./settings-glass.css";
 
 interface Props {
   me: Profile;
@@ -41,7 +63,7 @@ interface Props {
   /** Полноэкранные Android-настройки: крупные элементы и нижняя навигация. */
   phoneMode?: boolean;
   /** Смена аккаунта на этом устройстве (переключение сессии). */
-  onSwitchAccount?: (account: DeviceAccount) => void | Promise<unknown>;
+  onSwitchAccount?: (account: DeviceAccount) => boolean | void | Promise<boolean | void>;
 }
 
 type Tab = "profile" | "customization" | "security" | "winpro" | "update";
@@ -73,6 +95,8 @@ export default function SettingsModal({
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [wpCopied, setWpCopied] = useState(false);
+  const [wpRevealed, setWpRevealed] = useState(false);
+  const [wpConfirm, setWpConfirm] = useState<0 | 1 | 2>(0);
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
 
   /* --- Смена пароля --- */
@@ -103,6 +127,7 @@ export default function SettingsModal({
   const [accounts, setAccounts] = useState<DeviceAccount[]>([]);
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,15 +149,17 @@ export default function SettingsModal({
 
   /* --- Список аккаунтов, сохранённых на этом устройстве --- */
   useEffect(() => {
-    if (!accountPickerOpen) return;
     let alive = true;
+    // На ПК нативного файла нет (loadDeviceAccounts вернёт null) —
+    // список берём из localStorage, не затирая его пустым массивом.
     void loadDeviceAccounts().then((list) => {
-      if (alive) setAccounts(list ?? []);
+      if (!alive || !list) return;
+      setAccounts(list);
     });
     return () => {
       alive = false;
     };
-  }, [accountPickerOpen]);
+  }, []);
 
   /* --- Палитра --- */
   const [currentId, setCurrentId] = useState<string>(
@@ -143,10 +170,18 @@ export default function SettingsModal({
   const [youShape, setYouShape] = useState<YouShape>(() => getYouShape());
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      /* Сначала закрываем подтверждение WinPass, чтобы случайно не выйти из настроек. */
+      if (wpConfirm > 0) {
+        setWpConfirm(0);
+        return;
+      }
+      onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, wpConfirm]);
 
   /* Анимация получения WinPro — один раз на каждый срок подписки */
   useEffect(() => {
@@ -239,26 +274,39 @@ export default function SettingsModal({
   /* --- Выбор аккаунта: открыть список / переключить --- */
   const openAccountPicker = () => {
     setAccounts(getDeviceAccounts());
+    setSwitchError(null);
     setAccountPickerOpen(true);
+    // Если на Android есть users.json — подтянем его и обновим список.
+    void loadDeviceAccounts().then((list) => {
+      if (list) setAccounts(list);
+    });
   };
 
   const handleSwitchAccount = async (account: DeviceAccount) => {
     if (!onSwitchAccount) return;
+    setSwitchError(null);
     setSwitchingAccountId(account.id);
     try {
-      await onSwitchAccount(account);
+      const result = await onSwitchAccount(account);
+      if (result === false) {
+        setSwitchError("Не удалось войти в этот аккаунт. Войдите в него вручную один раз.");
+        return;
+      }
+      setAccountPickerOpen(false);
+      onClose();
+    } catch {
+      setSwitchError("Не удалось переключить аккаунт. Проверьте интернет и попробуйте ещё раз.");
     } finally {
       setSwitchingAccountId(null);
-      setAccountPickerOpen(false);
     }
   };
 
-  const tabs: { id: Tab; label: string; icon: typeof User }[] = [
-    { id: "profile", label: "Профиль", icon: User },
-    { id: "customization", label: "Кастомизация", icon: Palette },
-    { id: "security", label: "Безопасность", icon: ShieldCheck },
-    { id: "winpro", label: "WinPro", icon: Sparkles },
-    { id: "update", label: "Обновление", icon: Download },
+  const tabs: { id: Tab; label: string; short: string; icon: typeof User }[] = [
+    { id: "profile", label: "Профиль", short: "Профиль", icon: User },
+    { id: "customization", label: "Кастомизация", short: "Темы", icon: Palette },
+    { id: "security", label: "Безопасность", short: "Защита", icon: ShieldCheck },
+    { id: "winpro", label: "WinPro", short: "WinPro", icon: Sparkles },
+    { id: "update", label: "Обновление", short: "Версия", icon: Download },
   ];
 
   /* --- Проверка обновлений из настроек --- */
@@ -299,80 +347,57 @@ export default function SettingsModal({
     }
   };
 
-  const showTab = (t: Tab) => (activeTab === t ? "animate-fade-in" : "hidden");
-  const you = youMode || currentId === YOU_THEME_ID;
+  /* Настройки в стиле You — только если реально открыт You-темы/маршрут.
+     На Glass-маршруте themedMode тоже равен true, поэтому одного youMode мало. */
+  const onYouRoute =
+    typeof window !== "undefined" && window.location.pathname.startsWith("/themes/you");
+  const you = currentId === YOU_THEME_ID || (youMode && onYouRoute);
   const phone = phoneMode;
   const myBadges = badgeCodes(me);
+  const activeMeta = tabs.find((t) => t.id === activeTab) ?? tabs[0];
+
+  const openTab = (t: Tab) => {
+    setActiveTab(t);
+    if (t !== "security") {
+      setWpRevealed(false);
+      setWpConfirm(0);
+    }
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
 
   return (
-    <div
-      className={cn(
-        "font-app fixed inset-0 z-50 flex justify-center",
-        phone ? "items-stretch p-0" : "items-end sm:items-center sm:p-4"
-      )}
-    >
+    <div className={cn("wc-set-root", you && "is-you")}>
       <button
         aria-label="Закрыть"
         onClick={onClose}
-        className="animate-fade-in absolute inset-0 bg-ink/40 backdrop-blur-[3px]"
+        className="wc-set-scrim"
       />
-      <div
-        className={cn(
-          "animate-scale-in relative flex w-full flex-col overflow-hidden shadow-2xl",
-          phone
-            ? "h-[100dvh] max-h-none max-w-none sm:h-[100dvh]"
-            : "max-h-[92dvh] max-w-md sm:max-h-[90dvh]",
-          you
-            ? "you-gate-card rounded-t-[28px] sm:rounded-[36px]"
-            : "rounded-t-[26px] bg-white sm:rounded-[28px]",
-          phone && "rounded-none sm:rounded-none"
-        )}
-      >
-        {/* Шапка */}
-        <div
-          className={cn(
-            "flex shrink-0 items-center justify-between border-b px-5 py-4 sm:border-0 sm:px-8 sm:pt-8 sm:pb-0",
-            you ? "border-[var(--you-outline-variant)]" : "border-black/8"
-          )}
-        >
-          <div className="flex items-center gap-2.5">
-            {you && (
-              <span className="you-logo flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[14px]">
-                <img src="/logo.jpg" alt="WinChat" className="h-full w-full object-cover" />
-              </span>
-            )}
-            <h3
-              className={cn(
-                "text-lg font-extrabold tracking-tight",
-                you ? "text-[var(--you-on-surface)]" : ""
-              )}
-            >
-              Настройки
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            className={cn(
-              "rounded-full p-2 transition",
-              you
-                ? "text-[var(--you-on-surface-variant)] hover:bg-[var(--you-surface-container)]"
-                : "text-black/45 hover:bg-black/5 hover:text-ink"
-            )}
-            aria-label="Закрыть настройки"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
 
-        {/* Вкладки */}
-        <div
-          className={cn(
-            "shrink-0 border-b px-3 py-2 backdrop-blur sm:border-0 sm:px-8 sm:py-3",
-            you ? "border-[var(--you-outline-variant)]" : "border-black/5 bg-white/95 sm:bg-transparent",
-            phone && "hidden"
-          )}
-        >
-          <div className={cn("flex gap-1.5 rounded-2xl p-1", you ? "bg-[var(--you-surface-container)]" : "bg-paper")}>
+      <div className={cn("wc-set-panel", phone && "is-phone")}>
+        <span className="wc-set-glow" aria-hidden="true" />
+
+        {/* Шапка */}
+        <header className="wc-set-head">
+          <div className="wc-set-headbrand">
+            <span className="wc-set-logo">
+              <img src="/logo.jpg" alt="WinChat" />
+            </span>
+            <div>
+              <p className="wc-set-eyebrow">Настройки</p>
+              <h3 className="wc-set-title">{activeMeta.label}</h3>
+            </div>
+          </div>
+          <div className="wc-set-headactions">
+            <span className="wc-set-version">v{APP_VERSION}</span>
+            <button onClick={onClose} className="wc-set-close" aria-label="Закрыть настройки">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </header>
+
+        <div className="wc-set-layout">
+          {/* Рельс разделов (десктоп и планшет) */}
+          <nav className="wc-set-rail" aria-label="Разделы настроек">
             {tabs.map((t) => {
               const Icon = t.icon;
               const active = activeTab === t.id;
@@ -380,443 +405,396 @@ export default function SettingsModal({
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => {
-                    setActiveTab(t.id);
-                    scrollRef.current?.scrollTo({ top: 0 });
-                  }}
-                  className={cn(
-                    "flex flex-1 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-bold transition",
-                    active
-                      ? you
-                        ? "bg-[var(--you-surface-highest)] text-[var(--you-on-surface)] shadow-sm"
-                        : "bg-white text-ink shadow-sm"
-                      : you
-                        ? "text-[var(--you-on-surface-variant)] active:scale-95"
-                        : "text-black/45 active:scale-95 hover:text-ink"
-                  )}
+                  onClick={() => openTab(t.id)}
+                  className={cn("wc-set-tab", active && "is-active")}
+                  aria-current={active ? "page" : undefined}
                 >
-                  <Icon className="h-4 w-4" strokeWidth={2} />
-                  {t.label}
+                  <span className="wc-set-tabicon">
+                    <Icon className="h-[17px] w-[17px]" strokeWidth={2.1} />
+                  </span>
+                  <span className="wc-set-tablabel">{t.label}</span>
                 </button>
               );
             })}
-          </div>
-        </div>
+          </nav>
 
-        {/* Скроллируемое содержимое */}
-        <div
-          ref={scrollRef}
-          className={cn(
-            "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-6 sm:pb-8",
-            you ? "text-[var(--you-on-surface)]" : "",
-            phone && "px-4 pt-4 pb-[calc(6.2rem+env(safe-area-inset-bottom))]"
-          )}
-        >
-          
-          {/* ===== Профиль ===== */}
-          <div className={showTab("profile")}>
-            <div className="flex flex-col items-center">
-              <div className="group relative">
-                <Avatar profile={me} size="xl" />
-                <button
-                  onClick={() => fileRef.current?.click()}
-                  disabled={uploading}
-                  className="absolute inset-0 flex items-center justify-center rounded-[28px] bg-ink/55 opacity-0 transition group-hover:opacity-100"
-                  aria-label="Сменить фото"
-                >
-                  {uploading ? (
-                    <Loader2 className="h-6 w-6 animate-spin text-white" />
-                  ) : (
-                    <Camera className="h-6 w-6 text-white" />
+          {/* Содержимое */}
+          <div ref={scrollRef} className="wc-set-scroll">
+            {/* ===== Профиль ===== */}
+            {activeTab === "profile" && (
+              <div className="wc-set-section">
+                <div className="wc-set-profile">
+                  <div className="wc-set-avatarbox">
+                    <Avatar profile={me} size="xl" />
+                    <button
+                      onClick={() => fileRef.current?.click()}
+                      disabled={uploading}
+                      className="wc-set-avatarbtn"
+                      aria-label="Сменить фото"
+                    >
+                      {uploading ? (
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                      ) : (
+                        <Camera className="h-6 w-6" />
+                      )}
+                    </button>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) uploadAvatar(f);
+                        e.target.value = "";
+                      }}
+                    />
+                  </div>
+                  <div className="wc-set-profilemain">
+                    <h4 className="wc-set-profilename">{me.nickname}</h4>
+                    <p className="wc-set-handle">
+                      @{me.username}
+                      {isVerified(me) && <Verified size="sm" level={badgeLevel(me)} />}
+                      {myBadges.map((code) => (
+                        <img
+                          key={code}
+                          src={BADGE_IMAGES[code]}
+                          alt={BADGE_LABELS[code]}
+                          title={BADGE_LABELS[code]}
+                        />
+                      ))}
+                    </p>
+                    {isVerified(me) && (
+                      <span className="wc-set-verified">
+                        <Verified size="xs" className="h-3 w-3" level={badgeLevel(me)} />
+                        Подтверждённый аккаунт
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="wc-set-card">
+                  <div className="wc-set-cardhead">
+                    <span className="wc-set-cardicon">
+                      <User className="h-4 w-4" strokeWidth={2.1} />
+                    </span>
+                    <div>
+                      <p className="wc-set-cardtitle">Данные профиля</p>
+                      <p className="wc-set-cardsub">Так вас видят собеседники в WinChat</p>
+                    </div>
+                  </div>
+
+                  <label className="wc-set-field">
+                    <span className="wc-set-label">Никнейм</span>
+                    <input
+                      value={nickname}
+                      onChange={(e) => setNickname(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && saveProfile()}
+                      className="wc-set-input"
+                      placeholder="Ваш никнейм"
+                    />
+                  </label>
+
+                  <label className="wc-set-field">
+                    <span className="wc-set-label">О себе</span>
+                    <textarea
+                      value={bio}
+                      onChange={(e) => setBio(e.target.value.slice(0, 160))}
+                      rows={3}
+                      placeholder="Пара слов о вас — это описание увидят собеседники"
+                      className="wc-set-textarea"
+                    />
+                    <span className="wc-set-counter">{bio.length}/160</span>
+                  </label>
+
+                  <button
+                    onClick={saveProfile}
+                    disabled={saving}
+                    className={cn("wc-set-primary", savedTick && "is-saved")}
+                    style={{ marginTop: 14 }}
+                  >
+                    {saving ? (
+                      <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                    ) : (
+                      <>
+                        <Check className="h-4 w-4" />
+                        {savedTick ? "Сохранено" : "Сохранить профиль"}
+                      </>
+                    )}
+                  </button>
+
+                  {error && (
+                    <div className="wc-set-error">
+                      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{error}</span>
+                    </div>
                   )}
-                </button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) uploadAvatar(f);
-                    e.target.value = "";
-                  }}
-                />
-              </div>
-              <p className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 font-mono text-sm font-semibold text-black/40">
-                @{me.username}
-                {isVerified(me) && <Verified size="sm" level={badgeLevel(me)} />}
-                {myBadges.map((code) => (
-                  <img
-                    key={code}
-                    src={BADGE_IMAGES[code]}
-                    alt={BADGE_LABELS[code]}
-                    title={BADGE_LABELS[code]}
-                    className="h-6 w-6 object-contain drop-shadow-sm"
-                  />
-                ))}
-              </p>
-              {isVerified(me) && (
-                <p className="mt-1.5 flex items-center gap-1 rounded-full bg-[#1d9bf0]/10 px-2.5 py-1 text-[11px] font-bold text-[#1d9bf0]">
-                  <Verified size="xs" className="h-3 w-3" level={badgeLevel(me)} />
-                  Подтверждённый аккаунт
-                </p>
-              )}
-            </div>
 
-            <div className="mt-6">
-              <span className="mb-1.5 block font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-                Никнейм
-              </span>
-              <input
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && saveProfile()}
-                className="w-full rounded-xl border border-black/10 bg-paper px-4 py-3 text-[15px] font-medium outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
-                placeholder="Ваш никнейм"
-              />
-            </div>
-
-            <div className="mt-4">
-              <span className="mb-1.5 block font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-                О себе
-              </span>
-              <textarea
-                value={bio}
-                onChange={(e) => setBio(e.target.value.slice(0, 160))}
-                rows={3}
-                placeholder="Пара слов о вас — это описание увидят собеседники"
-                className="w-full resize-none rounded-xl border border-black/10 bg-paper px-4 py-3 text-sm font-medium outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
-              />
-              <p className="mt-1 text-right font-mono text-[10px] text-black/35">{bio.length}/160</p>
-            </div>
-
-            <button
-              onClick={saveProfile}
-              disabled={saving}
-              className={cn(
-                "mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white transition active:scale-[0.99] disabled:opacity-60",
-                savedTick ? "bg-emerald-500" : "bg-ink hover:bg-black"
-              )}
-            >
-              {saving ? (
-                <Loader2 className="h-4.5 w-4.5 animate-spin" />
-              ) : (
-                <>
-                  <Check className="h-4 w-4" />
-                  {savedTick ? "Сохранено" : "Сохранить профиль"}
-                </>
-              )}
-            </button>
-
-            {error && (
-              <div className="animate-fade-in mt-4 flex items-start gap-2.5 rounded-xl border border-red-500/20 bg-red-500/8 px-4 py-3 text-sm font-semibold text-red-600">
-                <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
+                  <div className="wc-set-idrow">
+                    <span>ID</span>
+                    <span>{me.id}</span>
+                  </div>
+                </div>
               </div>
             )}
 
-            <div className="mt-5 space-y-2 rounded-2xl bg-paper p-4 font-mono text-[11px] tracking-wide text-black/45">
-              <div className="flex justify-between gap-3">
-                <span>ID</span>
-                <span className="truncate text-black/70">{me.id}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* ===== Кастомизация ===== */}
-          <div className={showTab("customization")}>
-            {/* Стартовая заставка */}
-            <div className="mb-6">
-              <span className={cn("mb-3 flex items-center gap-2 text-[12px] font-bold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/45")}>
-                <Rocket className="h-3.5 w-3.5" />
-                Анимация запуска
-              </span>
-
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {BOOT_STYLES.map((b, i) => {
-                  const on = bootStyle === b.id;
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      onClick={() => {
-                        saveBootStyle(b.id);
-                        setBootStyle(b.id);
-                      }}
-                      className={cn(
-                        "flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition active:scale-[0.98]",
-                        on
-                          ? you
-                            ? "border-[var(--you-primary)] bg-[var(--you-surface-highest)]"
-                            : "border-accent bg-accent-soft/60"
-                          : you
-                            ? "border-transparent bg-[var(--you-surface-container)] hover:border-[var(--you-outline-variant)]"
-                            : "border-transparent bg-paper hover:border-black/15"
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[13px] font-black",
-                          on
-                            ? "bg-accent text-white"
-                            : you
-                              ? "bg-[var(--you-surface-highest)] text-[var(--you-on-surface-variant)]"
-                              : "bg-white text-black/45"
-                        )}
-                      >
-                        {i + 1}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-extrabold">{b.name}</span>
-                        <span className={cn("mt-0.5 block text-[10.5px] leading-snug font-semibold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/45")}>
-                          {b.description}
-                        </span>
-                      </span>
-                      {on && <Check className="h-4 w-4 shrink-0 text-accent" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <p className={cn("mt-2 text-[11px] font-semibold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/40")}>
-                Новая заставка появится при следующем запуске приложения.
-              </p>
-            </div>
-
-            <div>
-              <span className={cn("mb-3 flex items-center gap-2 text-[12px] font-bold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/45")}>
-                <Palette className="h-3.5 w-3.5" />
-                Палитра чатов
-              </span>
-
-              <div className="grid grid-cols-3 gap-3">
-                {ALL_THEMES.map((t) => {
-                  const active = currentId === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        saveThemeId(t.id);
-                        applyTheme(t);
-                        setCurrentId(t.id);
-                        if (t.id === GLASS_THEME_ID) {
-                          onClose();
-                          navigate("/themes/glass/chat");
-                        } else if (youMode) {
-                          navigate("/chats");
-                        }
-                      }}
-                      className={cn(
-                        "group relative overflow-hidden rounded-2xl border-2 p-3 text-left transition-all active:scale-[0.97]",
-                        active
-                          ? "border-accent shadow-lg shadow-accent/20"
-                          : "border-transparent hover:border-black/15"
-                      )}
-                      style={{ background: t.chatBg }}
-                    >
-                      <span
-                        className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full opacity-0 transition group-hover:opacity-100"
-                        style={{ background: t.accent }}
-                      >
-                        <Check className="h-3 w-3 text-white" />
-                      </span>
-                      <div className="space-y-1.5">
-                        <div
-                          className="ml-auto h-2.5 w-10 rounded-full"
-                          style={{ background: t.ownerMsg }}
-                        />
-                        <div
-                          className="h-2.5 w-8 rounded-full"
-                          style={{ background: t.otherMsg, boxShadow: `inset 0 0 0 1px ${t.otherMsgBorder}` }}
-                        />
-                        <div
-                          className="ml-auto h-2.5 w-6 rounded-full"
-                          style={{ background: t.ownerMsg }}
-                        />
-                      </div>
-                      <div
-                        className="mt-2.5 h-1.5 w-full rounded-full"
-                        style={{ background: `linear-gradient(90deg, ${t.gradientFrom}, ${t.gradientTo})` }}
-                      />
-                      <p
-                        className="mt-2 text-[11px] font-bold leading-tight"
-                        style={{ color: t.id === "sunset" ? "#431407" : "#101214" }}
-                      >
-                        {t.name}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* WinPro-темы */}
-              <div className="mt-5 flex items-center gap-2">
-                <span className={cn("text-[12px] font-bold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/45")}>
-                  WinPro палитры
-                </span>
-                <Crown size="xs" />
-                {!winPro && (
-                  <span className="rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-bold text-black/40">
-                    нужна подписка
-                  </span>
-                )}
-              </div>
-
-              <div className="mt-3 grid grid-cols-3 gap-3">
-                {WINPRO_THEMES.map((t) => {
-                  const active = currentId === t.id;
-                  const isYou = t.id === YOU_THEME_ID;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        if (!winPro) {
-                          setActiveTab("winpro");
-                          scrollRef.current?.scrollTo({ top: 0 });
-                          return;
-                        }
-                        saveThemeId(t.id);
-                        applyTheme(t);
-                        setCurrentId(t.id);
-                        if (isYou) {
-                          onClose();
-                          navigate("/themes/you/chat");
-                        } else if (youMode) {
-                          navigate("/chats");
-                        }
-                      }}
-                      className={cn(
-                        "group relative overflow-hidden rounded-2xl border-2 p-3 text-left transition-all active:scale-[0.97]",
-                        active
-                          ? "border-accent shadow-lg shadow-accent/20"
-                          : "border-transparent hover:border-black/15",
-                        !winPro && "opacity-60"
-                      )}
-                      style={{ background: t.chatBg }}
-                    >
-                      {!winPro && (
-                        <span className="absolute inset-0 z-10 flex items-center justify-center bg-black/35 backdrop-blur-[1px]">
-                          <Lock className="h-4 w-4 text-white" />
-                        </span>
-                      )}
-                      <div className="space-y-1.5">
-                        <div
-                          className="ml-auto h-2.5 w-10 rounded-full"
-                          style={{ background: t.ownerMsg }}
-                        />
-                        <div
-                          className="h-2.5 w-8 rounded-full"
-                          style={{ background: t.otherMsg, boxShadow: `inset 0 0 0 1px ${t.otherMsgBorder}` }}
-                        />
-                        <div
-                          className="ml-auto h-2.5 w-6 rounded-full"
-                          style={{ background: t.ownerMsg }}
-                        />
-                      </div>
-                      <div
-                        className="mt-2.5 h-1.5 w-full rounded-full"
-                        style={{ background: `linear-gradient(90deg, ${t.gradientFrom}, ${t.gradientTo})` }}
-                      />
-                      <p className="mt-2 text-[11px] font-bold leading-tight text-white">{t.name}</p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* ===== Material You — WinChat You ===== */}
-              {currentId === YOU_THEME_ID && (
-                <div className="mt-5">
-                  <div
-                    className={cn(
-                      "overflow-hidden p-5 shadow-lg",
-                      "bg-gradient-to-br from-[var(--you-primary-container)] via-[var(--you-secondary-container)] to-[var(--you-tertiary-container)]"
-                    )}
-                    style={{ borderRadius: "var(--you-r-lg)" }}
-                  >
-                    <p className="text-[15px] font-extrabold tracking-tight text-[var(--you-on-surface)]">
-                      Палитра
-                    </p>
-
-                    <div className="mt-4 grid grid-cols-2 gap-2.5">
-                      {YOU_SEEDS.map((s, idx) => {
-                        const on = youSeed === s.id;
-                        const layouts = [
-                          <>
-                            <span className="absolute -right-2 -top-3 h-14 w-14 rounded-full opacity-90" style={{ background: s.primary }} />
-                            <span className="absolute bottom-8 left-2 h-5 w-10 rounded-full" style={{ background: s.secondary }} />
-                            <span className="absolute bottom-8 right-2 h-5 w-5 rounded-full" style={{ background: s.tertiary }} />
-                          </>,
-                          <>
-                            <span className="absolute inset-x-2 top-2 h-5 rounded-full" style={{ background: s.primary }} />
-                            <span className="absolute bottom-8 left-2 h-6 w-6 rounded-[10px]" style={{ background: s.secondary }} />
-                            <span className="absolute bottom-8 right-2 h-6 w-10 rounded-full" style={{ background: s.tertiary }} />
-                          </>,
-                          <>
-                            <span className="absolute left-2 top-2 h-4 w-12 rounded-full" style={{ background: s.primary }} />
-                            <span className="absolute left-2 top-7 h-4 w-8 rounded-full" style={{ background: s.secondary }} />
-                            <span className="absolute bottom-8 right-2 h-8 w-8 rounded-full" style={{ background: s.tertiary, opacity: 0.9 }} />
-                          </>,
-                          <>
-                            <span className="absolute -left-2 top-4 h-10 w-16 -rotate-12 rounded-full" style={{ background: s.primary }} />
-                            <span className="absolute bottom-8 right-3 h-5 w-5 rounded-full" style={{ background: s.secondary }} />
-                            <span className="absolute right-2 top-2 h-4 w-8 rounded-full" style={{ background: s.tertiary }} />
-                          </>,
-                        ];
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => {
-                              saveYouSeedId(s.id);
-                              setYouSeed(s.id);
-                              applyYouPalette(s.id);
-                              if (currentId !== YOU_THEME_ID) {
-                                saveThemeId(YOU_THEME_ID);
-                                applyTheme(getThemeById(YOU_THEME_ID) ?? THEMES[0]);
-                                setCurrentId(YOU_THEME_ID);
-                              }
-                            }}
-                            aria-label={s.name}
-                            className={cn(
-                              "relative flex h-[104px] flex-col justify-end overflow-hidden p-2.5 text-left transition active:scale-[0.98]",
-                              on ? "ring-2 ring-[var(--you-on-surface)]" : "ring-1 ring-black/5"
-                            )}
-                            style={{
-                              background: `linear-gradient(160deg, ${s.surfaceLow} 0%, ${s.surface} 55%, ${s.surfaceHigh} 100%)`,
-                              borderRadius: "var(--you-r)",
-                              boxShadow: on
-                                ? "0 12px 26px -14px color-mix(in srgb, var(--you-primary) 70%, transparent)"
-                                : "0 6px 16px -12px rgba(0,0,0,0.25)",
-                            }}
-                          >
-                            <span className="pointer-events-none absolute inset-0">
-                              {layouts[idx % layouts.length]}
-                            </span>
-                            <span className="pointer-events-none absolute bottom-7 right-2 left-2 flex flex-col gap-1">
-                              <span className="ml-auto h-2 w-10 rounded-full" style={{ background: s.primary }} />
-                              <span className="h-2 w-8 rounded-full" style={{ background: s.surfaceHighest, boxShadow: `inset 0 0 0 1px ${s.outlineVariant}` }} />
-                            </span>
-                            <span className="relative">
-                              <span className="block text-[12px] font-extrabold" style={{ color: s.onSurface }}>
-                                {s.name}
-                              </span>
-                              {on && (
-                                <span className="mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ background: s.primaryContainer, color: s.onPrimaryContainer }}>
-                                  выбрано
-                                </span>
-                              )}
-                            </span>
-                          </button>
-                        );
-                      })}
+            {/* ===== Кастомизация ===== */}
+            {activeTab === "customization" && (
+              <div className="wc-set-section">
+                <div className="wc-set-card">
+                  <div className="wc-set-cardhead">
+                    <span className="wc-set-cardicon">
+                      <Rocket className="h-4 w-4" strokeWidth={2.1} />
+                    </span>
+                    <div>
+                      <p className="wc-set-cardtitle">Анимация запуска</p>
+                      <p className="wc-set-cardsub">Появится при следующем открытии приложения</p>
                     </div>
+                  </div>
 
-                    <div className="mt-5">
-                      <p className="mb-2 text-[12px] font-bold text-[var(--you-on-surface-variant)]">
-                        Форма
+                  <div className="wc-set-tilegrid">
+                    {BOOT_STYLES.map((b, i) => {
+                      const on = bootStyle === b.id;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => {
+                            saveBootStyle(b.id);
+                            setBootStyle(b.id);
+                          }}
+                          className={cn("wc-set-tile", on && "is-on")}
+                        >
+                          <span className="wc-set-tilenum">{i + 1}</span>
+                          <span className="wc-set-tiletext">
+                            <b>{b.name}</b>
+                            <small>{b.description}</small>
+                          </span>
+                          {on && <Check className="wc-set-tilecheck" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="wc-set-card">
+                  <div className="wc-set-cardhead">
+                    <span className="wc-set-cardicon">
+                      <Palette className="h-4 w-4" strokeWidth={2.1} />
+                    </span>
+                    <div>
+                      <p className="wc-set-cardtitle">Палитра чатов</p>
+                      <p className="wc-set-cardsub">Фон, пузыри и акцент интерфейса</p>
+                    </div>
+                  </div>
+
+                  <p className="wc-set-subtitle">Базовые</p>
+                  <div className="wc-set-palettes">
+                    {ALL_THEMES.map((t) => {
+                      const active = currentId === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            saveThemeId(t.id);
+                            applyTheme(t);
+                            setCurrentId(t.id);
+                            if (t.id === GLASS_THEME_ID) {
+                              onClose();
+                              navigate("/themes/glass/chat");
+                            } else if (youMode) {
+                              navigate("/chats");
+                            }
+                          }}
+                          className={cn("wc-set-theme", active && "is-on")}
+                          style={{ background: t.chatBg }}
+                        >
+                          <span className="wc-set-themecheck">
+                            <Check className="h-3 w-3" />
+                          </span>
+                          <span className="wc-set-thememock">
+                            <i className="is-own" style={{ background: t.ownerMsg }} />
+                            <i
+                              className="is-other"
+                              style={{
+                                background: t.otherMsg,
+                                boxShadow: `inset 0 0 0 1px ${t.otherMsgBorder}`,
+                              }}
+                            />
+                            <i className="is-own is-short" style={{ background: t.ownerMsg }} />
+                          </span>
+                          <span
+                            className="wc-set-themebar"
+                            style={{
+                              background: `linear-gradient(90deg, ${t.gradientFrom}, ${t.gradientTo})`,
+                            }}
+                          />
+                          <span
+                            className="wc-set-themename"
+                            style={{ color: t.id === "sunset" ? "#431407" : "#101214" }}
+                          >
+                            {t.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="wc-set-subtitle">
+                    WinPro
+                    <Crown size="xs" />
+                    {!winPro && <span className="is-lock">нужна подписка</span>}
+                  </p>
+                  <div className="wc-set-palettes">
+                    {WINPRO_THEMES.map((t) => {
+                      const active = currentId === t.id;
+                      const isYou = t.id === YOU_THEME_ID;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            if (!winPro) {
+                              openTab("winpro");
+                              return;
+                            }
+                            saveThemeId(t.id);
+                            applyTheme(t);
+                            setCurrentId(t.id);
+                            if (isYou) {
+                              onClose();
+                              navigate("/themes/you/chat");
+                            } else if (youMode) {
+                              navigate("/chats");
+                            }
+                          }}
+                          className={cn(
+                            "wc-set-theme",
+                            active && "is-on",
+                            !winPro && "is-locked"
+                          )}
+                          style={{ background: t.chatBg }}
+                        >
+                          {!winPro && (
+                            <span className="wc-set-themelock">
+                              <Lock className="h-4 w-4" />
+                            </span>
+                          )}
+                          <span className="wc-set-themecheck">
+                            <Check className="h-3 w-3" />
+                          </span>
+                          <span className="wc-set-thememock">
+                            <i className="is-own" style={{ background: t.ownerMsg }} />
+                            <i
+                              className="is-other"
+                              style={{
+                                background: t.otherMsg,
+                                boxShadow: `inset 0 0 0 1px ${t.otherMsgBorder}`,
+                              }}
+                            />
+                            <i className="is-own is-short" style={{ background: t.ownerMsg }} />
+                          </span>
+                          <span
+                            className="wc-set-themebar"
+                            style={{
+                              background: `linear-gradient(90deg, ${t.gradientFrom}, ${t.gradientTo})`,
+                            }}
+                          />
+                          <span className="wc-set-themename" style={{ color: "#fff" }}>
+                            {t.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* ===== Material You — WinChat You ===== */}
+                  {currentId === YOU_THEME_ID && (
+                    <div className="wc-set-youpanel" style={{ borderRadius: "var(--you-r-lg)" }}>
+                      <p className="text-[14px] font-extrabold tracking-tight text-[var(--you-on-surface)]">
+                        Палитра You
                       </p>
+
+                      <div className="wc-set-youseeds">
+                        {YOU_SEEDS.map((s, idx) => {
+                          const on = youSeed === s.id;
+                          const layouts = [
+                            <>
+                              <span className="absolute -top-3 -right-2 h-14 w-14 rounded-full opacity-90" style={{ background: s.primary }} />
+                              <span className="absolute bottom-8 left-2 h-5 w-10 rounded-full" style={{ background: s.secondary }} />
+                              <span className="absolute right-2 bottom-8 h-5 w-5 rounded-full" style={{ background: s.tertiary }} />
+                            </>,
+                            <>
+                              <span className="absolute inset-x-2 top-2 h-5 rounded-full" style={{ background: s.primary }} />
+                              <span className="absolute bottom-8 left-2 h-6 w-6 rounded-[10px]" style={{ background: s.secondary }} />
+                              <span className="absolute right-2 bottom-8 h-6 w-10 rounded-full" style={{ background: s.tertiary }} />
+                            </>,
+                            <>
+                              <span className="absolute top-2 left-2 h-4 w-12 rounded-full" style={{ background: s.primary }} />
+                              <span className="absolute top-7 left-2 h-4 w-8 rounded-full" style={{ background: s.secondary }} />
+                              <span className="absolute right-2 bottom-8 h-8 w-8 rounded-full" style={{ background: s.tertiary, opacity: 0.9 }} />
+                            </>,
+                            <>
+                              <span className="absolute top-4 -left-2 h-10 w-16 -rotate-12 rounded-full" style={{ background: s.primary }} />
+                              <span className="absolute right-3 bottom-8 h-5 w-5 rounded-full" style={{ background: s.secondary }} />
+                              <span className="absolute top-2 right-2 h-4 w-8 rounded-full" style={{ background: s.tertiary }} />
+                            </>,
+                          ];
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => {
+                                saveYouSeedId(s.id);
+                                setYouSeed(s.id);
+                                applyYouPalette(s.id);
+                                if (currentId !== YOU_THEME_ID) {
+                                  saveThemeId(YOU_THEME_ID);
+                                  applyTheme(getThemeById(YOU_THEME_ID) ?? THEMES[0]);
+                                  setCurrentId(YOU_THEME_ID);
+                                }
+                              }}
+                              aria-label={s.name}
+                              className={cn("wc-set-youseed", on && "is-on")}
+                              style={{
+                                background: `linear-gradient(160deg, ${s.surfaceLow} 0%, ${s.surface} 55%, ${s.surfaceHigh} 100%)`,
+                                borderRadius: "var(--you-r)",
+                                boxShadow: on
+                                  ? "0 12px 26px -14px color-mix(in srgb, var(--you-primary) 70%, transparent)"
+                                  : "0 6px 16px -12px rgba(0,0,0,0.25)",
+                              }}
+                            >
+                              <span className="pointer-events-none absolute inset-0">{layouts[idx % layouts.length]}</span>
+                              <span className="pointer-events-none absolute right-2 bottom-7 left-2 flex flex-col gap-1">
+                                <span className="ml-auto h-2 w-10 rounded-full" style={{ background: s.primary }} />
+                                <span
+                                  className="h-2 w-8 rounded-full"
+                                  style={{
+                                    background: s.surfaceHighest,
+                                    boxShadow: `inset 0 0 0 1px ${s.outlineVariant}`,
+                                  }}
+                                />
+                              </span>
+                              <span className="relative">
+                                <span className="block text-[12px] font-extrabold" style={{ color: s.onSurface }}>
+                                  {s.name}
+                                </span>
+                                {on && (
+                                  <span
+                                    className="mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold"
+                                    style={{ background: s.primaryContainer, color: s.onPrimaryContainer }}
+                                  >
+                                    выбрано
+                                  </span>
+                                )}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <p className="mt-4 mb-2 text-[11px] font-bold text-[var(--you-on-surface-variant)]">Форма</p>
                       <div className="grid grid-cols-4 gap-2">
                         {YOU_SHAPES.map((sh) => {
                           const on = youShape === sh.id;
@@ -847,374 +825,388 @@ export default function SettingsModal({
                                   boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--you-outline-variant) 60%, transparent)",
                                 }}
                               />
-                              <span className="text-[10px] font-bold text-[var(--you-on-surface)]">
-                                {sh.name}
-                              </span>
+                              <span className="text-[10px] font-bold text-[var(--you-on-surface)]">{sh.name}</span>
                             </button>
                           );
                         })}
                       </div>
                     </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* ===== WinPro ===== */}
-          <div className={showTab("winpro")}>
-            {winPro ? (
-              <div className="animate-fade-in">
-                <div className="winpro-card winpro-sweep-shine relative overflow-hidden rounded-[24px] p-6 text-center">
-                  <div className="winpro-shine absolute inset-0" />
-                  <div className="relative">
-                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] bg-white/15 backdrop-blur">
-                      <Crown size="lg" className="h-9 w-9" />
-                    </div>
-                    <h4 className="mt-4 text-xl font-extrabold tracking-tight text-white">
-                      WinPro активен
-                    </h4>
-                    <p className="mt-1.5 text-[13px] font-medium text-white/75">
-                      Осталось {winproDaysLeft(me)} дн. — до {winproExpiresLabel(me)}
-                    </p>
-
-                    <div className="mt-5 space-y-2 text-left">
-                      {[
-                        "Золотая корона в профиле и чатах",
-                        "Серая галочка верификации",
-                        "Премиум-палитры: Золотая ночь, Неоновая аура, Королевский фиолет",
-                        "Секретные анимации интерфейса",
-                      ].map((f) => (
-                        <p key={f} className="flex items-start gap-2 text-[12.5px] font-semibold text-white/85">
-                          <Check className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-300" />
-                          {f}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 rounded-2xl bg-paper p-4">
-                  <span className="mb-2 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Секретные анимации
-                  </span>
-                  <div className="space-y-1.5">
-                    {ANIMATIONS.map((a) => {
-                      const on = animId === a.id;
-                      return (
-                        <button
-                          key={a.id}
-                          type="button"
-                          onClick={() => {
-                            saveAnimationId(a.id);
-                            setAnimId(a.id);
-                            window.dispatchEvent(new Event("winchat-animation-change"));
-                          }}
-                          className={cn(
-                            "flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition",
-                            on
-                              ? "border-accent bg-white shadow-sm"
-                              : "border-black/8 bg-white/60 hover:border-black/15"
-                          )}
-                        >
-                          <span>
-                            <span className="block text-[13px] font-bold">{a.name}</span>
-                            <span className="block text-[11px] font-medium text-black/40">
-                              {a.description}
-                            </span>
-                          </span>
-                          {on && <Check className="h-4 w-4 shrink-0 text-accent" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="animate-fade-in">
-                <div className="winpro-locked relative overflow-hidden rounded-[24px] border border-amber-300/40 bg-gradient-to-br from-amber-50 to-orange-50 p-6 text-center">
-                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] bg-white shadow-sm">
-                    <Crown size="lg" className="h-9 w-9 opacity-40" />
-                  </div>
-                  <h4 className="mt-4 text-xl font-extrabold tracking-tight">WinPro</h4>
-                  <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-black/50">
-                    Премиум-подписка WinChat: корона в профиле, серая галочка, эксклюзивные
-                    палитры и секретные анимации.
-                  </p>
-                  <div className="mt-5 space-y-2 text-left">
-                    {[
-                      "Золотая SVG-корона рядом с ником",
-                      "Базовая серая галочка верификации",
-                      "Три премиум-палитры чатов",
-                      "Секретные анимации интерфейса",
-                    ].map((f) => (
-                      <p key={f} className="flex items-start gap-2 text-[12.5px] font-semibold text-black/60">
-                        <Lock className="mt-px h-3.5 w-3.5 shrink-0 text-amber-600" />
-                        {f}
-                      </p>
-                    ))}
-                  </div>
-                  <p className="mt-5 rounded-xl bg-white/70 px-3 py-2.5 font-mono text-[11px] font-semibold text-black/45">
-                    WinPro выдаёт администрация — обратитесь к ней
-                  </p>
+                  )}
                 </div>
               </div>
             )}
-          </div>
 
+            {/* ===== WinPro ===== */}
+            {activeTab === "winpro" && (
+              <div className="wc-set-section">
+                {winPro ? (
+                  <>
+                    <div className="wc-set-winpro">
+                      <div className="wc-set-crownbox">
+                        <Crown size="lg" className="h-8 w-8" />
+                      </div>
+                      <h4 className="wc-set-winprotitle">WinPro активен</h4>
+                      <p className="wc-set-winprosub">
+                        Осталось {winproDaysLeft(me)} дн. — до {winproExpiresLabel(me)}
+                      </p>
+                      <ul className="wc-set-winprolist">
+                        {[
+                          "Золотая корона в профиле и чатах",
+                          "Серая галочка верификации",
+                          "Премиум-палитры: Золотая ночь, Неоновая аура, Королевский фиолет",
+                          "Секретные анимации интерфейса",
+                        ].map((f) => (
+                          <li key={f}>
+                            <Check />
+                            {f}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
 
-          {/* ===== Обновление ===== */}
-          <div className={showTab("update")}>
-            <div className="wc-update-hero">
-              <span className="wc-update-orb is-one" aria-hidden />
-              <span className="wc-update-orb is-two" aria-hidden />
-              <span className="wc-update-glow" aria-hidden />
-
-              <div className="wc-update-head">
-                <span className="wc-update-eyebrow">
-                  <span className="wc-update-dot" aria-hidden />
-                  Обновление
-                </span>
-                <span className="wc-update-chip">v{APP_VERSION}</span>
-              </div>
-
-              <div className="wc-update-lockup">
-                <span className="wc-update-ten" aria-hidden>10</span>
-                <span className="wc-update-brand">WinChat</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={checkUpdates}
-                disabled={updateStatus === "checking"}
-                className="wc-update-btn"
-              >
-                {updateStatus === "checking" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                    <div className="wc-set-card">
+                      <div className="wc-set-cardhead">
+                        <span className="wc-set-cardicon">
+                          <Sparkles className="h-4 w-4" strokeWidth={2.1} />
+                        </span>
+                        <div>
+                          <p className="wc-set-cardtitle">Секретные анимации</p>
+                          <p className="wc-set-cardsub">Доступны с подпиской WinPro</p>
+                        </div>
+                      </div>
+                      <div className="wc-set-animlist">
+                        {ANIMATIONS.map((a) => {
+                          const on = animId === a.id;
+                          return (
+                            <button
+                              key={a.id}
+                              type="button"
+                              onClick={() => {
+                                saveAnimationId(a.id);
+                                setAnimId(a.id);
+                                window.dispatchEvent(new Event("winchat-animation-change"));
+                              }}
+                              className={cn("wc-set-anim", on && "is-on")}
+                            >
+                              <span>
+                                <b>{a.name}</b>
+                                <small>{a.description}</small>
+                              </span>
+                              {on && <Check className="h-4 w-4" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
                 ) : (
-                  <RefreshCw className="h-4 w-4" />
+                  <div className="wc-set-winpro is-locked">
+                    <div className="wc-set-crownbox">
+                      <Crown size="lg" className="h-8 w-8" />
+                    </div>
+                    <h4 className="wc-set-winprotitle">WinPro</h4>
+                    <p className="wc-set-winprosub">
+                      Премиум-подписка WinChat: корона в профиле, серая галочка, эксклюзивные
+                      палитры и секретные анимации.
+                    </p>
+                    <ul className="wc-set-winprolist">
+                      {[
+                        "Золотая SVG-корона рядом с ником",
+                        "Базовая серая галочка верификации",
+                        "Три премиум-палитры чатов",
+                        "Секретные анимации интерфейса",
+                      ].map((f) => (
+                        <li key={f}>
+                          <Lock />
+                          {f}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="wc-set-winpronote">WinPro выдаёт администрация — обратитесь к ней</p>
+                  </div>
                 )}
-                {updateStatus === "checking" ? "Проверяем обновления…" : "Проверить обновления"}
-              </button>
-
-              {updateStatus === "latest" && (
-                <p className="wc-update-status is-ok">
-                  <Check className="h-3.5 w-3.5" />
-                  У вас последняя версия WinChat 10
-                </p>
-              )}
-
-              {updateStatus === "available" && (
-                <div className="wc-update-available">
-                  <p>
-                    Доступна версия <b>{latestVersion}</b>
-                  </p>
-                  <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
-                    <Download className="h-4 w-4" />
-                    Скачать обновление
-                  </a>
-                </div>
-              )}
-
-              {updateStatus === "error" && (
-                <p className="wc-update-status is-error">
-                  <CircleAlert className="h-3.5 w-3.5" />
-                  Не удалось проверить. Проверьте интернет.
-                </p>
-              )}
-
-              {updateStatus === "idle" && (
-                <p className="wc-update-hint">
-                  Проверим сервер и сообщим, если вышла новая версия.
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* ===== Безопасность ===== */}
-          <div className={showTab("security")}>
-            {/* Смена пароля (ТЕПЕРЬ ТОЛЬКО ОДИН РАЗ) */}
-            <div>
-              <span className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-                <Lock className="h-3.5 w-3.5" />
-                Пароль для входа
-              </span>
-              <div className="space-y-2">
-                <input
-                  type="password"
-                  value={newPw}
-                  onChange={(e) => setNewPw(e.target.value)}
-                  autoComplete="new-password"
-                  placeholder="Новый пароль"
-                  className="w-full rounded-xl border border-black/10 bg-paper px-4 py-3 text-[15px] font-medium outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
-                />
-                <input
-                  type="password"
-                  value={newPw2}
-                  onChange={(e) => setNewPw2(e.target.value)}
-                  autoComplete="new-password"
-                  placeholder="Повторите пароль"
-                  className="w-full rounded-xl border border-black/10 bg-paper px-4 py-3 text-[15px] font-medium outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
-                />
               </div>
-              <button
-                type="button"
-                onClick={changePassword}
-                disabled={pwSaving || !newPw || !newPw2}
-                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-3 text-sm font-bold text-white transition hover:bg-black active:scale-[0.99] disabled:opacity-40"
-              >
-                {pwSaving ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : <Lock className="h-4 w-4" />}
-                Обновить пароль
-              </button>
-              {pwStatus && (
-                <p
-                  className={cn(
-                    "mt-2 flex items-start gap-1.5 text-[12px] leading-relaxed font-semibold",
-                    pwStatus.type === "ok" ? "text-emerald-600" : "text-red-600"
-                  )}
-                >
-                  {pwStatus.type === "ok" ? (
-                    <Check className="mt-px h-3.5 w-3.5 shrink-0" />
-                  ) : (
-                    <CircleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
-                  )}
-                  <span>{pwStatus.text}</span>
-                </p>
-              )}
-              <p className="mt-2 text-[11px] font-medium leading-relaxed text-black/40">
-                Английские буквы и цифры, минимум 6 символов. После входа по WinPass старый пароль
-                сбрасывается — задайте новый здесь.
-              </p>
-            </div>
+            )}
 
-            {/* WinPass */}
-            <div className="mt-6">
-              <span className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                WinPass — код восстановления
-              </span>
-              <div className="flex items-center gap-2 rounded-2xl border border-dashed border-accent/40 bg-accent-soft px-4 py-3">
-                <p className="min-w-0 flex-1 truncate font-mono text-[13px] font-bold text-ink">
-                  {normalizeWinpass(me.winpass || "") || me.winpass || "—"}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const code = normalizeWinpass(me.winpass || "");
-                    if (code) navigator.clipboard?.writeText(code).catch(() => undefined);
-                    setWpCopied(true);
-                    setTimeout(() => setWpCopied(false), 1600);
-                  }}
-                  className="shrink-0 rounded-lg bg-white/70 px-3 py-1.5 text-[11px] font-bold text-ink transition hover:bg-white"
-                >
-                  {wpCopied ? "Скопировано" : "Копировать"}
-                </button>
-              </div>
-              <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-black/40">
-                Сохраните код — он поможет войти, если вы забудете пароль.
-              </p>
-            </div>
+            {/* ===== Обновление ===== */}
+            {activeTab === "update" && (
+              <div className="wc-set-section">
+                <div className="wc-update-hero">
+                  <span className="wc-update-orb is-one" aria-hidden />
+                  <span className="wc-update-orb is-two" aria-hidden />
+                  <span className="wc-update-glow" aria-hidden />
 
-            {/* --- Смена аккаунта на этом устройстве --- */}
-            <div className="mt-6">
-              <span className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-                <User className="h-3.5 w-3.5" />
-                Аккаунты
-              </span>
-              <button
-                type="button"
-                onClick={openAccountPicker}
-                className="flex w-full items-center justify-between gap-2 rounded-xl border border-black/10 bg-white/70 px-4 py-3 text-left transition hover:border-black/20"
-              >
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-[12px] font-bold">Сменить аккаунт</span>
-                  <span className="text-[10px] font-medium text-black/40">
-                    {accounts.length > 0
-                      ? `${accounts.length} аккаунтов сохранено на этом устройстве`
-                      : "Сохранённые входы на этом телефоне"}
-                  </span>
-                </span>
-                <RefreshCw className="h-4 w-4 shrink-0 text-black/35" />
-              </button>
-              <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-black/40">
-                Выберите аккаунт — и мы перекинем вас на него.
-              </p>
-            </div>
+                  <div className="wc-update-head">
+                    <span className="wc-update-eyebrow">
+                      <span className="wc-update-dot" aria-hidden />
+                      Обновление
+                    </span>
+                    <span className="wc-update-chip">v{APP_VERSION}</span>
+                  </div>
 
-            {/* --- Пуш-уведомления --- */}
-            <div className="mt-6">
-              <span className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-black/45 uppercase">
-                <Bell className="h-3.5 w-3.5" />
-                Пуш-уведомления
-              </span>
-              {!pushSupported ? (
-                <div className="rounded-xl border border-dashed border-black/20 bg-black/5 px-4 py-3 text-[12px] text-black/50">
-                  Пуш-уведомления недоступны: браузер не поддерживает Push API или не задан
-                  VITE_PUBLIC_VAPID_KEY.
-                </div>
-              ) : (
-                <>
+                  <div className="wc-update-lockup">
+                    <span className="wc-update-ten" aria-hidden>10</span>
+                    <span className="wc-update-brand">WinChat</span>
+                  </div>
+
                   <button
                     type="button"
-                    onClick={togglePush}
-                    disabled={pushLoading}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition",
-                      pushSubscribed ? "border-green-400 bg-green-400/5 text-green-700" : "border-black/8 bg-white/60 hover:border-black/15"
-                    )}
+                    onClick={checkUpdates}
+                    disabled={updateStatus === "checking"}
+                    className="wc-update-btn"
                   >
-                    <span className="flex flex-col">
-                      <span className="text-[12px] font-bold">
-                        {pushSubscribed ? "Пуш включён" : "Включить пуш-уведомления"}
-                      </span>
-                      <span className="text-[10px] font-medium text-black/40">
-                        {pushSubscribed ? "Вы будете получать уведомления о сообщениях" : "Разрешить уведомления о новых сообщениях"}
-                      </span>
-                    </span>
-                    {pushLoading ? (
+                    {updateStatus === "checking" ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      pushSubscribed ? (
-                        <Check className="h-4 w-4 text-green-600" />
-                      ) : (
-                        <Bell className="h-4 w-4" />
-                      )
+                      <RefreshCw className="h-4 w-4" />
                     )}
+                    {updateStatus === "checking" ? "Проверяем обновления…" : "Проверить обновления"}
                   </button>
-                  {pushError && (
-                    <p className="mt-1.5 text-[11px] font-medium text-red-600">{pushError}</p>
+
+                  {updateStatus === "latest" && (
+                    <p className="wc-update-status is-ok">
+                      <Check className="h-3.5 w-3.5" />
+                      У вас последняя версия WinChat 10
+                    </p>
                   )}
-                </>
-              )}
-            </div>
 
-            <button
-              onClick={onLogout}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/25 py-3 text-sm font-bold text-red-600 transition hover:bg-red-500/5 active:scale-[0.99]"
-            >
-              <LogOut className="h-4 w-4" />
-              Выйти из аккаунта
-            </button>
+                  {updateStatus === "available" && (
+                    <div className="wc-update-available">
+                      <p>
+                        Доступна версия <b>{latestVersion}</b>
+                      </p>
+                      <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
+                        <Download className="h-4 w-4" />
+                        Скачать обновление
+                      </a>
+                    </div>
+                  )}
 
-            {/* Ивент «Память о Wintozo» — снова выбрать интерфейс */}
-            {onShowLegacy && (
-              <button
-                onClick={() => {
-                  onClose();
-                  onShowLegacy();
-                }}
-                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-amber-500/35 bg-gradient-to-r from-amber-50 to-orange-50 py-3 text-sm font-bold text-amber-700 transition hover:brightness-105 active:scale-[0.99]"
-              >
-                <History className="h-4 w-4" />
-                Память о Wintozo — сменить интерфейс
-              </button>
+                  {updateStatus === "error" && (
+                    <p className="wc-update-status is-error">
+                      <CircleAlert className="h-3.5 w-3.5" />
+                      Не удалось проверить. Проверьте интернет.
+                    </p>
+                  )}
+
+                  {updateStatus === "idle" && (
+                    <p className="wc-update-hint">
+                      Проверим сервер и сообщим, если вышла новая версия.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ===== Безопасность ===== */}
+            {activeTab === "security" && (
+              <div className="wc-set-section">
+                <div className="wc-set-card">
+                  <div className="wc-set-cardhead">
+                    <span className="wc-set-cardicon">
+                      <KeyRound className="h-4 w-4" strokeWidth={2.1} />
+                    </span>
+                    <div>
+                      <p className="wc-set-cardtitle">Пароль для входа</p>
+                      <p className="wc-set-cardsub">Английские буквы и цифры, минимум 6 символов</p>
+                    </div>
+                  </div>
+
+                  <div className="wc-set-field">
+                    <input
+                      type="password"
+                      value={newPw}
+                      onChange={(e) => setNewPw(e.target.value)}
+                      autoComplete="new-password"
+                      placeholder="Новый пароль"
+                      className="wc-set-input"
+                    />
+                  </div>
+                  <div className="wc-set-field">
+                    <input
+                      type="password"
+                      value={newPw2}
+                      onChange={(e) => setNewPw2(e.target.value)}
+                      autoComplete="new-password"
+                      placeholder="Повторите пароль"
+                      className="wc-set-input"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={changePassword}
+                    disabled={pwSaving || !newPw || !newPw2}
+                    className="wc-set-primary"
+                    style={{ marginTop: 12 }}
+                  >
+                    {pwSaving ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : <Lock className="h-4 w-4" />}
+                    Обновить пароль
+                  </button>
+
+                  {pwStatus && (
+                    <p
+                      className={cn(
+                        "mt-2 flex items-start gap-1.5 text-[11.5px] leading-relaxed font-semibold",
+                        pwStatus.type === "ok" ? "text-emerald-600" : "text-red-600"
+                      )}
+                    >
+                      {pwStatus.type === "ok" ? (
+                        <Check className="mt-px h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <CircleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span>{pwStatus.text}</span>
+                    </p>
+                  )}
+                  <p className="wc-set-note">
+                    После входа по WinPass старый пароль сбрасывается — задайте новый здесь.
+                  </p>
+                </div>
+
+                <div className="wc-set-card">
+                  <div className="wc-set-cardhead">
+                    <span className="wc-set-cardicon">
+                      <ShieldCheck className="h-4 w-4" strokeWidth={2.1} />
+                    </span>
+                    <div>
+                      <p className="wc-set-cardtitle">WinPass</p>
+                      <p className="wc-set-cardsub">Код восстановления доступа</p>
+                    </div>
+                  </div>
+
+                  <div className={cn("wc-set-passbox", wpRevealed && "is-revealed")}>
+                    <code>
+                      {wpRevealed
+                        ? normalizeWinpass(me.winpass || "") || me.winpass || "—"
+                        : "•••••-••••••••••••"}
+                    </code>
+                    <div className="wc-set-passactions">
+                      {wpRevealed && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const code = normalizeWinpass(me.winpass || "");
+                            if (code) navigator.clipboard?.writeText(code).catch(() => undefined);
+                            setWpCopied(true);
+                            setTimeout(() => setWpCopied(false), 1600);
+                          }}
+                          className="wc-set-copy is-icon"
+                          aria-label={wpCopied ? "Скопировано" : "Скопировать WinPass"}
+                          title={wpCopied ? "Скопировано" : "Скопировать WinPass"}
+                        >
+                          {wpCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (wpRevealed) {
+                            setWpRevealed(false);
+                            return;
+                          }
+                          setWpConfirm(1);
+                        }}
+                        className="wc-set-copy"
+                      >
+                        {wpRevealed ? "Скрыть" : "Посмотреть"}
+                      </button>
+                    </div>
+                  </div>
+                  <p className="wc-set-note">
+                    Код скрыт. Посмотрите его, только если рядом никого нет.
+                  </p>
+                </div>
+
+                <div className="wc-set-card">
+                  <div className="wc-set-cardhead">
+                    <span className="wc-set-cardicon">
+                      <Smartphone className="h-4 w-4" strokeWidth={2.1} />
+                    </span>
+                    <div>
+                      <p className="wc-set-cardtitle">Аккаунты на устройстве</p>
+                      <p className="wc-set-cardsub">Быстрое переключение без ввода пароля</p>
+                    </div>
+                  </div>
+
+                  <button type="button" onClick={openAccountPicker} className="wc-set-row">
+                    <span className="wc-set-rowicon">
+                      <User className="h-4 w-4" />
+                    </span>
+                    <span className="wc-set-rowtext">
+                      <b>Сменить аккаунт</b>
+                      <small>
+                        {accounts.length > 0
+                          ? `${accounts.length} аккаунтов сохранено`
+                          : "Сохранённые входы на этом телефоне"}
+                      </small>
+                    </span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {pushSupported && (
+                  <div className="wc-set-card">
+                    <div className="wc-set-cardhead">
+                      <span className="wc-set-cardicon">
+                        <Bell className="h-4 w-4" strokeWidth={2.1} />
+                      </span>
+                      <div>
+                        <p className="wc-set-cardtitle">Уведомления</p>
+                        <p className="wc-set-cardsub">Сообщения и звонки на этом устройстве</p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={togglePush}
+                      disabled={pushLoading}
+                      className={cn("wc-set-row", pushSubscribed && "is-good")}
+                    >
+                      <span className="wc-set-rowicon">
+                        {pushLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
+                      </span>
+                      <span className="wc-set-rowtext">
+                        <b>{pushSubscribed ? "Уведомления включены" : "Включить уведомления"}</b>
+                        <small>
+                          {pushSubscribed
+                            ? "Вы будете получать уведомления о сообщениях"
+                            : "Разрешить уведомления о новых сообщениях"}
+                        </small>
+                      </span>
+                      {pushSubscribed && <Check className="h-4 w-4" />}
+                    </button>
+                    {pushError && <p className="wc-set-note text-red-600">{pushError}</p>}
+                  </div>
+                )}
+
+                <div className="wc-set-actions">
+                  <button onClick={onLogout} className="wc-set-ghost is-danger">
+                    <LogOut className="h-4 w-4" />
+                    Выйти из аккаунта
+                  </button>
+
+                  {onShowLegacy && (
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onShowLegacy();
+                      }}
+                      className="wc-set-ghost is-legacy"
+                    >
+                      <History className="h-4 w-4" />
+                      Память о Wintozo — сменить интерфейс
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         </div>
 
+        {/* Нижняя навигация телефона */}
         {phone && (
-          <nav className="wc-android-nav" aria-label="Разделы настроек">
+          <nav className="wc-set-bottom" aria-label="Разделы настроек">
             {tabs.map((t) => {
               const Icon = t.icon;
               const active = activeTab === t.id;
@@ -1222,14 +1214,14 @@ export default function SettingsModal({
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => {
-                    setActiveTab(t.id);
-                    scrollRef.current?.scrollTo({ top: 0 });
-                  }}
+                  onClick={() => openTab(t.id)}
                   className={cn(active && "is-active")}
+                  aria-current={active ? "page" : undefined}
                 >
-                  <Icon className="h-[18px] w-[18px]" strokeWidth={2.1} />
-                  {t.label}
+                  <span className="wc-set-bottomicon">
+                    <Icon className="h-[17px] w-[17px]" strokeWidth={2.1} />
+                  </span>
+                  <span className="wc-set-bottomlabel">{t.short}</span>
                 </button>
               );
             })}
@@ -1239,56 +1231,24 @@ export default function SettingsModal({
 
       {/* ---------- Выбор аккаунта (Сменить аккаунт) ---------- */}
       {accountPickerOpen && (
-        <div className="absolute inset-0 z-[70] flex items-center justify-center p-6">
+        <div className="wc-set-sheetoverlay">
           <button
             aria-label="Закрыть"
             onClick={() => setAccountPickerOpen(false)}
             className="animate-fade-in absolute inset-0 bg-ink/40 backdrop-blur-[3px]"
           />
-          <div
-            className={cn(
-              "animate-scale-in relative w-full max-w-md rounded-[28px] px-5 pt-8 pb-6 shadow-2xl",
-              you ? "you-gate-card bg-[var(--you-surface)]" : "bg-white"
-            )}
-          >
-            {/* Логотип + текст WinChat */}
-            <div className="flex flex-col items-center text-center">
-              <span
-                className={cn(
-                  "flex h-16 w-16 items-center justify-center overflow-hidden rounded-[22px]",
-                  you ? "you-logo" : "bg-ink"
-                )}
-              >
-                {you ? (
-                  <img src="/logo.jpg" alt="WinChat" className="h-full w-full object-cover" />
-                ) : (
-                  <span className="text-2xl font-extrabold text-white">W</span>
-                )}
+          <div className="wc-set-sheet">
+            <div className="wc-set-sheethead">
+              <span className="wc-set-sheetlogo">
+                <img src="/logo.jpg" alt="WinChat" />
               </span>
-              <h3 className={cn("mt-3 text-2xl font-extrabold tracking-tight", you ? "text-[var(--you-on-surface)]" : "text-ink")}>
-                WinChat
-              </h3>
-              <p className={cn("mt-1 text-[12px] font-semibold", you ? "text-[var(--you-on-surface-variant)]" : "text-black/40")}>
-                Выберите аккаунт
-              </p>
+              <h3>WinChat</h3>
+              <p>Выберите аккаунт</p>
             </div>
 
-            {/* Список аккаунтов */}
-            <div
-              className={cn(
-                "mt-5 max-h-[46dvh] space-y-2 overflow-y-auto",
-                you ? "pr-1" : "pr-1"
-              )}
-            >
+            <div className="wc-set-accountlist">
               {accounts.length === 0 ? (
-                <div
-                  className={cn(
-                    "rounded-2xl border border-dashed px-4 py-5 text-center text-[12px] font-semibold",
-                    you ? "border-[var(--you-outline-variant)] text-[var(--you-on-surface-variant)]" : "border-black/10 text-black/40"
-                  )}
-                >
-                  На этом устройстве пока нет сохранённых аккаунтов
-                </div>
+                <div className="wc-set-empty">На этом устройстве пока нет сохранённых аккаунтов</div>
               ) : (
                 accounts.map((a) => (
                   <button
@@ -1296,12 +1256,7 @@ export default function SettingsModal({
                     type="button"
                     onClick={() => void handleSwitchAccount(a)}
                     disabled={switchingAccountId === a.id}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition",
-                      a.id === me.id
-                        ? cn(you ? "border-[var(--you-primary)] bg-[var(--you-secondary-container)]" : "border-accent/40 bg-accent-soft")
-                        : cn(you ? "border-[var(--you-outline-variant)] bg-[var(--you-surface-high)]" : "border-black/8 bg-white/70 hover:border-black/20")
-                    )}
+                    className={cn("wc-set-account", a.id === me.id && "is-current")}
                   >
                     <Avatar
                       profile={{
@@ -1317,16 +1272,12 @@ export default function SettingsModal({
                       seed={a.username}
                       size="lg"
                     />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-bold">
+                    <span className="wc-set-accounttext">
+                      <b>
                         {a.nickname || a.username}
-                        {a.id === me.id && (
-                          <span className="ml-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold tracking-wide text-emerald-600 uppercase">
-                            текущий
-                          </span>
-                        )}
-                      </span>
-                      <span className="block truncate font-mono text-[11px] font-semibold text-black/40">@{a.username}</span>
+                        {a.id === me.id && <span className="wc-set-current">текущий</span>}
+                      </b>
+                      <small>@{a.username}</small>
                     </span>
                     {switchingAccountId === a.id ? (
                       <Loader2 className="h-4 w-4 animate-spin text-black/40" />
@@ -1338,16 +1289,78 @@ export default function SettingsModal({
               )}
             </div>
 
+            {switchError && (
+              <p className="mt-3 rounded-xl border border-red-500/25 bg-red-500/5 px-3 py-2 text-[11.5px] font-semibold leading-relaxed text-red-600">
+                {switchError}
+              </p>
+            )}
+
             <button
               type="button"
               onClick={() => setAccountPickerOpen(false)}
-              className={cn(
-                "mt-5 w-full rounded-xl py-3 text-sm font-bold transition active:scale-[0.99]",
-                you ? "bg-[var(--you-primary)] text-[var(--you-on-primary)]" : "bg-ink text-white"
-              )}
+              className="wc-set-primary"
+              style={{ marginTop: 16 }}
             >
               Закрыть
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Подтверждение просмотра WinPass (два шага) ---------- */}
+      {wpConfirm > 0 && (
+        <div
+          className="wc-set-confirmoverlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wc-wp-confirm-title"
+        >
+          <button
+            type="button"
+            className="wc-set-confirm-scrim"
+            aria-label="Отмена"
+            onClick={() => setWpConfirm(0)}
+          />
+          <div className="wc-set-confirm">
+            <span className={cn("wc-set-confirmicon", wpConfirm === 2 && "is-danger")}>
+              {wpConfirm === 1 ? (
+                <Lock className="h-6 w-6" strokeWidth={1.9} />
+              ) : (
+                <ShieldCheck className="h-6 w-6" strokeWidth={1.9} />
+              )}
+            </span>
+            <span className="wc-set-confirmstep">Шаг {wpConfirm} из 2</span>
+            <h3 id="wc-wp-confirm-title">
+              {wpConfirm === 1 ? "Вы уверены?" : "Точно показать WinPass?"}
+            </h3>
+            <p>
+              {wpConfirm === 1
+                ? "WinPass — секретный код восстановления. Не показывайте его посторонним и не публикуйте в чатах."
+                : "Любой, кто увидит код, сможет войти в ваш аккаунт. Убедитесь, что рядом никого нет."}
+            </p>
+            <div className="wc-set-confirmactions">
+              <button
+                type="button"
+                className="wc-set-ghost"
+                onClick={() => setWpConfirm(0)}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (wpConfirm === 1) {
+                    setWpConfirm(2);
+                    return;
+                  }
+                  setWpConfirm(0);
+                  setWpRevealed(true);
+                }}
+                className={cn("wc-set-primary", wpConfirm === 2 && "is-danger")}
+              >
+                {wpConfirm === 1 ? "Да, продолжить" : "Показать WinPass"}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -9,6 +9,7 @@ import {
   type VerifyLevel,
 } from "../lib/supabase";
 import { formatTime } from "../lib/utils";
+import { callLogPreview, parseCallContent } from "../lib/callMessages";
 import { hasWinPro } from "../lib/winpro";
 import Avatar from "./Avatar";
 import Crown from "./Crown";
@@ -126,6 +127,8 @@ export default function Sidebar({
       const sender = chat.members.find((p) => p.id === m.sender_id);
       if (sender) who = `${sender.nickname}: `;
     }
+    const call = parseCallContent(m.content);
+    if (call) return `${who}${callLogPreview(call, m.sender_id === me.id)}`;
     if (m.audio_url) return `${who}Голосовое сообщение`;
     if (m.video_url) return `${who}Видео`;
     if (m.sticker_url) return `${who}Стикер`;

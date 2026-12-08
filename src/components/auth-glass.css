@@ -1,0 +1,550 @@
+/* ============================================================
+   WinChat 10 — Liquid Glass Auth
+   Спокойный стеклянный экран входа: одна аккуратная карточка
+   на мягкой авроре. Без тяжёлых фильтров и лишнего текста.
+   ============================================================ */
+
+.wc-auth {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  width: 100%;
+  padding: clamp(14px, 3vw, 32px);
+  overflow-x: hidden;
+  isolation: isolate;
+  color: #0d1b34;
+  background:
+    radial-gradient(ellipse 60% 52% at 2% 0%, rgba(116, 160, 255, 0.9) 0%, rgba(116, 160, 255, 0) 58%),
+    radial-gradient(ellipse 54% 48% at 100% 4%, rgba(186, 142, 255, 0.82) 0%, rgba(186, 142, 255, 0) 58%),
+    radial-gradient(ellipse 58% 54% at 102% 100%, rgba(88, 223, 201, 0.75) 0%, rgba(88, 223, 201, 0) 60%),
+    radial-gradient(ellipse 54% 50% at -4% 100%, rgba(255, 186, 232, 0.78) 0%, rgba(255, 186, 232, 0) 60%),
+    radial-gradient(ellipse 72% 54% at 48% 40%, #ffffff 0%, rgba(255, 255, 255, 0) 72%),
+    linear-gradient(166deg, #eaf2ff 0%, #d9e6fb 42%, #e4eefd 70%, #d4e2f9 100%);
+}
+
+.wc-auth::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 36%),
+    radial-gradient(ellipse 38% 30% at 78% 14%, rgba(255, 255, 255, 0.7), transparent 70%);
+}
+
+/* ---------- Карточка ---------- */
+.wc-auth-card {
+  position: relative;
+  width: 100%;
+  max-width: 432px;
+  margin: auto;
+  padding: clamp(22px, 4vw, 30px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 32px;
+  background:
+    radial-gradient(ellipse 90% 60% at 100% 0%, rgba(255, 255, 255, 0.95), transparent 62%),
+    linear-gradient(168deg, rgba(255, 255, 255, 0.86) 0%, rgba(245, 250, 255, 0.62) 54%, rgba(234, 243, 255, 0.68) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 40px 90px -46px rgba(28, 60, 130, 0.66);
+  backdrop-filter: blur(30px) saturate(170%);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  animation: wc-auth-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wc-auth-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(122, 162, 255, 0.85), rgba(167, 139, 250, 0.85), transparent);
+}
+
+@keyframes wc-auth-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Шапка ---------- */
+.wc-auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 22px;
+}
+
+.wc-auth-logo {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 15px;
+  background: linear-gradient(155deg, #ffffff, #cfe0ff 55%, #7aa2ff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 14px 30px -16px rgba(44, 86, 232, 0.7);
+}
+
+.wc-auth-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wc-auth-brandname {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #0e1b33;
+}
+
+.wc-auth-cardhead h2 {
+  margin: 0;
+  font-size: clamp(22px, 5vw, 26px);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  color: #0b1730;
+}
+
+.wc-auth-cardhead p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: rgba(20, 42, 82, 0.55);
+}
+
+/* ---------- Переключатель режимов ---------- */
+.wc-auth-switch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 18px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.wc-auth-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 4px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 800;
+  color: rgba(20, 42, 82, 0.5);
+  transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.wc-auth-switch button svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.8;
+}
+
+.wc-auth-switch button.is-active {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.98), rgba(226, 237, 255, 0.92));
+  color: #14336b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 10px 22px -16px rgba(28, 60, 130, 0.6);
+}
+
+.wc-auth-switch button:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Форма ---------- */
+.wc-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.wc-auth-fieldblock {
+  display: block;
+}
+
+.wc-auth-label {
+  display: block;
+  margin-bottom: 6px;
+  padding-left: 2px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(20, 42, 82, 0.48);
+}
+
+.wc-auth-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.wc-auth-fieldicon {
+  position: absolute;
+  left: 14px;
+  z-index: 1;
+  width: 17px;
+  height: 17px;
+  color: rgba(37, 68, 130, 0.45);
+  pointer-events: none;
+}
+
+.wc-auth-input {
+  width: 100%;
+  padding: 13px 15px 13px 43px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.56);
+  color: #0d1b34;
+  font-size: 15px;
+  font-weight: 600;
+  outline: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -10px 22px -20px rgba(44, 86, 232, 0.4);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wc-auth-input.has-action {
+  padding-right: 44px;
+}
+
+.wc-auth-input::placeholder {
+  color: rgba(20, 42, 82, 0.32);
+  font-weight: 500;
+}
+
+.wc-auth-field:focus-within .wc-auth-input {
+  border-color: rgba(96, 139, 255, 0.7);
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow:
+    0 0 0 4px rgba(76, 123, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.wc-auth-field:focus-within .wc-auth-fieldicon {
+  color: #3f6df6;
+}
+
+.wc-auth-input.is-mono {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+}
+
+.wc-auth-input:-webkit-autofill,
+.wc-auth-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0d1b34;
+  box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.9) inset;
+}
+
+.wc-auth-eye {
+  position: absolute;
+  right: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: rgba(20, 42, 82, 0.42);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.wc-auth-eye:hover {
+  background: rgba(255, 255, 255, 0.72);
+  color: #14336b;
+}
+
+.wc-auth-hint {
+  margin: 5px 0 0;
+  padding-left: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: rgba(20, 42, 82, 0.44);
+}
+
+/* ---------- Статусы ---------- */
+.wc-auth-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.45;
+  animation: wc-auth-pop 0.25s ease both;
+}
+
+.wc-auth-alert svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+
+.wc-auth-alert.is-error {
+  border: 1px solid rgba(220, 68, 88, 0.28);
+  background: rgba(255, 233, 236, 0.72);
+  color: #b3283c;
+}
+
+.wc-auth-alert.is-notice {
+  border: 1px solid rgba(63, 109, 246, 0.24);
+  background: rgba(233, 240, 255, 0.78);
+  color: #2c4ea6;
+}
+
+.wc-auth-alert.is-warn {
+  border: 1px solid rgba(210, 152, 30, 0.3);
+  background: rgba(255, 245, 220, 0.75);
+  color: #8a5a06;
+}
+
+.wc-auth-alert.is-server {
+  margin-bottom: 14px;
+}
+
+@keyframes wc-auth-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Кнопка ---------- */
+.wc-auth-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 14px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 15px;
+  background: linear-gradient(135deg, #6f93ff 0%, #3f6df6 52%, #7a5cf0 100%);
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 850;
+  letter-spacing: 0.01em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 18px 34px -20px rgba(44, 86, 232, 0.85);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.wc-auth-submit:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 22px 40px -20px rgba(44, 86, 232, 0.95);
+}
+
+.wc-auth-submit:active {
+  transform: scale(0.985);
+}
+
+.wc-auth-submit:disabled {
+  opacity: 0.62;
+}
+
+.wc-auth-submit svg {
+  width: 17px;
+  height: 17px;
+  transition: transform 0.2s ease;
+}
+
+.wc-auth-submit:hover svg {
+  transform: translateX(2px);
+}
+
+/* ---------- Экран с выданным WinPass ---------- */
+.wc-auth-issued {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  margin: auto;
+  padding: 30px 24px;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 32px;
+  background:
+    radial-gradient(ellipse 90% 60% at 100% 0%, rgba(255, 255, 255, 0.95), transparent 62%),
+    linear-gradient(168deg, rgba(255, 255, 255, 0.86) 0%, rgba(240, 247, 255, 0.64) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 40px 90px -46px rgba(28, 60, 130, 0.66);
+  backdrop-filter: blur(30px) saturate(170%);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  animation: wc-auth-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wc-auth-issuedicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 15px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.95), rgba(200, 219, 255, 0.8));
+  color: #2c56e8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 16px 34px -20px rgba(44, 86, 232, 0.8);
+}
+
+.wc-auth-issued h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #0b1730;
+}
+
+.wc-auth-issued > p {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1.55;
+  color: rgba(20, 42, 82, 0.58);
+}
+
+.wc-auth-passbox {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px dashed rgba(63, 109, 246, 0.42);
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.72), rgba(228, 238, 255, 0.6));
+}
+
+.wc-auth-passbox span {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(44, 78, 166, 0.7);
+}
+
+.wc-auth-passbox strong {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.4;
+  word-break: break-all;
+  color: #0d1b34;
+}
+
+.wc-auth-issuedbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 800;
+  transition: transform 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+}
+
+.wc-auth-issuedbtn:active {
+  transform: scale(0.985);
+}
+
+.wc-auth-issuedbtn.is-primary {
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: linear-gradient(135deg, #6f93ff, #3f6df6 55%, #7a5cf0);
+  color: #fff;
+  box-shadow: 0 16px 32px -20px rgba(44, 86, 232, 0.85);
+}
+
+.wc-auth-issuedbtn.is-primary.is-copied {
+  background: linear-gradient(135deg, #34d399, #10b981);
+  box-shadow: 0 16px 32px -20px rgba(16, 185, 129, 0.8);
+}
+
+.wc-auth-issuedbtn.is-ghost {
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.55);
+  color: #14336b;
+}
+
+.wc-auth-issuednote {
+  margin: 12px 0 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(20, 42, 82, 0.4);
+}
+
+/* ---------- Телефоны ---------- */
+@media (max-width: 480px) {
+  .wc-auth {
+    padding: 12px;
+  }
+
+  .wc-auth-card {
+    padding: 20px 16px 22px;
+    border-radius: 26px;
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+  }
+
+  .wc-auth-brand {
+    margin-bottom: 18px;
+  }
+
+  .wc-auth-input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .wc-auth-switch button {
+    font-size: 10.5px;
+  }
+
+  .wc-auth-switch button svg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wc-auth-card,
+  .wc-auth-issued {
+    animation: none !important;
+  }
+}

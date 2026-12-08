@@ -10,7 +10,10 @@
 .oob10-font button,
 .oob10-font textarea,
 .oob10-font select {
-  font-family: "WinChat Sans", "Nunito", "Libre Franklin", Roboto, ui-sans-serif, system-ui, sans-serif;
+  font-family: "TikTok Sans", ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 413;
+  font-variation-settings: "slnt" -2, "wdth" 109.5;
 }
 
 .oob10-root {
