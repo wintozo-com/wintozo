@@ -1,0 +1,484 @@
+/* ============================================================
+   WinChat Glass — boot animation
+   Спокойное светлое стекло: почти белый фон с мягкой авророй,
+   одна стеклянная плитка с логотипом и аккуратный «WinChat Glass».
+   Только transform/opacity — без сетки, лучей и искр.
+   ============================================================ */
+
+.glassboot {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  color: #0b1730;
+  font-family: "TikTok Sans", ui-sans-serif, system-ui, sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 413;
+  font-variation-settings: "slnt" -2, "wdth" 109.5;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  background:
+    radial-gradient(ellipse 70% 52% at 14% 10%, rgba(120, 158, 248, 0.22), transparent 62%),
+    radial-gradient(ellipse 62% 48% at 88% 14%, rgba(178, 146, 250, 0.18), transparent 64%),
+    radial-gradient(ellipse 66% 52% at 84% 90%, rgba(110, 224, 205, 0.16), transparent 64%),
+    radial-gradient(ellipse 60% 50% at 10% 88%, rgba(255, 176, 222, 0.16), transparent 64%),
+    linear-gradient(180deg, #fcfdff 0%, #f4f8ff 52%, #eef4ff 100%);
+  animation: glassboot-in 420ms ease both;
+}
+
+.glassboot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 50% at 50% 32%, rgba(255, 255, 255, 0.85), transparent 70%);
+}
+
+.glassboot[data-phase="exit"] {
+  animation: glassboot-out 460ms ease both;
+}
+
+/* ---------- Мягкая аврора на фоне ---------- */
+.glassboot__sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.glassboot__wash {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.55;
+  will-change: transform;
+}
+
+.glassboot__wash.is-1 {
+  top: -26%;
+  left: -18%;
+  width: 58%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 44% 42%, rgba(96, 150, 255, 0.42), transparent 66%);
+  animation: glassboot-drift-a 26s ease-in-out infinite alternate;
+}
+
+.glassboot__wash.is-2 {
+  top: -20%;
+  right: -20%;
+  width: 52%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 56% 44%, rgba(168, 128, 255, 0.38), transparent 66%);
+  animation: glassboot-drift-b 32s ease-in-out -8s infinite alternate;
+}
+
+.glassboot__wash.is-3 {
+  right: -18%;
+  bottom: -28%;
+  width: 54%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 46% 54%, rgba(64, 214, 190, 0.34), transparent 68%);
+  animation: glassboot-drift-a 29s ease-in-out -14s infinite alternate-reverse;
+}
+
+.glassboot__wash.is-4 {
+  bottom: -30%;
+  left: -20%;
+  width: 50%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 52% 46%, rgba(255, 158, 208, 0.32), transparent 68%);
+  animation: glassboot-drift-b 34s ease-in-out -5s infinite alternate-reverse;
+}
+
+/* ---------- Центр ---------- */
+.glassboot__center {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition:
+    opacity 460ms ease,
+    transform 460ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glassboot[data-phase="exit"] .glassboot__center {
+  opacity: 0;
+  transform: scale(1.03);
+}
+
+.glassboot__stage {
+  --unit: min(62vw, 280px);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--unit);
+  height: var(--unit);
+}
+
+/* Свечение под плиткой */
+.glassboot__halo {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 46% 42%, rgba(255, 255, 255, 0.95), transparent 54%),
+    radial-gradient(ellipse 62% 56% at 52% 54%, rgba(90, 143, 255, 0.26), transparent 68%),
+    radial-gradient(ellipse 50% 46% at 68% 70%, rgba(150, 120, 250, 0.2), transparent 72%);
+  animation: glassboot-halo 6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Одно тонкое кольцо */
+.glassboot__ring {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(60, 100, 190, 0.14);
+  border-radius: 50%;
+  pointer-events: none;
+  transform: scale(0.94);
+  transition:
+    transform 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 900ms ease;
+}
+
+.glassboot[data-phase="settle"] .glassboot__ring,
+.glassboot[data-phase="reveal"] .glassboot__ring {
+  transform: scale(1);
+}
+
+/* ---------- Стеклянная плитка ---------- */
+.glassboot__tile {
+  position: relative;
+  z-index: 3;
+  width: 46%;
+  aspect-ratio: 1;
+  padding: 3.4%;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 31%;
+  background: linear-gradient(157deg, rgba(255, 255, 255, 0.97), rgba(216, 232, 255, 0.86));
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    inset 0 -10px 22px -16px rgba(44, 86, 232, 0.4),
+    0 0 0 8px rgba(255, 255, 255, 0.2),
+    0 30px 64px -24px rgba(44, 86, 232, 0.5);
+  animation: glassboot-tile-in 1000ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.glassboot__tile img {
+  width: 100%;
+  height: 100%;
+  border-radius: 26%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+}
+
+.glassboot__tile-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 31%;
+  pointer-events: none;
+  background: linear-gradient(
+    116deg,
+    rgba(255, 255, 255, 0) 24%,
+    rgba(255, 255, 255, 0.7) 40%,
+    rgba(255, 255, 255, 0) 54%
+  );
+  transform: translateX(-130%);
+  opacity: 0;
+}
+
+.glassboot__tile-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 31%;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+    inset 0 10px 16px -13px rgba(255, 255, 255, 0.95);
+}
+
+/* Мягкое расширение света при фиксации */
+.glassboot__bloom {
+  position: absolute;
+  z-index: 2;
+  width: 74%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9), rgba(150, 190, 255, 0.28) 44%, transparent 66%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Подпись ---------- */
+.glassboot__caption {
+  display: flex;
+  margin-top: clamp(24px, 5vh, 40px);
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 700ms ease,
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glassboot[data-phase="settle"] .glassboot__caption,
+.glassboot[data-phase="reveal"] .glassboot__caption,
+.glassboot[data-phase="exit"] .glassboot__caption {
+  opacity: 1;
+  transform: none;
+}
+
+.glassboot__word {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.glassboot__word-main {
+  font-size: clamp(2rem, 7.6vw, 2.7rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  padding-bottom: 0.04em;
+  background: linear-gradient(118deg, #0a1428 0%, #1c355f 54%, #2f5aa0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.glassboot__word-glass {
+  margin-top: 9px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.46em;
+  line-height: 1;
+  text-transform: uppercase;
+  background: linear-gradient(100deg, #4a86ff, #6a63f0 58%, #a071f2);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  padding-left: 0.46em;
+}
+
+.glassboot__bar {
+  position: relative;
+  width: 132px;
+  height: 3px;
+  margin-top: 22px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(30, 64, 140, 0.1);
+  transition: opacity 420ms ease;
+}
+
+.glassboot__bar i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42%;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(79, 184, 255, 0), #4f8bff 28%, #6f6cf0 72%, rgba(111, 108, 240, 0));
+  animation: glassboot-progress 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.glassboot[data-phase="reveal"] .glassboot__bar,
+.glassboot[data-phase="exit"] .glassboot__bar {
+  opacity: 0;
+}
+
+/* ---------- Фазы ---------- */
+.glassboot[data-phase="settle"] .glassboot__tile,
+.glassboot[data-phase="reveal"] .glassboot__tile {
+  animation: none;
+  transform: scale(1);
+  opacity: 1;
+}
+
+.glassboot[data-phase="settle"] .glassboot__tile {
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    inset 0 -10px 22px -16px rgba(44, 86, 232, 0.4),
+    0 0 0 9px rgba(255, 255, 255, 0.24),
+    0 34px 72px -24px rgba(44, 86, 232, 0.56);
+}
+
+.glassboot[data-phase="reveal"] .glassboot__tile {
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    inset 0 -10px 22px -16px rgba(44, 86, 232, 0.4),
+    0 0 0 10px rgba(255, 255, 255, 0.28),
+    0 0 60px rgba(120, 170, 255, 0.4),
+    0 34px 76px -22px rgba(44, 86, 232, 0.6);
+}
+
+.glassboot[data-phase="reveal"] .glassboot__tile-sheen {
+  animation: glassboot-sheen 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.glassboot[data-phase="reveal"] .glassboot__bloom {
+  animation: glassboot-bloom 1.2s ease-out both;
+}
+
+/* ---------- Анимации ---------- */
+@keyframes glassboot-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes glassboot-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes glassboot-drift-a {
+  from {
+    transform: translate3d(-2.5%, -2%, 0) scale(0.98);
+  }
+  to {
+    transform: translate3d(2.5%, 2%, 0) scale(1.08);
+  }
+}
+
+@keyframes glassboot-drift-b {
+  from {
+    transform: translate3d(2%, -2.5%, 0) scale(1.06);
+  }
+  to {
+    transform: translate3d(-2%, 2.5%, 0) scale(0.98);
+  }
+}
+
+@keyframes glassboot-halo {
+  0%,
+  100% {
+    opacity: 0.8;
+    transform: scale(0.99);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes glassboot-tile-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes glassboot-sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-130%);
+  }
+  18% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(130%);
+  }
+}
+
+@keyframes glassboot-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  30% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes glassboot-progress {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+
+/* ---------- Телефоны ---------- */
+@media (max-width: 640px) {
+  .glassboot__stage {
+    --unit: min(68vw, 260px);
+  }
+
+  .glassboot__bar {
+    width: 118px;
+  }
+}
+
+@media (max-width: 380px) {
+  .glassboot__stage {
+    --unit: min(70vw, 230px);
+  }
+
+  .glassboot__word-main {
+    font-size: 1.85rem;
+  }
+
+  .glassboot__bar {
+    width: 106px;
+  }
+}
+
+/* ---------- Слабые устройства ---------- */
+@media (max-width: 900px) {
+  .glassboot__wash {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glassboot,
+  .glassboot__wash,
+  .glassboot__halo,
+  .glassboot__tile,
+  .glassboot__tile-sheen,
+  .glassboot__bloom,
+  .glassboot__bar i,
+  .glassboot[data-phase="exit"] {
+    animation: none !important;
+  }
+
+  .glassboot__tile {
+    opacity: 1;
+    transform: none;
+  }
+
+  .glassboot__caption {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -53,6 +53,17 @@ import { cn } from "../utils/cn";
 import StickerPanel from "./StickerPanel";
 
 const GROUP_WINDOW = 5 * 60 * 1000;
+const MAX_ATTACHMENTS = 10;
+const MAX_VIDEO_BYTES = 250 * 1024 * 1024;
+
+/** Вложение, выбранное до отправки: можно добавить подпись и отправить пачкой. */
+type PendingAttachment = {
+  id: string;
+  file: File;
+  kind: "image" | "video";
+  /** objectURL для превью изображения (у видео — пустая строка). */
+  previewUrl: string;
+};
 
 interface Props {
   me: Profile;
@@ -103,6 +114,9 @@ export default function ChatView({
   const savedHintTimer = useRef<number | undefined>(undefined);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [hasText, setHasText] = useState(false);
+  /** Вложения, ожидающие отправки (не отправляются сразу после выбора). */
+  const [pending, setPending] = useState<PendingAttachment[]>([]);
+  const pendingRef = useRef<PendingAttachment[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
   const [editBusy, setEditBusy] = useState(false);
@@ -286,10 +300,92 @@ export default function ChatView({
     []
   );
 
+  /* ---------- вложения до отправки ---------- */
+  useEffect(() => {
+    pendingRef.current = pending;
+  }, [pending]);
+
+  useEffect(
+    () => () => {
+      pendingRef.current.forEach((p) => {
+        if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+      });
+    },
+    []
+  );
+
+  /* При смене чата не тащим неотправленные вложения в другой чат. */
+  useEffect(() => {
+    clearPendingAttachments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId]);
+
+  function clearPendingAttachments() {
+    setPending((prev) => {
+      prev.forEach((p) => {
+        if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+      });
+      return [];
+    });
+  }
+
+  function removePendingAttachment(id: string) {
+    setPending((prev) => {
+      const target = prev.find((p) => p.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((p) => p.id !== id);
+    });
+  }
+
+  /** Добавить выбранные файлы в очередь — без немедленной отправки. */
+  function stageFiles(files: FileList | null) {
+    if (!files || !files.length) return;
+    const accepted: PendingAttachment[] = [];
+    for (const file of Array.from(files)) {
+      const kind: PendingAttachment["kind"] | null = file.type.startsWith("image/")
+        ? "image"
+        : file.type.startsWith("video/")
+          ? "video"
+          : null;
+      if (!kind) continue;
+      if (kind === "video" && file.size > MAX_VIDEO_BYTES) {
+        flashError("Видео больше 250 МБ — выберите файл поменьше", 6000);
+        continue;
+      }
+      if (pending.length + accepted.length >= MAX_ATTACHMENTS) {
+        flashError(`Можно прикрепить не больше ${MAX_ATTACHMENTS} файлов`);
+        break;
+      }
+      accepted.push({
+        id: uuid(),
+        file,
+        kind,
+        previewUrl: kind === "image" ? URL.createObjectURL(file) : "",
+      });
+    }
+    if (accepted.length) {
+      setPending((prev) => [...prev, ...accepted]);
+      // Фокус в поле ввода — чтобы сразу можно было добавить подпись.
+      textRef.current?.focus();
+    }
+  }
+
   function flashError(msg: string, ms = 3600) {
     setSendError(msg);
     window.clearTimeout(errTimer.current);
     errTimer.current = window.setTimeout(() => setSendError(null), ms);
+  }
+
+  /** Очистить поле ввода после успешной отправки. */
+  function resetComposer() {
+    uncontrolledText.current = "";
+    setHasText(false);
+    const ta = textRef.current;
+    if (ta) {
+      ta.value = "";
+      ta.style.height = "auto";
+    }
+    autoResize();
   }
 
   /* ---------- отправка ---------- */
@@ -305,14 +401,17 @@ export default function ChatView({
     videoExt?: string;
     /** true — видеокружок (круглый), false — обычное видео из галереи. */
     videoCircle?: boolean;
-  }) {
+  }): Promise<boolean> {
     const ta = textRef.current;
     // Читаем актуальное значение из DOM — на мобильных Android при IME-вводе
     // uncontrolledText может быть устаревшим, пока не сработает compositionend.
     const content = (ta?.value ?? uncontrolledText.current).trim();
-    if (!content && !opts?.image && !opts?.stickerUrl && !opts?.audio && !opts?.video) return;
-    if (!canPost) return flashError("В канале писать могут только администраторы");
-    if (sending) return;
+    if (!content && !opts?.image && !opts?.stickerUrl && !opts?.audio && !opts?.video) return false;
+    if (!canPost) {
+      flashError("В канале писать могут только администраторы");
+      return false;
+    }
+    if (sending) return false;
     setSending(true);
     try {
       let image_url: string | null = null;
@@ -369,16 +468,8 @@ export default function ChatView({
         setMessages(next);
         notifySavedNotesChanged(me.id);
         onActivity(m);
-        if (!opts?.audio && !opts?.video) {
-          uncontrolledText.current = "";
-          setHasText(false);
-          if (ta) {
-            ta.value = "";
-            ta.style.height = "auto";
-          }
-          autoResize();
-        }
-        return;
+        resetComposer();
+        return true;
       }
 
       const { data, error } = await supabase
@@ -401,15 +492,8 @@ export default function ChatView({
       const m = data as Message;
       setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
       onActivity(m);
-      if (!opts?.audio && !opts?.video) {
-        uncontrolledText.current = "";
-        setHasText(false);
-        if (ta) {
-          ta.value = "";
-          ta.style.height = "auto";
-        }
-        autoResize();
-      }
+      resetComposer();
+      return true;
     } catch {
       flashError(
         opts?.stickerUrl
@@ -422,6 +506,7 @@ export default function ChatView({
                 ? "Не удалось отправить фото"
                 : "Не удалось отправить сообщение"
       );
+      return false;
     } finally {
       setSending(false);
       setUploading(false);
@@ -429,16 +514,17 @@ export default function ChatView({
   }
 
   /* ---------- видео из галереи: сжимаем перед отправкой ---------- */
-  async function sendVideoFile(file: File) {
-    if (sending || compressing) return;
-    if (file.size > 250 * 1024 * 1024) {
-      return flashError("Видео больше 250 МБ — выберите файл поменьше", 6000);
+  async function sendVideoFile(file: File): Promise<boolean> {
+    if (sending || compressing) return false;
+    if (file.size > MAX_VIDEO_BYTES) {
+      flashError("Видео больше 250 МБ — выберите файл поменьше", 6000);
+      return false;
     }
     setCompressing(true);
     setCompressPct(0);
     try {
       const result = await compressVideo(file, (p) => setCompressPct(p));
-      await send({
+      return await send({
         video: result.blob,
         videoSeconds: result.duration,
         videoMime: result.mime,
@@ -451,9 +537,31 @@ export default function ChatView({
           : "Не удалось обработать видео — попробуйте другой файл",
         6000
       );
+      return false;
     } finally {
       setCompressing(false);
       setCompressPct(0);
+    }
+  }
+
+  /**
+   * Отправить всё, что стоит в очереди вложений.
+   * Подпись уходит с первым файлом, остальные — следом отдельными сообщениями
+   * (схема сообщения хранит одно медиа на запись).
+   */
+  async function sendPending() {
+    if (sending || compressing) return;
+    if (!pending.length) {
+      await send();
+      return;
+    }
+    for (const item of pending) {
+      const ok =
+        item.kind === "video"
+          ? await sendVideoFile(item.file)
+          : await send({ image: item.file });
+      if (!ok) break;
+      removePendingAttachment(item.id);
     }
   }
 
@@ -1388,12 +1496,46 @@ export default function ChatView({
             <div className="flex min-w-0 items-end gap-1 sm:gap-2">
               <div
                 className={cn(
-                  "flex min-w-0 flex-1 items-end gap-0.5 px-1 py-1 transition sm:gap-1 sm:px-2 sm:py-1.5",
+                  "flex min-w-0 flex-1 flex-col gap-1 px-1 py-1 transition sm:px-2 sm:py-1.5",
                   youMode
                     ? "you-composer"
                     : "rounded-[22px] border border-black/10 bg-white shadow-sm focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent/10"
                 )}
               >
+                {pending.length > 0 && (
+                  <div className="animate-fade-in flex w-full gap-2 overflow-x-auto px-1 pt-1 pb-0.5">
+                    {pending.map((item) => (
+                      <div
+                        key={item.id}
+                        className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-white/70 bg-white/70 shadow-sm"
+                      >
+                        {item.kind === "image" ? (
+                          <img
+                            src={item.previewUrl}
+                            alt="Вложение"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-indigo-500/90 to-violet-600/90 text-white">
+                            <Video className="h-5 w-5" strokeWidth={1.9} />
+                            <span className="max-w-full truncate px-1 font-mono text-[8px] uppercase opacity-90">
+                              {item.file.name.split(".").pop() || "video"}
+                            </span>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removePendingAttachment(item.id)}
+                          className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
+                          aria-label="Убрать вложение"
+                        >
+                          <X className="h-3 w-3" strokeWidth={2.6} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex w-full min-w-0 items-end gap-0.5 sm:gap-1">
                 <button
                   onClick={() => fileRef.current?.click()}
                   disabled={uploading || compressing || sending}
@@ -1455,7 +1597,7 @@ export default function ChatView({
                     // Enter во время IME-ввода (предиктивный ввод) не отправляет сообщение
                     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault();
-                      send();
+                      void sendPending();
                     }
                   }}
                   placeholder={chat.isSaved ? "Заметка" : "Сообщение"}
@@ -1470,27 +1612,25 @@ export default function ChatView({
                   ref={fileRef}
                   type="file"
                   accept="image/*,video/*"
+                  multiple
                   hidden
                   onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) {
-                      if (f.type.startsWith("video/")) sendVideoFile(f);
-                      else send({ image: f });
-                    }
+                    stageFiles(e.target.files);
                     e.target.value = "";
                   }}
                 />
+                </div>
               </div>
 
-              {hasText ? (
+              {hasText || pending.length > 0 ? (
                 <button
-                  onClick={() => send()}
+                  onClick={() => void sendPending()}
                   disabled={sending || compressing}
                   className={cn(
                     "flex h-9 w-9 shrink-0 items-center justify-center transition active:scale-95 disabled:opacity-25 sm:h-11 sm:w-11",
                     youMode ? "you-fab" : "rounded-full bg-ink text-white hover:bg-black"
                   )}
-                  aria-label="Отправить сообщение"
+                  aria-label={pending.length > 0 ? "Отправить вложения" : "Отправить сообщение"}
                 >
                   {sending && !uploading ? (
                     <Loader2 className="h-4.5 w-4.5 animate-spin" />
@@ -1540,7 +1680,9 @@ export default function ChatView({
               ? `сжимаем видео… ${Math.round(compressPct * 100)}%`
               : uploading
                 ? "загрузка вложения…"
-                : recording
+                : pending.length > 0
+                  ? `Прикреплено: ${pending.length} — добавьте подпись и отправьте`
+                  : recording
                   ? "идёт запись — нажмите стрелку, чтобы отправить"
                   : !canPost
                     ? "Писать в канал могут только администраторы"

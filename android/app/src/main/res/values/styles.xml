@@ -13,6 +13,16 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+
+        <!-- Edge-to-edge (Android 15+): прозрачные системные панели,
+             тёмные иконки на светлом стеклянном фоне.
+             Отступы WebView задаёт Capacitor (adjustMarginsForEdgeToEdge). -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#FFE7EFFD</item>
     </style>
 
 

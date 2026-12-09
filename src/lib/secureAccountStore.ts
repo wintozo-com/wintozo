@@ -11,6 +11,7 @@
  *  3) восстанавливает настройки в localStorage ДО инициализации Supabase Auth.
  */
 import { supabase, type Profile } from "./supabase";
+import { WINCHAT_MEDIA } from "./servers";
 import {
   ensureWinChatFolders,
   isNativeStorageAvailable,
@@ -33,7 +34,7 @@ const SETTINGS_KEYS = [
   "winchat_glass_prev_theme",
   "winchat_device_id",
   "winchat_impersonate",
-  "winchat_media_counter",
+  `${WINCHAT_MEDIA}_counter`,
 ];
 
 export interface SecureAccountMeta {

@@ -52,6 +52,7 @@ import { APP_BRAND, isStoreApp, isYouOnlyApp } from "./lib/appVariant";
 import Auth from "./components/Auth";
 import BootAnimation from "./components/BootAnimation";
 import BootAnimationYou from "./components/BootAnimation_you";
+import BootAnimationGlass from "./components/BootAnimationGlass";
 import YouBootPrompt from "./components/YouBootPrompt";
 import {
   getBootStyle,
@@ -639,7 +640,12 @@ export default function App() {
       "winpro-bg-crown-rain",
       "winpro-bg-gradient-shift",
       "winpro-bg-ripple",
-      "winpro-bg-nebula"
+      "winpro-bg-nebula",
+      "winpro-bg-liquid-gold",
+      "winpro-bg-prism",
+      "winpro-bg-meteors",
+      "winpro-bg-orbits",
+      "winpro-bg-holo"
     );
     const anim = getAnimationId();
     if (winPro && anim !== "off") root.classList.add(`winpro-bg-${anim}`);
@@ -654,7 +660,12 @@ export default function App() {
         "winpro-bg-crown-rain",
         "winpro-bg-gradient-shift",
         "winpro-bg-ripple",
-        "winpro-bg-nebula"
+        "winpro-bg-nebula",
+        "winpro-bg-liquid-gold",
+        "winpro-bg-prism",
+        "winpro-bg-meteors",
+        "winpro-bg-orbits",
+        "winpro-bg-holo"
       );
       if (!profile || !isWinProActive(profile)) return;
       const anim = getAnimationId();
@@ -817,15 +828,25 @@ export default function App() {
 
   if (!splashDone || booting || (session && !profile)) {
     /* Первый запуск после установки/обновления показывает выбранную заставку дольше. */
+    const bootReady = !booting && !(session && !profile);
+    if (bootStyle === "winchat_you_liquid") {
+      return (
+        <BootAnimationGlass
+          ready={bootReady}
+          long={longBoot}
+          onDone={() => setSplashDone(true)}
+        />
+      );
+    }
     return useYouBoot ? (
       <BootAnimationYou
-        ready={!booting && !(session && !profile)}
+        ready={bootReady}
         long={longBoot}
         onDone={() => setSplashDone(true)}
       />
     ) : (
       <BootAnimation
-        ready={!booting && !(session && !profile)}
+        ready={bootReady}
         long={longBoot}
         variant={bootStyle === "dots" ? "dots" : "classic"}
         onDone={() => setSplashDone(true)}

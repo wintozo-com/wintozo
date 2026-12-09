@@ -9,9 +9,9 @@
  *  • Первый запуск после установки/обновления запускает фоновую загрузку сам.
  */
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { WINCHAT_MEDIA } from "./servers";
 
-export const CALL_PREVIEW_URL =
-  "https://github.com/wintozo-com/winchat_media/raw/refs/heads/main/calls_prewiew.webm";
+export const CALL_PREVIEW_URL = `https://github.com/wintozo-com/${WINCHAT_MEDIA}/raw/refs/heads/main/calls_prewiew.webm`;
 
 export const CALL_PREVIEW_FILE = "calls_prewiew.webm";
 /** Публичный путь, куда кладётся файл на Android. */

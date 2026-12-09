@@ -21,8 +21,8 @@ const CHECKS = [
 ];
 
 /**
- * OOBE обновления на WinChat 10: прозрачная «10» → WinChat Glass →
- * логотип → проверка WinPro → вход в мессенджер.
+ * OOBE обновления на WinChat 10: большой стеклянный герой → проверка
+ * с живым прогрессом → вход в мессенджер.
  */
 export default function OobeUpdate10({ winPro, onFinish }: Props) {
   const [step, setStep] = useState<1 | 2>(1);
@@ -63,89 +63,145 @@ export default function OobeUpdate10({ winPro, onFinish }: Props) {
     window.scrollTo({ top: 0 });
   }, [step]);
 
+  const pct = Math.round(
+    ((checksDone ? CHECKS.length : checkPhase) / CHECKS.length) * 100
+  );
+  const currentCheck = CHECKS[Math.min(checkPhase, CHECKS.length - 1)];
+
   return (
-    <div className="oob10-root oob10-font">
+    <div className="wx10-root wx10-font">
       <Oobe10Aurora />
       <Oobe10Steps step={step} total={2} />
 
-      <div className="oob10-shell">
-        {step === 1 && (
-          <>
-            <Oobe10Hero />
-            <p className="oob10-copy">
+      {step === 1 && (
+        <div className="wx10-page">
+          <Oobe10Hero>
+            <p className="wx10-lead">
               Обновление успешно завершено! Добро пожаловать в юбилейную{" "}
               <b>10 версию WinChat</b>! Liquid Glass тема снова вернулась и в
               улучшеном стиле!
             </p>
             <Oobe10Button onClick={() => setStep(2)}>Продолжить</Oobe10Button>
-          </>
-        )}
+          </Oobe10Hero>
+        </div>
+      )}
 
-        {step === 2 && (
-          <>
-            <div className="oob10-card">
-              {!checksDone ? (
-                <>
-                  <div className="oob10-checks">
-                    {CHECKS.map((label, i) => {
-                      const done = i < checkPhase;
-                      const current = i === checkPhase;
-                      return (
-                        <div
-                          key={label}
-                          className={cn("oob10-check", !done && !current && "is-pending")}
-                        >
-                          <span
+      {step === 2 && (
+        <div className="wx10-page">
+          <section className="wx10-check-layout">
+            <aside className="wx10-check-aside">
+              <div className={cn("wx10-progress-orb", checksDone && "is-done")}>
+                <span className="wx10-progress-sheen" />
+                <span className="wx10-progress-ring is-1" />
+                <span className="wx10-progress-ring is-2" />
+                <span className="wx10-progress-ring is-3" />
+
+                <span className="wx10-progress-core">
+                  {checksDone ? (
+                    winPro ? (
+                      <ShieldCheck className="h-9 w-9" strokeWidth={2.2} />
+                    ) : (
+                      <Rocket className="h-9 w-9" strokeWidth={2.2} />
+                    )
+                  ) : (
+                    <>
+                      <span className="wx10-progress-pct">
+                        {pct}
+                        <i>%</i>
+                      </span>
+                      <span className="wx10-progress-caption">
+                        {currentCheck}
+                      </span>
+                    </>
+                  )}
+                </span>
+              </div>
+            </aside>
+
+            <div className="wx10-check-main">
+              <div className="wx10-panel">
+                <div className="wx10-panel-head">
+                  <span className="wx10-panel-brand">
+                    <img src="/logo.jpg" alt="" />
+                    <b>WinChat</b>
+                    <i>10</i>
+                  </span>
+                </div>
+
+                {!checksDone ? (
+                  <>
+                    <div className="wx10-check-list">
+                      {CHECKS.map((label, i) => {
+                        const done = i < checkPhase;
+                        const current = i === checkPhase;
+                        return (
+                          <div
+                            key={label}
                             className={cn(
-                              "oob10-check-dot",
+                              "wx10-check-row",
                               done && "is-done",
-                              current && "is-current"
+                              current && "is-active",
+                              !done && !current && "is-pending"
                             )}
                           >
-                            {done ? (
-                              <CheckCheck className="h-3.5 w-3.5" strokeWidth={3} />
-                            ) : current ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2.8} />
-                            ) : (
-                              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                            )}
-                          </span>
-                          <span className="oob10-check-label">{label}</span>
-                        </div>
-                      );
-                    })}
+                            <span className="wx10-check-num">
+                              {String(i + 1).padStart(2, "0")}
+                            </span>
+                            <span className="wx10-check-marker">
+                              {done ? (
+                                <CheckCheck className="h-4 w-4" strokeWidth={3} />
+                              ) : current ? (
+                                <Loader2
+                                  className="h-4 w-4 animate-spin"
+                                  strokeWidth={2.6}
+                                />
+                              ) : (
+                                <span className="wx10-check-dot" />
+                              )}
+                            </span>
+                            <span className="wx10-check-label">{label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="wx10-progress" aria-hidden>
+                      <span style={{ width: `${Math.max(4, pct)}%` }} />
+                    </div>
+                  </>
+                ) : (
+                  <div className="wx10-result">
+                    <span className="wx10-result-icon">
+                      {winPro ? (
+                        <ShieldCheck className="h-6 w-6" strokeWidth={2.4} />
+                      ) : (
+                        <Rocket className="h-6 w-6" strokeWidth={2.4} />
+                      )}
+                    </span>
+                    <div className="wx10-result-copy">
+                      <p className="wx10-result-text">
+                        {winPro
+                          ? "WinPro активен — WinChat Glass уже выбрана как основная тема."
+                          : "WinChat Glass доступна всем. WinPro можно получить у администратора или в раздаче."}
+                      </p>
+                      <p className="wx10-result-sub">
+                        Настройки → Оформление → WinChat Glass
+                      </p>
+                    </div>
                   </div>
-                  <div className="oob10-progress" aria-hidden>
-                    <span />
-                  </div>
-                </>
-              ) : (
-                <div className="oob10-result">
-                  <span className="oob10-result-icon">
-                    {winPro ? (
-                      <ShieldCheck className="h-6 w-6" strokeWidth={2.4} />
-                    ) : (
-                      <Rocket className="h-6 w-6" strokeWidth={2.4} />
-                    )}
-                  </span>
-                  <p className="oob10-result-text">
-                    {winPro
-                      ? "WinPro активен — WinChat Glass уже выбрана как основная тема."
-                      : "WinChat Glass доступна всем. WinPro можно получить у администратора или в раздаче."}
-                  </p>
-                  <p className="oob10-result-sub">
-                    Настройки → Оформление → WinChat Glass
-                  </p>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
 
-            <Oobe10Button disabled={!checksDone} onClick={onFinish}>
-              Далее
-            </Oobe10Button>
-          </>
-        )}
-      </div>
+              <Oobe10Button
+                disabled={!checksDone}
+                onClick={onFinish}
+                className="is-block"
+              >
+                Далее
+              </Oobe10Button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

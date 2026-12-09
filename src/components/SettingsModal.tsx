@@ -942,93 +942,134 @@ export default function SettingsModal({
 
             {/* ===== WinPro ===== */}
             {activeTab === "winpro" && (
-              <div className="wc-set-section">
-                {winPro ? (
-                  <>
-                    <div className="wc-set-winpro">
-                      <div className="wc-set-crownbox">
-                        <Crown size="lg" className="h-8 w-8" />
-                      </div>
-                      <h4 className="wc-set-winprotitle">WinPro активен</h4>
-                      <p className="wc-set-winprosub">
-                        Осталось {winproDaysLeft(me)} дн. — до {winproExpiresLabel(me)}
+              <div className="wc-set-section wc-pro">
+                <div className={cn("wc-pro-hero", winPro ? "is-active" : "is-locked")}>
+                  <span className="wc-pro-aurora" aria-hidden />
+                  <span className="wc-pro-shine" aria-hidden />
+                  <span className="wc-pro-ring is-one" aria-hidden />
+                  <span className="wc-pro-ring is-two" aria-hidden />
+
+                  <div className="wc-pro-top">
+                    <span className="wc-pro-eyebrow">
+                      <Crown size="xs" />
+                      WinPro
+                    </span>
+                    <span className={cn("wc-pro-status", winPro ? "is-on" : "is-off")}>
+                      <span className="wc-pro-dot" aria-hidden />
+                      {winPro ? "Активен" : "Закрытый клуб"}
+                    </span>
+                  </div>
+
+                  <div className="wc-pro-lockup">
+                    <span className="wc-pro-crown">
+                      <Crown size="lg" className="h-9 w-9" />
+                    </span>
+                    <div className="wc-pro-titles">
+                      <h4 className="wc-pro-title">{winPro ? "WinPro активен" : "WinPro"}</h4>
+                      <p className="wc-pro-sub">
+                        {winPro
+                          ? `Осталось ${winproDaysLeft(me)} дн. — до ${winproExpiresLabel(me)}`
+                          : "Премиум-подписка WinChat: корона, серая галочка, палитры и секретные анимации."}
                       </p>
-                      <ul className="wc-set-winprolist">
-                        {[
+                    </div>
+                  </div>
+
+                  <div className="wc-pro-stats">
+                    <div>
+                      <b>{winPro ? winproDaysLeft(me) : "—"}</b>
+                      <span>дней</span>
+                    </div>
+                    <div>
+                      <b>{ANIMATIONS.filter((a) => a.id !== "off").length}</b>
+                      <span>анимаций</span>
+                    </div>
+                    <div>
+                      <b>3</b>
+                      <span>палитры</span>
+                    </div>
+                  </div>
+
+                  <ul className="wc-pro-perks">
+                    {(winPro
+                      ? [
                           "Золотая корона в профиле и чатах",
                           "Серая галочка верификации",
                           "Премиум-палитры: Золотая ночь, Неоновая аура, Королевский фиолет",
                           "Секретные анимации интерфейса",
-                        ].map((f) => (
-                          <li key={f}>
-                            <Check />
-                            {f}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                        ]
+                      : [
+                          "Золотая SVG-корона рядом с ником",
+                          "Базовая серая галочка верификации",
+                          "Три премиум-палитры чатов",
+                          "Секретные анимации интерфейса",
+                        ]
+                    ).map((f) => (
+                      <li key={f}>
+                        {winPro ? <Check /> : <Lock />}
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
 
-                    <div className="wc-set-card">
-                      <div className="wc-set-cardhead">
-                        <span className="wc-set-cardicon">
-                          <Sparkles className="h-4 w-4" strokeWidth={2.1} />
-                        </span>
-                        <div>
-                          <p className="wc-set-cardtitle">Секретные анимации</p>
-                          <p className="wc-set-cardsub">Доступны с подпиской WinPro</p>
-                        </div>
-                      </div>
-                      <div className="wc-set-animlist">
-                        {ANIMATIONS.map((a) => {
-                          const on = animId === a.id;
-                          return (
-                            <button
-                              key={a.id}
-                              type="button"
-                              onClick={() => {
-                                saveAnimationId(a.id);
-                                setAnimId(a.id);
-                                window.dispatchEvent(new Event("winchat-animation-change"));
-                              }}
-                              className={cn("wc-set-anim", on && "is-on")}
-                            >
-                              <span>
-                                <b>{a.name}</b>
-                                <small>{a.description}</small>
-                              </span>
-                              {on && <Check className="h-4 w-4" />}
-                            </button>
-                          );
-                        })}
-                      </div>
+                  {!winPro && (
+                    <p className="wc-pro-note">WinPro выдаёт администрация — обратитесь к ней</p>
+                  )}
+                </div>
+
+                <div className="wc-set-card wc-pro-animcard">
+                  <div className="wc-set-cardhead">
+                    <span className="wc-set-cardicon">
+                      <Sparkles className="h-4 w-4" strokeWidth={2.1} />
+                    </span>
+                    <div>
+                      <p className="wc-set-cardtitle">Новые анимации фона</p>
+                      <p className="wc-set-cardsub">
+                        {winPro
+                          ? "Выберите настроение — оно живёт за интерфейсом"
+                          : "Откроются вместе с WinPro"}
+                      </p>
                     </div>
-                  </>
-                ) : (
-                  <div className="wc-set-winpro is-locked">
-                    <div className="wc-set-crownbox">
-                      <Crown size="lg" className="h-8 w-8" />
-                    </div>
-                    <h4 className="wc-set-winprotitle">WinPro</h4>
-                    <p className="wc-set-winprosub">
-                      Премиум-подписка WinChat: корона в профиле, серая галочка, эксклюзивные
-                      палитры и секретные анимации.
-                    </p>
-                    <ul className="wc-set-winprolist">
-                      {[
-                        "Золотая SVG-корона рядом с ником",
-                        "Базовая серая галочка верификации",
-                        "Три премиум-палитры чатов",
-                        "Секретные анимации интерфейса",
-                      ].map((f) => (
-                        <li key={f}>
-                          <Lock />
-                          {f}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="wc-set-winpronote">WinPro выдаёт администрация — обратитесь к ней</p>
                   </div>
-                )}
+
+                  <div className={cn("wc-pro-grid", !winPro && "is-locked")}>
+                    {ANIMATIONS.map((a) => {
+                      const on = animId === a.id;
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          disabled={!winPro}
+                          aria-pressed={on}
+                          onClick={() => {
+                            saveAnimationId(a.id);
+                            setAnimId(a.id);
+                            window.dispatchEvent(new Event("winchat-animation-change"));
+                          }}
+                          className={cn("wc-pro-tile", on && "is-on")}
+                        >
+                          <span className={cn("wc-pro-demo", `is-${a.id}`)} aria-hidden>
+                            {on && (
+                              <span className="wc-pro-check">
+                                <Check className="h-3.5 w-3.5" />
+                              </span>
+                            )}
+                          </span>
+                          <span className="wc-pro-tiletext">
+                            <b>{a.name}</b>
+                            <small>{a.description}</small>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {!winPro && (
+                    <p className="wc-pro-lock">
+                      <Lock className="h-3.5 w-3.5" />
+                      Анимации включаются с подпиской WinPro
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 

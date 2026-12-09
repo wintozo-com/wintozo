@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { WINCHAT_MEDIA } from "./servers";
 
 /**
  * WinChat files storage — два Supabase-проекта для файлов
@@ -21,8 +22,9 @@ const PUBLIC_BASE = `${FILES_URL}/storage/v1/object/public`;
 import { files2Client, files2PublicUrl } from "./blobStorage2";
 
 let uploadCounter = 0;
+const MEDIA_COUNTER_KEY = `${WINCHAT_MEDIA}_counter`;
 try {
-  uploadCounter = Number(localStorage.getItem("winchat_media_counter") || "0") || 0;
+  uploadCounter = Number(localStorage.getItem(MEDIA_COUNTER_KEY) || "0") || 0;
 } catch {
   /* no-op */
 }
@@ -32,7 +34,7 @@ function pickServer(bucket: FilesBucket): 1 | 2 {
   if (bucket === "avatars") return 1;
   uploadCounter += 1;
   try {
-    localStorage.setItem("winchat_media_counter", String(uploadCounter));
+    localStorage.setItem(MEDIA_COUNTER_KEY, String(uploadCounter));
   } catch {
     /* no-op */
   }

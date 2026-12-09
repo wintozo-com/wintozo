@@ -44,6 +44,31 @@ export const ANIMATIONS: WinProAnimation[] = [
     name: "Космическая туманность",
     description: "Глубокие переливы фиолетового и розового",
   },
+  {
+    id: "liquid-gold",
+    name: "Жидкое золото",
+    description: "Тёплое шампанское золото медленно переливается",
+  },
+  {
+    id: "prism",
+    name: "Стеклянная призма",
+    description: "Нежные спектральные блики скользят по стеклу",
+  },
+  {
+    id: "meteors",
+    name: "Метеорный поток",
+    description: "Тонкие серебристые полосы света плывут по диагонали",
+  },
+  {
+    id: "orbits",
+    name: "Орбиты",
+    description: "Кольца света мягко пульсируют вокруг центра",
+  },
+  {
+    id: "holo",
+    name: "Голограмма",
+    description: "Перламутровый иридесцентный блеск на стекле",
+  },
 ];
 
 const KEY = "winchat_winpro_animation";

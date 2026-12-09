@@ -1,81 +1,135 @@
-import type { CSSProperties, ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowRight, Crown, Mic, ShieldCheck } from "lucide-react";
 import { cn } from "../../../../utils/cn";
 
-/** Живая стеклянная дымка под OOBE 10. */
-export function Oobe10Aurora() {
-  return <div className="oob10-aurora" aria-hidden />;
-}
-
 /**
- * Капли, из которых медленно собирается «10».
- * x/y — откуда капля прилетает, s — размер, d — задержка, o — яркость.
+ * Сцена WinChat 10: светлая аврора, мягкие цветные поля, тонкая сетка
+ * и две световые ленты. Всё декоративное, без текста.
  */
-const WATER_DROPS: { x: number; y: number; s: number; d: number; o: number }[] = [
-  { x: -158, y: 88, s: 18, d: 0.1, o: 0.9 },
-  { x: -106, y: 134, s: 11, d: 0.36, o: 0.7 },
-  { x: -44, y: 104, s: 24, d: 0.02, o: 0.86 },
-  { x: 32, y: 142, s: 14, d: 0.28, o: 0.8 },
-  { x: 106, y: 100, s: 20, d: 0.08, o: 0.88 },
-  { x: 154, y: 42, s: 9, d: 0.5, o: 0.66 },
-  { x: -140, y: -32, s: 12, d: 0.44, o: 0.7 },
-  { x: 122, y: -64, s: 16, d: 0.2, o: 0.78 },
-  { x: -62, y: -92, s: 7, d: 0.56, o: 0.6 },
-  { x: 60, y: -98, s: 9, d: 0.34, o: 0.64 },
-];
-
-/** Большая прозрачная десятка + «WinChat Glass» + логотип. */
-export function Oobe10Hero({ install = false }: { install?: boolean }) {
+export function Oobe10Aurora() {
   return (
-    <div className="oob10-hero">
-      <div className="oob10-ten-wrap">
-        {/* Вода: капли слетаются к цифре, по низу расходятся круги. */}
-        <div className="oob10-water-scene" aria-hidden>
-          <span className="oob10-ripple is-1" />
-          <span className="oob10-ripple is-2" />
-          <span className="oob10-ripple is-3" />
-          {WATER_DROPS.map((drop, i) => (
-            <span
-              key={i}
-              className="oob10-drop"
-              style={
-                {
-                  "--oob-dx": `${drop.x}px`,
-                  "--oob-dy": `${drop.y}px`,
-                  "--oob-size": `${drop.s}px`,
-                  "--oob-delay": `${drop.d}s`,
-                  "--oob-opacity": drop.o,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </div>
-
-        <span className="oob10-ten-glow" aria-hidden />
-        <div className="oob10-ten-mask">
-          <p className="oob10-ten" aria-label="10">
-            10
-          </p>
-        </div>
-        <span className="oob10-water-edge" aria-hidden />
-      </div>
-
-      <h1 className="oob10-title">
-        WinChat <em>{install ? "10" : "Glass"}</em>
-      </h1>
-
-      <div className="oob10-logo-stage">
-        <span className="oob10-logo-ripple is-1" aria-hidden />
-        <span className="oob10-logo-ripple is-2" aria-hidden />
-        <div className="oob10-logo">
-          <img src="/logo.jpg" alt={install ? "WinChat 10" : "WinChat Glass"} />
-        </div>
-      </div>
+    <div className="wx10-aurora" aria-hidden>
+      <span className="wx10-orb is-1" />
+      <span className="wx10-orb is-2" />
+      <span className="wx10-orb is-3" />
+      <span className="wx10-orb is-4" />
+      <span className="wx10-grid" />
+      <span className="wx10-ribbon is-1" />
+      <span className="wx10-ribbon is-2" />
+      <span className="wx10-vignette" />
     </div>
   );
 }
 
-/** Прозрачная кнопка со стрелкой (не звезда). */
+/** Декоративное окно мессенджера — стеклянная витрина героя. */
+function Oobe10Showcase() {
+  return (
+    <div className="wx10-visual" aria-hidden>
+      <span className="wx10-halo" />
+      <span className="wx10-ring is-1" />
+      <span className="wx10-ring is-2" />
+
+      <div className="wx10-window">
+        <span className="wx10-window-shine" />
+        <div className="wx10-windowbar">
+          <span className="wx10-wdots">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="wx10-wbrand">
+            <img src="/logo.jpg" alt="" />
+            <b>WinChat</b>
+          </span>
+          <span className="wx10-wpill">10</span>
+        </div>
+
+        <div className="wx10-wbody">
+          <aside className="wx10-wrail">
+            <span className="wx10-wavatar is-logo">
+              <img src="/logo.jpg" alt="" />
+            </span>
+            <span className="wx10-wavatar is-a" />
+            <span className="wx10-wavatar is-b" />
+            <span className="wx10-wavatar is-c" />
+            <span className="wx10-wavatar is-d" />
+          </aside>
+
+          <div className="wx10-wchat">
+            <div className="wx10-wchathead">
+              <span className="wx10-wavatar is-e" />
+              <span className="wx10-wheadlines">
+                <i />
+                <i />
+              </span>
+            </div>
+
+            <div className="wx10-wbubbles">
+              <span className="wx10-bubble is-other" />
+              <span className="wx10-bubble is-own" />
+              <span className="wx10-bubble is-other is-mid" />
+              <span className="wx10-wphoto" />
+              <span className="wx10-bubble is-own is-wide" />
+            </div>
+
+            <div className="wx10-wcomposer">
+              <span className="wx10-wplus" />
+              <span className="wx10-winput" />
+              <span className="wx10-wmic">
+                <Mic className="h-3.5 w-3.5" strokeWidth={2.4} />
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <span className="wx10-float is-crown">
+        <Crown className="h-5 w-5" strokeWidth={2.2} />
+      </span>
+      <span className="wx10-float is-shield">
+        <ShieldCheck className="h-5 w-5" strokeWidth={2.2} />
+      </span>
+      <span className="wx10-float is-logo">
+        <img src="/logo.jpg" alt="" />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Новый герой: логотип и заголовок слева, стеклянная витрина справа.
+ * Дочерние элементы — текст и кнопка (тексты сохраняются как есть).
+ */
+export function Oobe10Hero({
+  install = false,
+  children,
+}: {
+  install?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <section className="wx10-hero">
+      <div className="wx10-hero-head">
+        <span className="wx10-kicker">
+          <span className="wx10-kicker-logo">
+            <img src="/logo.jpg" alt="" />
+          </span>
+          WinChat <b>10</b>
+        </span>
+        <h1 className="wx10-display">
+          <span className="wx10-wordmark">WinChat</span>
+          <em>{install ? "10" : "Glass"}</em>
+        </h1>
+      </div>
+
+      <Oobe10Showcase />
+
+      <div className="wx10-hero-body">{children}</div>
+    </section>
+  );
+}
+
+/** Крупная стеклянная кнопка со стрелкой. */
 export function Oobe10Button({
   children,
   onClick,
@@ -93,23 +147,36 @@ export function Oobe10Button({
       onClick={onClick}
       disabled={disabled}
       aria-disabled={disabled}
-      className={cn("oob10-btn", className)}
+      className={cn("wx10-btn", className)}
     >
-      {children}
-      <span className="oob10-btn-icon" aria-hidden>
-        <ArrowRight className="h-4 w-4" strokeWidth={3} />
+      <span className="wx10-btn-label">{children}</span>
+      <span className="wx10-btn-icon" aria-hidden>
+        <ArrowRight className="h-5 w-5" strokeWidth={2.8} />
       </span>
     </button>
   );
 }
 
-/** Точки шагов сверху. */
+/** Верхний стеклянный индикатор шагов. */
 export function Oobe10Steps({ step, total = 2 }: { step: number; total?: number }) {
   return (
-    <div className="oob10-steps" aria-hidden>
-      {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={cn("oob10-step", i + 1 === step && "is-active")} />
-      ))}
+    <div className="wx10-steps" aria-hidden>
+      {Array.from({ length: total }, (_, i) => {
+        const n = i + 1;
+        return (
+          <span
+            key={i}
+            className={cn(
+              "wx10-step",
+              n === step && "is-active",
+              n < step && "is-done"
+            )}
+          >
+            <i className="wx10-step-dot" />
+            <em>{String(n).padStart(2, "0")}</em>
+          </span>
+        );
+      })}
     </div>
   );
 }

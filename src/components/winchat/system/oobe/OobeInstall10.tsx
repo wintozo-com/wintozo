@@ -219,47 +219,58 @@ export default function OobeInstall10({ hasSession, profile, onFinish }: Props) 
   }
 
   const stepIndex = step === "welcome" ? 1 : step === "auth" || step === "winpass" ? 2 : 3;
+  const pct = Math.round(
+    ((checksDone ? CHECKS.length : checkPhase) / CHECKS.length) * 100
+  );
+  const currentCheck = CHECKS[Math.min(checkPhase, CHECKS.length - 1)];
 
   return (
-    <div className="oob10-root oob10-font">
+    <div className="wx10-root wx10-font">
       <Oobe10Aurora />
       <Oobe10Steps step={stepIndex} total={3} />
 
       {/* ============ ПРИВЕТСТВИЕ УСТАНОВКИ ============ */}
       {step === "welcome" && (
-        <div className="oob10-shell">
-          <Oobe10Hero install />
-          <p className="oob10-copy">
-            Установка завершена! Добро пожаловать в <b>WinChat 10</b>. Создайте
-            аккаунт — и Liquid Glass тема сразу станет вашей основной темой.
-          </p>
-          <Oobe10Button onClick={() => setStep("auth")}>Продолжить</Oobe10Button>
+        <div className="wx10-page">
+          <Oobe10Hero install>
+            <p className="wx10-lead">
+              Установка завершена! Добро пожаловать в <b>WinChat 10</b>. Создайте
+              аккаунт — и Liquid Glass тема сразу станет вашей основной темой.
+            </p>
+            <Oobe10Button onClick={() => setStep("auth")}>Продолжить</Oobe10Button>
+          </Oobe10Hero>
         </div>
       )}
 
       {/* ============ РЕГИСТРАЦИЯ ИЛИ ВХОД ============ */}
       {step === "auth" && (
-        <div className="oob10-auth-shell">
-            <div className="oob10-auth-brand">
-              <span className="oob10-auth-brand-logo">
+        <div className="wx10-page">
+          <section className="wx10-auth">
+            <div className="wx10-auth-brand">
+              <span className="wx10-brand-ring is-1" />
+              <span className="wx10-brand-ring is-2" />
+              <span className="wx10-brand-ring is-3" />
+              <span className="wx10-brand-version">10</span>
+
+              <div className="wx10-brand-logo">
                 <img src="/logo.jpg" alt="" />
-              </span>
-              <div className="text-left">
-                <p className="oob10-auth-brand-name">WinChat</p>
-                <p className="oob10-auth-brand-mode">
+              </div>
+              <div className="wx10-brand-copy">
+                <p className="wx10-brand-name">WinChat</p>
+                <p className="wx10-brand-mode">
                   {mode === "register" ? "Регистрация" : "Вход"}
                 </p>
               </div>
             </div>
 
-            <div className="oob10-auth-card">
-              <div className="oob10-auth-tabs" role="tablist">
+            <div className="wx10-auth-card">
+              <div className="wx10-tabs" role="tablist">
                 <button
                   type="button"
                   role="tab"
                   aria-selected={mode === "register"}
                   onClick={() => setMode("register")}
-                  className={cn("oob10-auth-tab", mode === "register" && "is-active")}
+                  className={cn("wx10-tab", mode === "register" && "is-active")}
                 >
                   Регистрация
                 </button>
@@ -268,7 +279,7 @@ export default function OobeInstall10({ hasSession, profile, onFinish }: Props) 
                   role="tab"
                   aria-selected={mode === "login"}
                   onClick={() => setMode("login")}
-                  className={cn("oob10-auth-tab", mode === "login" && "is-active")}
+                  className={cn("wx10-tab", mode === "login" && "is-active")}
                 >
                   Вход
                 </button>
@@ -306,7 +317,7 @@ export default function OobeInstall10({ hasSession, profile, onFinish }: Props) 
                       type="button"
                       onClick={() => setShowPw((v) => !v)}
                       aria-label={showPw ? "Скрыть пароль" : "Показать пароль"}
-                      className="text-[#3f6df6]/80"
+                      className="wx10-eye"
                     >
                       {showPw ? (
                         <Eye className="h-4 w-4" />
@@ -318,33 +329,33 @@ export default function OobeInstall10({ hasSession, profile, onFinish }: Props) 
                 />
 
                 {error && (
-                  <div className="oob10-error">
+                  <div className="wx10-error">
                     <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{error}</span>
                   </div>
                 )}
 
-                <button type="submit" disabled={loading} className="oob10-btn">
+                <button type="submit" disabled={loading} className="wx10-btn is-block">
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  Продолжить
-                  <span className="oob10-btn-icon" aria-hidden>
-                    <ArrowRight className="h-4 w-4" strokeWidth={3} />
+                  <span className="wx10-btn-label">Продолжить</span>
+                  <span className="wx10-btn-icon" aria-hidden>
+                    <ArrowRight className="h-5 w-5" strokeWidth={2.8} />
                   </span>
                 </button>
               </form>
 
-              <div className="oob10-winpass">
+              <div className="wx10-winpass">
                 {!wpOpen ? (
                   <button
                     type="button"
                     onClick={() => setWpOpen(true)}
-                    className="oob10-auth-switch flex items-center justify-center gap-1.5"
+                    className="wx10-link"
                   >
                     <KeyRound className="h-3.5 w-3.5" />
                     Войти по WinPass
                   </button>
                 ) : (
-                  <form onSubmit={submitWinpass} className="oob10-winpass-box">
+                  <form onSubmit={submitWinpass} className="wx10-winpass-box">
                     <Oobe10Field
                       icon={<KeyRound className="h-4 w-4" />}
                       label="WinPass"
@@ -353,22 +364,26 @@ export default function OobeInstall10({ hasSession, profile, onFinish }: Props) 
                       placeholder="33b42-a1b2c3d4e5f6"
                     />
                     {error && (
-                      <div className="oob10-error">
+                      <div className="wx10-error">
                         <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
                         <span>{error}</span>
                       </div>
                     )}
-                    <button type="submit" disabled={loading} className="oob10-btn">
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="wx10-btn is-block"
+                    >
                       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                      Войти по WinPass
-                      <span className="oob10-btn-icon" aria-hidden>
-                        <KeyRound className="h-4 w-4" strokeWidth={2.6} />
+                      <span className="wx10-btn-label">Войти по WinPass</span>
+                      <span className="wx10-btn-icon" aria-hidden>
+                        <KeyRound className="h-5 w-5" strokeWidth={2.6} />
                       </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setWpOpen(false)}
-                      className="oob10-auth-switch"
+                      className="wx10-link"
                     >
                       Назад
                     </button>
@@ -376,19 +391,23 @@ export default function OobeInstall10({ hasSession, profile, onFinish }: Props) 
                 )}
               </div>
             </div>
-          </div>
+          </section>
+        </div>
       )}
 
       {/* ============ ВЫДАННЫЙ WINPASS ============ */}
       {step === "winpass" && issuedWinpass && (
-        <div className="oob10-auth-shell">
-          <div className="oob10-auth-card text-center">
-            <p className="oob10-result-text">Аккаунт создан! 🎉</p>
-            <p className="mt-2 text-[12.5px] leading-relaxed font-semibold text-[#12295c]/55">
+        <div className="wx10-page is-center">
+          <div className="wx10-vault">
+            <span className="wx10-vault-badge">
+              <ShieldCheck className="h-7 w-7" strokeWidth={2.2} />
+            </span>
+            <p className="wx10-vault-title">Аккаунт создан! 🎉</p>
+            <p className="wx10-vault-sub">
               Сохраните <b>WinPass</b> — код восстановления, привязанный к
               аккаунту навсегда.
             </p>
-            <div className="oob10-winpass-code">{issuedWinpass}</div>
+            <div className="wx10-vault-code">{issuedWinpass}</div>
             <button
               type="button"
               onClick={() => {
@@ -396,75 +415,124 @@ export default function OobeInstall10({ hasSession, profile, onFinish }: Props) 
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 1800);
               }}
-              className="oob10-auth-switch mt-3 rounded-full bg-white/70 py-3"
+              className="wx10-copy"
             >
               {copied ? "Скопировано ✓" : "Скопировать код"}
             </button>
-            <Oobe10Button onClick={() => setStep("checking")}>Продолжить</Oobe10Button>
+            <Oobe10Button onClick={() => setStep("checking")}>
+              Продолжить
+            </Oobe10Button>
           </div>
         </div>
       )}
 
       {/* ============ ПРОВЕРКА ============ */}
       {step === "checking" && (
-        <div className="oob10-shell">
-          <div className="oob10-card">
-            <div className="oob10-checks">
-              {CHECKS.map((label, i) => {
-                const done = i < checkPhase;
-                const current = i === checkPhase;
-                return (
-                  <div
-                    key={label}
-                    className={cn("oob10-check", !done && !current && "is-pending")}
-                  >
-                    <span
-                      className={cn(
-                        "oob10-check-dot",
-                        done && "is-done",
-                        current && "is-current"
-                      )}
-                    >
-                      {done ? (
-                        <CheckCheck className="h-3.5 w-3.5" strokeWidth={3} />
-                      ) : current ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2.8} />
-                      ) : (
-                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                      )}
-                    </span>
-                    <span className="oob10-check-label">{label}</span>
-                  </div>
-                );
-              })}
-            </div>
-            {!checksDone && (
-              <div className="oob10-progress" aria-hidden>
-                <span />
+        <div className="wx10-page">
+          <section className="wx10-check-layout">
+            <aside className="wx10-check-aside">
+              <div className={cn("wx10-progress-orb", checksDone && "is-done")}>
+                <span className="wx10-progress-sheen" />
+                <span className="wx10-progress-ring is-1" />
+                <span className="wx10-progress-ring is-2" />
+                <span className="wx10-progress-ring is-3" />
+
+                <span className="wx10-progress-core">
+                  {checksDone ? (
+                    <ShieldCheck className="h-9 w-9" strokeWidth={2.2} />
+                  ) : (
+                    <>
+                      <span className="wx10-progress-pct">
+                        {pct}
+                        <i>%</i>
+                      </span>
+                      <span className="wx10-progress-caption">
+                        {currentCheck}
+                      </span>
+                    </>
+                  )}
+                </span>
               </div>
-            )}
-          </div>
-          <p className="oob10-copy">
-            Проверяем аккаунт, WinPro и безопасность. Это займёт пару секунд.
-          </p>
+            </aside>
+
+            <div className="wx10-check-main">
+              <div className="wx10-panel">
+                <div className="wx10-panel-head">
+                  <span className="wx10-panel-brand">
+                    <img src="/logo.jpg" alt="" />
+                    <b>WinChat</b>
+                    <i>10</i>
+                  </span>
+                </div>
+
+                <div className="wx10-check-list">
+                  {CHECKS.map((label, i) => {
+                    const done = i < checkPhase;
+                    const current = i === checkPhase;
+                    return (
+                      <div
+                        key={label}
+                        className={cn(
+                          "wx10-check-row",
+                          done && "is-done",
+                          current && "is-active",
+                          !done && !current && "is-pending"
+                        )}
+                      >
+                        <span className="wx10-check-num">
+                          {String(i + 1).padStart(2, "0")}
+                        </span>
+                        <span className="wx10-check-marker">
+                          {done ? (
+                            <CheckCheck className="h-4 w-4" strokeWidth={3} />
+                          ) : current ? (
+                            <Loader2
+                              className="h-4 w-4 animate-spin"
+                              strokeWidth={2.6}
+                            />
+                          ) : (
+                            <span className="wx10-check-dot" />
+                          )}
+                        </span>
+                        <span className="wx10-check-label">{label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {!checksDone && (
+                  <div className="wx10-progress" aria-hidden>
+                    <span style={{ width: `${Math.max(4, pct)}%` }} />
+                  </div>
+                )}
+              </div>
+
+              <p className="wx10-lead is-center">
+                Проверяем аккаунт, WinPro и безопасность. Это займёт пару секунд.
+              </p>
+            </div>
+          </section>
         </div>
       )}
 
       {/* ============ ФИНАЛ ============ */}
       {step === "success" && (
-        <div className="oob10-shell">
-          <Oobe10Hero install />
-          <p className="oob10-copy">
-            Всё готово! <b>WinChat 10</b> уже открывается, а тема WinChat Glass
-            включена по умолчанию.
-          </p>
-          <div className="oob10-result">
-            <span className="oob10-result-icon">
-              <ShieldCheck className="h-6 w-6" strokeWidth={2.4} />
-            </span>
-            <p className="oob10-result-text">Аккаунт защищён и настроен</p>
-          </div>
-          <Oobe10Button onClick={onFinish}>Продолжить</Oobe10Button>
+        <div className="wx10-page">
+          <Oobe10Hero install>
+            <p className="wx10-lead">
+              Всё готово! <b>WinChat 10</b> уже открывается, а тема WinChat Glass
+              включена по умолчанию.
+            </p>
+            <div className="wx10-result is-standalone">
+              <span className="wx10-result-icon">
+                <ShieldCheck className="h-6 w-6" strokeWidth={2.4} />
+              </span>
+              <div className="wx10-result-copy">
+                <p className="wx10-result-text">Аккаунт защищён и настроен</p>
+              </div>
+            </div>
+            <Oobe10Button onClick={onFinish}>Продолжить</Oobe10Button>
+          </Oobe10Hero>
         </div>
       )}
     </div>
@@ -494,9 +562,9 @@ function Oobe10Field({
   autoFocus?: boolean;
 }) {
   return (
-    <label className="oob10-field">
-      <span className="oob10-field-label">{label}</span>
-      <span className="oob10-input-wrap">
+    <label className="wx10-field">
+      <span className="wx10-field-label">{label}</span>
+      <span className="wx10-input-wrap">
         {icon}
         <input
           value={value}
@@ -506,7 +574,7 @@ function Oobe10Field({
           maxLength={maxLength}
           autoFocus={autoFocus}
           autoComplete={type === "password" ? "current-password" : "off"}
-          className="oob10-input"
+          className="wx10-input"
         />
         {trailing}
       </span>

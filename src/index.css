@@ -68,6 +68,8 @@ body {
 .wc-safe-y {
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 /* ---------- Тёмный режим палитры ---------- */
@@ -326,7 +328,12 @@ body {
 .winpro-bg-crown-rain::after,
 .winpro-bg-gradient-shift::after,
 .winpro-bg-ripple::after,
-.winpro-bg-nebula::after {
+.winpro-bg-nebula::after,
+.winpro-bg-liquid-gold::after,
+.winpro-bg-prism::after,
+.winpro-bg-meteors::after,
+.winpro-bg-orbits::after,
+.winpro-bg-holo::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -509,6 +516,216 @@ body {
   100% {
     opacity: 0.8;
     transform: translateX(5%) translateY(-3%) rotate(2deg) scale(1.02);
+  }
+}
+
+/* ===================== LIQUID GOLD — шампанское золото ===================== */
+.winpro-bg-liquid-gold::after {
+  inset: -18%;
+  background:
+    radial-gradient(ellipse 46% 40% at 22% 24%, rgba(255, 210, 128, 0.3), transparent 64%),
+    radial-gradient(ellipse 44% 38% at 76% 68%, rgba(255, 184, 92, 0.24), transparent 66%),
+    radial-gradient(ellipse 40% 34% at 54% 12%, rgba(255, 240, 204, 0.34), transparent 62%),
+    radial-gradient(ellipse 52% 44% at 14% 82%, rgba(240, 164, 74, 0.18), transparent 68%);
+  animation: winpro-liquid-gold 30s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes winpro-liquid-gold {
+  0% {
+    opacity: 0.6;
+    transform: translate3d(-2%, -1.5%, 0) scale(1.03) rotate(-1.5deg);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translate3d(1.5%, 2%, 0) scale(1.09) rotate(1deg);
+  }
+  100% {
+    opacity: 0.7;
+    transform: translate3d(2.5%, -2%, 0) scale(1.05) rotate(-0.5deg);
+  }
+}
+
+/* ===================== PRISM — спектральное кольцо ===================== */
+.winpro-bg-prism::after {
+  inset: -28%;
+  background: conic-gradient(
+    from 20deg at 50% 48%,
+    transparent 0deg,
+    rgba(255, 170, 220, 0.16) 55deg,
+    transparent 105deg,
+    rgba(170, 200, 255, 0.16) 160deg,
+    transparent 210deg,
+    rgba(170, 255, 226, 0.14) 265deg,
+    transparent 315deg,
+    rgba(255, 226, 170, 0.12) 350deg,
+    transparent 360deg
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 62% 56% at 50% 48%,
+    transparent 0 12%,
+    #000 44%,
+    transparent 82%
+  );
+  mask-image: radial-gradient(
+    ellipse 62% 56% at 50% 48%,
+    transparent 0 12%,
+    #000 44%,
+    transparent 82%
+  );
+  animation: winpro-prism 22s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes winpro-prism {
+  0% {
+    opacity: 0.55;
+    transform: scale(1.02) rotate(3deg);
+  }
+  50% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0.65;
+    transform: scale(1.06) rotate(-3deg);
+  }
+}
+
+/* ===================== METEORS — серебристые полосы света ===================== */
+.winpro-bg-meteors::after {
+  inset: -22%;
+  background:
+    linear-gradient(
+      118deg,
+      transparent 44%,
+      rgba(170, 205, 255, 0.2) 49%,
+      rgba(255, 255, 255, 0.12) 51%,
+      transparent 56%
+    ),
+    linear-gradient(118deg, transparent 62%, rgba(255, 255, 255, 0.16) 67%, transparent 72%),
+    radial-gradient(ellipse 60% 46% at 72% 18%, rgba(140, 185, 255, 0.14), transparent 70%),
+    radial-gradient(ellipse 54% 44% at 22% 82%, rgba(190, 170, 255, 0.12), transparent 72%);
+  animation: winpro-meteors 26s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes winpro-meteors {
+  0% {
+    opacity: 0.55;
+    transform: translate3d(-3%, -3%, 0) scale(1.02);
+  }
+  50% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0.6;
+    transform: translate3d(3%, 3%, 0) scale(1.06);
+  }
+}
+
+/* ===================== ORBITS — тонкие светящиеся кольца ===================== */
+.winpro-bg-orbits::after {
+  inset: -12%;
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    transparent 0deg,
+    rgba(130, 175, 255, 0.28) 45deg,
+    transparent 95deg,
+    transparent 180deg,
+    rgba(190, 155, 255, 0.22) 225deg,
+    transparent 275deg,
+    rgba(140, 230, 220, 0.18) 320deg,
+    transparent 360deg
+  );
+  -webkit-mask-image: radial-gradient(
+    circle at 50% 50%,
+    transparent 0 28%,
+    #000 29% 30.5%,
+    transparent 31.5% 39%,
+    #000 40% 41.5%,
+    transparent 42.5% 50%,
+    #000 51% 52.5%,
+    transparent 53.5% 60%,
+    #000 61% 62.5%,
+    transparent 63.5%
+  );
+  mask-image: radial-gradient(
+    circle at 50% 50%,
+    transparent 0 28%,
+    #000 29% 30.5%,
+    transparent 31.5% 39%,
+    #000 40% 41.5%,
+    transparent 42.5% 50%,
+    #000 51% 52.5%,
+    transparent 53.5% 60%,
+    #000 61% 62.5%,
+    transparent 63.5%
+  );
+  animation: winpro-orbits 18s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes winpro-orbits {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.7;
+    transform: scale(1.045);
+  }
+}
+
+/* ===================== HOLO — перламутровый блеск ===================== */
+.winpro-bg-holo::after {
+  inset: -16%;
+  background:
+    radial-gradient(ellipse 48% 40% at 20% 26%, rgba(255, 178, 226, 0.26), transparent 62%),
+    radial-gradient(ellipse 46% 38% at 78% 28%, rgba(172, 204, 255, 0.26), transparent 64%),
+    radial-gradient(ellipse 52% 44% at 64% 82%, rgba(160, 246, 226, 0.22), transparent 66%),
+    radial-gradient(ellipse 44% 36% at 30% 78%, rgba(220, 190, 255, 0.24), transparent 64%),
+    linear-gradient(
+      118deg,
+      transparent 32%,
+      rgba(255, 255, 255, 0.16) 46%,
+      rgba(255, 214, 246, 0.12) 52%,
+      transparent 68%
+    );
+  background-size: auto, auto, auto, auto, 240% 100%;
+  animation: winpro-holo 28s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes winpro-holo {
+  0% {
+    opacity: 0.6;
+    transform: translate3d(-2%, -1%, 0) scale(1.02) rotate(-0.6deg);
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.72;
+    transform: translate3d(2%, 2%, 0) scale(1.07) rotate(0.6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winpro-bg-gold-dust::after,
+  .winpro-bg-aurora::after,
+  .winpro-bg-crown-rain::after,
+  .winpro-bg-gradient-shift::after,
+  .winpro-bg-ripple::after,
+  .winpro-bg-nebula::after,
+  .winpro-bg-liquid-gold::after,
+  .winpro-bg-prism::after,
+  .winpro-bg-meteors::after,
+  .winpro-bg-orbits::after,
+  .winpro-bg-holo::after {
+    animation: none !important;
   }
 }
 
@@ -2452,102 +2669,110 @@ body {
 }
 
 /* ============================================================
-   WINCHAT GLASS v3 — «Большое стекло»
-   Тот же Liquid Glass, но заметно масштабнее и глубже:
-   кинематографичная аврора, плавающие стеклянные острова,
-   толстые светящиеся кромки, крупные линзы и мягкий свет.
-   Только transform/opacity в анимациях — без дёрганья на Android.
+   WINCHAT GLASS v4 — «Большое жидкое стекло»
+   Кинематографичная аврора, огромные плавающие острова,
+   светящиеся линзовые кромки, крупные капли сообщений и
+   глубокая световая перспектива. Только transform/opacity
+   в анимациях — мобильные устройства не дёргаются.
    ============================================================ */
 
 .theme-glass {
-  --glass-ink: #08162e;
-  --glass-muted: rgba(8, 22, 46, 0.6);
-  --glass-line: rgba(255, 255, 255, 0.94);
-  --glass-line-soft: rgba(255, 255, 255, 0.62);
-  --glass-panel: linear-gradient(158deg, rgba(255, 255, 255, 0.78) 0%, rgba(247, 251, 255, 0.5) 42%, rgba(226, 239, 255, 0.44) 100%);
-  --glass-shadow-xl:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.4),
-    0 34px 80px -44px rgba(10, 34, 86, 0.72),
-    0 10px 26px -18px rgba(10, 34, 86, 0.4);
+  --glass-ink: #07152e;
+  --glass-ink-soft: rgba(9, 24, 50, 0.62);
+  --glass-line: rgba(255, 255, 255, 0.95);
+  --glass-line-soft: rgba(255, 255, 255, 0.6);
+  --glass-lens:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    inset 0 -36px 70px -54px rgba(36, 80, 170, 0.4);
+  --glass-shadow-island:
+    var(--glass-lens),
+    0 44px 96px -52px rgba(8, 30, 84, 0.58),
+    0 14px 32px -24px rgba(8, 30, 84, 0.32);
+  --glass-shadow-xxl:
+    var(--glass-lens),
+    0 70px 150px -64px rgba(8, 30, 84, 0.66),
+    0 24px 52px -32px rgba(8, 30, 84, 0.34);
 }
 
 /* ---------- Кинематографичная аврора ---------- */
 .theme-glass body {
   background:
-    radial-gradient(circle at 6% -2%, rgba(78, 132, 255, 0.98) 0%, rgba(78, 132, 255, 0) 42%),
-    radial-gradient(circle at 98% 0%, rgba(190, 140, 255, 0.92) 0%, rgba(190, 140, 255, 0) 44%),
-    radial-gradient(circle at 102% 88%, rgba(52, 226, 198, 0.88) 0%, rgba(52, 226, 198, 0) 44%),
-    radial-gradient(circle at -4% 102%, rgba(255, 158, 222, 0.86) 0%, rgba(255, 158, 222, 0) 46%),
-    radial-gradient(circle at 50% 28%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 54%),
+    radial-gradient(circle at 4% -4%, rgba(84, 138, 255, 0.95) 0%, rgba(84, 138, 255, 0) 40%),
+    radial-gradient(circle at 98% -2%, rgba(198, 148, 255, 0.9) 0%, rgba(198, 148, 255, 0) 42%),
+    radial-gradient(circle at 104% 86%, rgba(58, 232, 202, 0.85) 0%, rgba(58, 232, 202, 0) 44%),
+    radial-gradient(circle at -6% 100%, rgba(255, 164, 222, 0.85) 0%, rgba(255, 164, 222, 0) 44%),
+    radial-gradient(ellipse 72% 58% at 50% 36%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0) 70%),
     conic-gradient(
-      from 208deg at 68% 6%,
-      rgba(255, 255, 255, 0.24),
-      transparent 26%,
-      rgba(118, 158, 255, 0.26) 48%,
-      transparent 64%,
-      rgba(255, 172, 228, 0.24) 82%,
-      rgba(255, 255, 255, 0.2)
+      from 212deg at 66% 2%,
+      rgba(255, 255, 255, 0.22),
+      transparent 24%,
+      rgba(126, 166, 255, 0.24) 46%,
+      transparent 62%,
+      rgba(255, 176, 230, 0.22) 80%,
+      rgba(255, 255, 255, 0.18)
     ),
-    linear-gradient(164deg, #edf4ff 0%, #d3e3fb 34%, #e0ebfd 62%, #c6daf6 100%);
+    linear-gradient(162deg, #eef5ff 0%, #d9e8fe 30%, #e7f1ff 58%, #cadff9 100%);
   background-attachment: fixed;
 }
 
-/* Дальний план: огромное цветное свечение, живёт за островами */
+/* Дальний план: огромные цветные сферы за островами */
 .theme-glass .you-shell::after {
   content: "";
   position: fixed;
-  inset: -28%;
+  inset: -30%;
   z-index: -2;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 34% 28% at 72% 20%, rgba(126, 164, 255, 0.55), transparent 68%),
-    radial-gradient(ellipse 30% 24% at 24% 76%, rgba(255, 158, 222, 0.42), transparent 68%),
-    radial-gradient(ellipse 26% 22% at 88% 84%, rgba(88, 236, 206, 0.44), transparent 70%),
-    radial-gradient(ellipse 24% 20% at 46% 42%, rgba(255, 255, 255, 0.5), transparent 70%);
-  filter: blur(46px);
-  animation: glass-bloom 30s ease-in-out infinite alternate;
+    radial-gradient(ellipse 32% 26% at 74% 18%, rgba(126, 164, 255, 0.6), transparent 68%),
+    radial-gradient(ellipse 28% 22% at 22% 78%, rgba(255, 158, 222, 0.46), transparent 68%),
+    radial-gradient(ellipse 26% 21% at 90% 84%, rgba(88, 236, 206, 0.48), transparent 70%),
+    radial-gradient(ellipse 22% 18% at 44% 46%, rgba(255, 255, 255, 0.55), transparent 70%);
+  filter: blur(54px);
+  animation: glass-bloom 38s ease-in-out infinite alternate;
 }
 
 @keyframes glass-bloom {
   from {
-    transform: translate3d(-2.5%, -2%, 0) scale(1) rotate(-2deg);
+    transform: translate3d(-3%, -2.5%, 0) scale(1) rotate(-2deg);
   }
   to {
-    transform: translate3d(3%, 2.5%, 0) scale(1.1) rotate(2.5deg);
+    transform: translate3d(3.5%, 3%, 0) scale(1.12) rotate(2.5deg);
   }
 }
 
 /* ---------- Плавающие стеклянные острова (десктоп) ---------- */
 @media (min-width: 768px) {
   .theme-glass .you-shell {
-    gap: clamp(10px, 1vw, 16px);
-    padding: clamp(10px, 1.1vw, 18px);
+    gap: clamp(16px, 1.4vw, 26px);
+    padding: clamp(16px, 1.5vw, 28px);
   }
 
-  /* Сайдбар шире и ощутимо крупнее */
+  /* Сайдбар — широкий, ощутимо крупнее */
   .theme-glass .you-shell > .you-front:first-child {
-    width: clamp(336px, 25vw, 408px) !important;
+    width: clamp(360px, 26vw, 448px) !important;
     flex: 0 0 auto;
   }
 
   .theme-glass .you-sidebar {
+    position: relative;
     border: 1px solid var(--glass-line);
-    border-radius: 34px;
+    border-radius: 44px;
     background:
-      radial-gradient(ellipse 130% 60% at 0% 0%, rgba(255, 255, 255, 0.82), transparent 62%),
-      linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.4) 38%, rgba(232, 242, 255, 0.46) 100%);
-    box-shadow: var(--glass-shadow-xl);
-    backdrop-filter: blur(42px) saturate(190%);
-    -webkit-backdrop-filter: blur(42px) saturate(190%);
+      radial-gradient(ellipse 130% 56% at 0% 0%, rgba(255, 255, 255, 0.92), transparent 62%),
+      radial-gradient(ellipse 90% 40% at 100% 100%, rgba(168, 198, 255, 0.3), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.66) 0%, rgba(255, 255, 255, 0.42) 38%, rgba(232, 242, 255, 0.5) 100%);
+    box-shadow: var(--glass-shadow-island);
+    backdrop-filter: blur(46px) saturate(195%);
+    -webkit-backdrop-filter: blur(46px) saturate(195%);
     overflow: hidden;
   }
 
-  /* Чат — отдельный большой остров с толстой световой кромкой */
+  /* Чат — главный большой остров */
   .theme-glass main.you-front {
     position: relative;
-    border-radius: 38px;
-    box-shadow: var(--glass-shadow-xl);
+    border-radius: 46px;
+    box-shadow: var(--glass-shadow-xxl);
     overflow: hidden;
   }
 
@@ -2559,141 +2784,204 @@ body {
     border-radius: inherit;
     pointer-events: none;
     box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.9),
-      inset 0 0 0 5px rgba(255, 255, 255, 0.1);
+      inset 0 0 0 1.5px rgba(255, 255, 255, 0.92),
+      inset 0 0 0 8px rgba(255, 255, 255, 0.08),
+      inset 0 -70px 130px -90px rgba(90, 140, 255, 0.45);
   }
 
   .theme-glass .you-chat {
-    border-radius: 38px;
+    border-radius: 46px;
     background:
-      radial-gradient(ellipse 80% 50% at 100% 0%, rgba(255, 255, 255, 0.55), transparent 58%),
-      linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.22) 44%, rgba(238, 246, 255, 0.3) 100%);
-    backdrop-filter: blur(54px) saturate(175%);
-    -webkit-backdrop-filter: blur(54px) saturate(175%);
+      radial-gradient(ellipse 74% 46% at 100% 0%, rgba(255, 255, 255, 0.58), transparent 58%),
+      radial-gradient(ellipse 60% 40% at 0% 100%, rgba(200, 218, 255, 0.4), transparent 64%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.2) 44%, rgba(238, 246, 255, 0.28) 100%);
+    backdrop-filter: blur(58px) saturate(180%);
+    -webkit-backdrop-filter: blur(58px) saturate(180%);
+  }
+
+  /* Шапка сайдбара — больше воздуха */
+  .theme-glass .you-sidebar > div:first-child {
+    padding: 22px 22px 18px;
+  }
+
+  .theme-glass .you-sidebar > div:last-child {
+    padding: 6px 15px 18px;
   }
 }
 
-/* ---------- Капсула шапки: крупнее и глубже ---------- */
+/* ---------- Шапка чата: большая светящаяся линза ---------- */
 .theme-glass .you-appbar {
-  margin: clamp(10px, 1.4vw, 18px) clamp(10px, 1.6vw, 22px) 0;
-  padding: clamp(10px, 1vw, 14px) clamp(14px, 1.5vw, 20px);
-  border-radius: 30px !important;
+  position: relative;
+  margin: clamp(14px, 1.5vw, 22px) clamp(14px, 1.8vw, 26px) 0;
+  padding: clamp(12px, 1.1vw, 16px) clamp(16px, 1.6vw, 22px);
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  border-radius: 28px !important;
   background:
-    radial-gradient(ellipse 120% 160% at 18% -40%, rgba(122, 158, 255, 0.4), transparent 60%),
-    linear-gradient(180deg, rgba(11, 17, 30, 0.95) 0%, rgba(19, 27, 48, 0.9) 100%);
+    radial-gradient(ellipse 90% 200% at 0% -70%, rgba(255, 255, 255, 0.96), transparent 62%),
+    radial-gradient(ellipse 34% 180% at 100% 0%, rgba(168, 150, 255, 0.2), transparent 68%),
+    linear-gradient(168deg, rgba(255, 255, 255, 0.84) 0%, rgba(238, 246, 255, 0.64) 100%);
+  color: var(--glass-ink);
+  backdrop-filter: blur(38px) saturate(185%);
+  -webkit-backdrop-filter: blur(38px) saturate(185%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 30px 70px -30px rgba(6, 16, 38, 0.9),
-    0 0 0 6px rgba(255, 255, 255, 0.05);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 30px 64px -34px rgba(18, 44, 104, 0.55);
 }
 
 .theme-glass .you-appbar::after {
   background:
-    linear-gradient(118deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.05) 34%, transparent 52%),
-    radial-gradient(ellipse 30% 120% at 12% 0%, rgba(255, 255, 255, 0.18), transparent 70%);
+    linear-gradient(118deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 30%, transparent 48%),
+    radial-gradient(ellipse 34% 130% at 12% 0%, rgba(255, 255, 255, 0.45), transparent 72%);
 }
 
-/* ---------- Поиск и строки чатов — крупнее ---------- */
+/* Светлая капсула — тёмные контрасты внутри */
+.theme-glass .you-appbar [class~="text-black/40"] {
+  color: rgba(9, 24, 50, 0.52) !important;
+}
+.theme-glass .you-appbar [class~="text-[var(--you-on-surface-variant)]"] {
+  color: rgba(9, 24, 50, 0.6) !important;
+}
+.theme-glass .you-appbar [class~="hover:bg-[var(--you-secondary-container)]"]:hover {
+  background-color: rgba(10, 30, 80, 0.07) !important;
+}
+.theme-glass .you-appbar [class~="hover:text-[var(--you-on-secondary-container)]"]:hover,
+.theme-glass .you-appbar [class~="hover:text-[var(--you-primary)]"]:hover {
+  color: var(--glass-ink) !important;
+}
+
+/* Шапка сайдбара: логотип-линза крупнее */
+.theme-glass .you-sidebar .you-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 17px;
+}
+
+/* ---------- Поиск и строки чатов — просторнее ---------- */
 .theme-glass .you-search {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.56)) !important;
-  background-color: rgba(255, 255, 255, 0.7) !important;
+  padding-top: 13px;
+  padding-bottom: 13px;
+  font-size: 14.5px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.62)) !important;
+  background-color: rgba(255, 255, 255, 0.74) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 22px 48px -34px rgba(24, 52, 112, 0.72);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 26px 54px -36px rgba(24, 52, 112, 0.72);
+}
+
+.theme-glass .you-sidebar [class*="space-y-0.5"] > * + * {
+  margin-top: 6px;
 }
 
 .theme-glass .you-row-hover:hover {
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.64), rgba(255, 255, 255, 0.42));
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0.44));
+  border-radius: 26px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
 .theme-glass .you-row-selected {
   background:
-    radial-gradient(ellipse 120% 100% at 100% 0%, rgba(255, 255, 255, 0.7), transparent 60%),
-    linear-gradient(150deg, rgba(255, 255, 255, 0.82), rgba(120, 159, 255, 0.38));
+    radial-gradient(ellipse 120% 110% at 100% 0%, rgba(255, 255, 255, 0.78), transparent 58%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.84), rgba(122, 160, 255, 0.42));
+  border-radius: 26px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.92),
-    0 24px 52px -30px rgba(30, 64, 140, 0.68);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.95),
+    0 26px 54px -30px rgba(30, 64, 140, 0.7);
 }
 
-/* ---------- Пузыри: большие капли с линзовым бликом ---------- */
+/* ---------- Сообщения: крупные капли жидкого стекла ---------- */
+@media (min-width: 640px) {
+  .theme-glass .you-chat .animate-msg-in {
+    max-width: min(70%, 620px);
+  }
+}
+
 .theme-glass .you-msg-own {
   background:
-    radial-gradient(ellipse 120% 120% at 12% -10%, rgba(255, 255, 255, 0.4), transparent 46%),
-    linear-gradient(156deg, rgba(104, 142, 255, 0.98) 0%, rgba(58, 96, 232, 0.94) 52%, rgba(30, 54, 156, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.62);
-  border-radius: 38px 38px 12px 38px;
+    radial-gradient(ellipse 120% 120% at 12% -12%, rgba(255, 255, 255, 0.46), transparent 46%),
+    radial-gradient(ellipse 80% 90% at 100% 110%, rgba(120, 96, 255, 0.5), transparent 60%),
+    linear-gradient(156deg, rgba(106, 146, 255, 0.99) 0%, rgba(58, 96, 232, 0.95) 52%, rgba(30, 54, 156, 0.97) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  border-radius: 40px 40px 14px 40px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    inset 0 -12px 26px -18px rgba(10, 24, 70, 0.55),
-    0 26px 54px -28px rgba(26, 52, 140, 0.9);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.62),
+    inset 0 -14px 30px -20px rgba(10, 24, 70, 0.6),
+    0 30px 60px -30px rgba(26, 52, 140, 0.9);
 }
 
 .theme-glass .you-msg-other {
   background:
-    radial-gradient(ellipse 120% 120% at 10% -10%, rgba(255, 255, 255, 0.9), transparent 52%),
-    linear-gradient(158deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.56) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.98);
-  border-radius: 38px 38px 38px 12px;
+    radial-gradient(ellipse 120% 120% at 10% -12%, rgba(255, 255, 255, 0.95), transparent 52%),
+    radial-gradient(ellipse 90% 80% at 100% 110%, rgba(200, 218, 255, 0.4), transparent 64%),
+    linear-gradient(158deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.6) 100%);
+  border: 1px solid rgba(255, 255, 255, 1);
+  border-radius: 40px 40px 40px 14px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -12px 24px -20px rgba(24, 52, 112, 0.28),
-    0 24px 50px -32px rgba(20, 46, 100, 0.62);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -14px 28px -22px rgba(24, 52, 112, 0.3),
+    0 28px 56px -34px rgba(20, 46, 100, 0.66);
 }
 
 .theme-glass .you-msg-own::after {
   background:
-    linear-gradient(124deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 32%, transparent 48%),
-    radial-gradient(ellipse 40% 40% at 20% 0%, rgba(255, 255, 255, 0.32), transparent 70%);
+    linear-gradient(124deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.1) 30%, transparent 46%),
+    radial-gradient(ellipse 40% 40% at 20% 0%, rgba(255, 255, 255, 0.36), transparent 70%);
 }
 
 .theme-glass .you-msg-other::after {
   background:
-    linear-gradient(124deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 36%),
-    radial-gradient(ellipse 36% 36% at 16% 0%, rgba(255, 255, 255, 0.55), transparent 70%);
+    linear-gradient(124deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 36%),
+    radial-gradient(ellipse 36% 36% at 16% 0%, rgba(255, 255, 255, 0.6), transparent 70%);
 }
 
 /* ---------- Дата и композер ---------- */
 .theme-glass .you-date-chip {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.6));
-  border: 1px solid rgba(255, 255, 255, 0.98);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.64));
+  border: 1px solid rgba(255, 255, 255, 1);
+  padding: 6px 16px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 14px 30px -24px rgba(24, 52, 112, 0.6);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 16px 34px -26px rgba(24, 52, 112, 0.62);
 }
 
 .theme-glass .you-composer {
+  border-radius: 30px;
   background:
-    radial-gradient(ellipse 100% 160% at 0% 0%, rgba(255, 255, 255, 0.92), transparent 54%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(240, 247, 255, 0.56));
+    radial-gradient(ellipse 100% 170% at 0% 0%, rgba(255, 255, 255, 0.96), transparent 54%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(240, 247, 255, 0.6));
   border: 1px solid rgba(255, 255, 255, 1);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -16px 30px -22px rgba(44, 86, 232, 0.4),
-    0 28px 60px -34px rgba(20, 48, 110, 0.7);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -18px 34px -24px rgba(44, 86, 232, 0.42),
+    0 30px 64px -36px rgba(20, 48, 110, 0.72);
 }
 
 .theme-glass .you-composer:focus-within {
   background:
-    radial-gradient(ellipse 100% 160% at 0% 0%, rgba(255, 255, 255, 0.98), transparent 54%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(247, 251, 255, 0.7));
+    radial-gradient(ellipse 100% 170% at 0% 0%, rgba(255, 255, 255, 1), transparent 54%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(247, 251, 255, 0.72));
   box-shadow:
-    0 0 0 4px rgba(76, 123, 255, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 30px 64px -34px rgba(20, 48, 110, 0.72);
+    0 0 0 4px rgba(76, 123, 255, 0.22),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 32px 68px -36px rgba(20, 48, 110, 0.74);
 }
 
-/* ---------- Нижняя панель ввода: световая дуга ---------- */
+/* ---------- Нижняя панель ввода: плавающая стеклянная плита ---------- */
 .theme-glass .you-bottombar {
+  margin: clamp(8px, 1vw, 14px) clamp(10px, 1.4vw, 18px) clamp(10px, 1.2vw, 16px);
+  padding: clamp(10px, 1vw, 14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+  border-radius: 32px !important;
   background:
-    radial-gradient(ellipse 90% 140% at 50% 120%, rgba(255, 255, 255, 0.7), transparent 62%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.54));
-  border-top: 1px solid rgba(255, 255, 255, 0.9) !important;
+    radial-gradient(ellipse 90% 150% at 50% 130%, rgba(255, 255, 255, 0.78), transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.6));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 -24px 60px -40px rgba(20, 48, 110, 0.5);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 28px 64px -36px rgba(20, 48, 110, 0.6);
+  backdrop-filter: blur(40px) saturate(185%);
+  -webkit-backdrop-filter: blur(40px) saturate(185%);
 }
 
 /* ---------- Кнопки-линзы ---------- */
@@ -2701,61 +2989,250 @@ body {
 .theme-glass .you-fab-tonal {
   border: 1px solid rgba(255, 255, 255, 1);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 -12px 24px -14px rgba(44, 86, 232, 0.3),
-    0 20px 44px -22px rgba(24, 52, 112, 0.6);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -14px 26px -16px rgba(44, 86, 232, 0.32),
+    0 24px 50px -24px rgba(24, 52, 112, 0.62);
 }
 
 .theme-glass .you-logo {
   border-radius: 22px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    inset 0 -10px 22px -10px rgba(35, 70, 150, 0.55),
-    0 22px 48px -20px rgba(44, 86, 232, 0.8);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -12px 24px -12px rgba(35, 70, 150, 0.55),
+    0 26px 54px -22px rgba(44, 86, 232, 0.82);
 }
 
-/* ---------- Экран-заглушка крупнее ---------- */
+/* ---------- Экран-заглушка: большой стеклянный герой ---------- */
 .theme-glass .you-gate-card {
-  border-radius: 52px;
+  border-radius: 56px;
   border: 1px solid rgba(255, 255, 255, 1);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 0 0 6px rgba(255, 255, 255, 0.08),
-    0 70px 140px -60px rgba(18, 46, 110, 0.78);
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 7px rgba(255, 255, 255, 0.08),
+    0 80px 160px -66px rgba(18, 46, 110, 0.8);
 }
 
-/* ---------- Телефоны: лёгкое стекло без тяжёлых фильтров ---------- */
+.theme-glass .you-chat.dot-grid-dark {
+  background:
+    radial-gradient(ellipse 46% 36% at 50% 34%, rgba(255, 255, 255, 0.5), transparent 68%),
+    radial-gradient(ellipse 60% 44% at 84% 8%, rgba(140, 174, 255, 0.34), transparent 66%),
+    radial-gradient(ellipse 56% 44% at 10% 94%, rgba(255, 172, 228, 0.3), transparent 66%);
+}
+
+.theme-glass .you-chat.dot-grid-dark > .you-logo {
+  width: 116px;
+  height: 116px;
+  border-radius: 36px;
+}
+
+.theme-glass .you-chat.dot-grid-dark > div:last-child > p:first-child {
+  font-size: 27px;
+}
+
+.theme-glass .you-chat.dot-grid-dark > div:last-child > p:last-child {
+  max-width: 360px;
+  font-size: 15px;
+}
+
+/* ---------- Телефоны: крупные плавающие стеклянные острова ---------- */
 @media (max-width: 767px) {
+  /* Лёгкая аврора вместо тяжёлых сфер: производительность важнее */
   .theme-glass .you-shell::after {
     display: none;
   }
 
-  .theme-glass .you-sidebar,
-  .theme-glass .you-chat,
-  .theme-glass .you-bottombar,
-  .theme-glass .you-composer,
-  .theme-glass .you-msg-other,
-  .theme-glass .you-search {
-    backdrop-filter: blur(18px) saturate(150%);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
+  .theme-glass .you-shell::before {
+    inset: -8%;
+    filter: blur(22px);
+    opacity: 0.9;
   }
 
-  .theme-glass .you-appbar {
-    margin: 8px 10px 0;
-    border-radius: 24px !important;
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
+  /* Тонкая рамка вокруг «островов»: видно живой фон */
+  .theme-glass .you-shell {
+    padding:
+      calc(6px + env(safe-area-inset-top, 0px))
+      calc(6px + env(safe-area-inset-right, 0px))
+      calc(6px + env(safe-area-inset-bottom, 0px))
+      calc(6px + env(safe-area-inset-left, 0px));
+    gap: 6px;
+  }
+
+  /* Сайдбар и чат — большие стеклянные карты */
+  .theme-glass .you-sidebar,
+  .theme-glass .you-chat {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    border-radius: 32px;
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.18),
-      0 20px 44px -26px rgba(6, 16, 38, 0.8);
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+      0 30px 64px -44px rgba(8, 30, 84, 0.72);
+  }
+
+  .theme-glass .you-sidebar {
+    background:
+      radial-gradient(ellipse 120% 42% at 0% 0%, rgba(255, 255, 255, 0.96), transparent 62%),
+      radial-gradient(ellipse 85% 42% at 100% 100%, rgba(166, 198, 255, 0.4), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.56) 42%, rgba(236, 245, 255, 0.7) 100%);
+    border-right: 1px solid rgba(255, 255, 255, 0.95);
+  }
+
+  .theme-glass .you-chat {
+    background:
+      radial-gradient(ellipse 90% 46% at 100% 0%, rgba(255, 255, 255, 0.78), transparent 60%),
+      radial-gradient(ellipse 70% 40% at 0% 100%, rgba(196, 220, 255, 0.5), transparent 66%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(250, 253, 255, 0.42) 46%, rgba(238, 246, 255, 0.56) 100%);
+  }
+
+  /* Верхняя шапка-линза */
+  .theme-glass .you-appbar {
+    margin: 9px 9px 0;
+    padding: 9px 12px;
+    border: 1px solid rgba(255, 255, 255, 1) !important;
+    border-radius: 26px !important;
+    background:
+      radial-gradient(ellipse 110% 200% at 0% -80%, rgba(255, 255, 255, 1), transparent 62%),
+      radial-gradient(ellipse 36% 180% at 100% 0%, rgba(170, 152, 255, 0.22), transparent 68%),
+      linear-gradient(168deg, rgba(255, 255, 255, 0.94) 0%, rgba(242, 248, 255, 0.8) 100%);
+    backdrop-filter: blur(22px) saturate(170%);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -10px 22px -18px rgba(44, 86, 232, 0.28),
+      0 22px 46px -30px rgba(18, 44, 104, 0.56);
+  }
+
+  /* Строки чатов — мягкие стеклянные карточки */
+  .theme-glass .you-sidebar .you-row-hover {
+    background:
+      linear-gradient(158deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.3));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .theme-glass .you-sidebar .you-row-selected {
+    background:
+      radial-gradient(ellipse 120% 110% at 100% 0%, rgba(255, 255, 255, 0.86), transparent 58%),
+      linear-gradient(150deg, rgba(255, 255, 255, 0.9), rgba(132, 168, 255, 0.5));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.95),
+      0 20px 40px -28px rgba(30, 64, 140, 0.66);
+  }
+
+  .theme-glass .you-sidebar > div:first-child {
+    padding: 16px 16px 12px;
+  }
+
+  .theme-glass .you-sidebar > div:last-child {
+    padding: 6px 11px 12px;
+  }
+
+  .theme-glass .you-sidebar .you-logo {
+    width: 44px;
+    height: 44px;
+    border-radius: 16px;
+  }
+
+  .theme-glass .you-search {
+    padding-top: 11px;
+    padding-bottom: 11px;
+    font-size: 14px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.78)) !important;
+    background-color: rgba(255, 255, 255, 0.86) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 18px 34px -28px rgba(24, 52, 112, 0.62);
+  }
+
+  /* Сообщения крупнее и мягче */
+  .theme-glass .you-chat .animate-msg-in {
+    max-width: 84%;
   }
 
   .theme-glass .you-msg-own {
-    border-radius: 30px 30px 10px 30px;
+    border-radius: 28px 28px 10px 28px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.6),
+      inset 0 -10px 20px -16px rgba(10, 24, 70, 0.55),
+      0 20px 40px -26px rgba(26, 52, 140, 0.8);
   }
 
   .theme-glass .you-msg-other {
-    border-radius: 30px 30px 30px 10px;
+    border-radius: 28px 28px 28px 10px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -10px 20px -18px rgba(24, 52, 112, 0.24),
+      0 18px 36px -28px rgba(20, 46, 100, 0.56);
+  }
+
+  .theme-glass .you-date-chip {
+    padding: 5px 14px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.76));
+    border: 1px solid rgba(255, 255, 255, 1);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 12px 24px -20px rgba(24, 52, 112, 0.56);
+  }
+
+  /* Нижний док ввода — плавающая стеклянная плита */
+  .theme-glass .you-bottombar {
+    margin: 7px;
+    padding: 8px !important;
+    border: 1px solid rgba(255, 255, 255, 0.98) !important;
+    border-radius: 30px !important;
+    background:
+      radial-gradient(ellipse 90% 150% at 50% 130%, rgba(255, 255, 255, 0.86), transparent 62%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.8));
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.4),
+      0 24px 48px -34px rgba(20, 48, 110, 0.66);
+  }
+
+  .theme-glass .you-composer {
+    border-radius: 26px;
+    background:
+      radial-gradient(ellipse 110% 190% at 0% 0%, rgba(255, 255, 255, 1), transparent 56%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(244, 249, 255, 0.8));
+    border: 1px solid rgba(255, 255, 255, 1);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -12px 24px -20px rgba(44, 86, 232, 0.34),
+      0 20px 42px -32px rgba(20, 48, 110, 0.62);
+  }
+
+  .theme-glass .you-bottombar > div > p:last-child {
+    color: rgba(17, 35, 69, 0.44) !important;
+    font-family: var(--font-sans) !important;
+    letter-spacing: 0;
+  }
+
+  .theme-glass .you-sidebar .you-fab,
+  .theme-glass .you-sidebar .you-fab-tonal {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 18px 36px -24px rgba(24, 52, 112, 0.62);
+  }
+}
+
+@keyframes glass-bloom-mobile {
+  from {
+    transform: translate3d(-2%, -1.5%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(2.5%, 2%, 0) scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-glass .you-shell::after,
+  .theme-glass .you-shell::before {
+    animation: none !important;
   }
 }
 

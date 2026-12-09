@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { CORDY_CALLS } from "../lib/servers";
 
 /** Порог кликов по сообщению собеседника, открывающий звонки. */
 const CALL_UNLOCK_CLICKS = 5;
-const CALL_UNLOCK_KEY = "cordy_calls_unlocked";
+const CALL_UNLOCK_KEY = `${CORDY_CALLS}_unlocked`;
 
 function storage(): Storage | null {
   try {
