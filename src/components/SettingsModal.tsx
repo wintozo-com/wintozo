@@ -51,7 +51,15 @@ import {
   getCustomFontName,
   saveCustomFont,
 } from "../lib/customFont";
-import { APP_VERSION, DOWNLOAD_URL, fetchLatestVersion, isVersionNewer } from "../lib/checkVersion";
+import { APP_VERSION } from "../lib/checkVersion";
+import {
+  canInstallOta,
+  installOta,
+  onOtaStatus,
+  reportDeviceStatus,
+  searchOta,
+  type OtaInfo,
+} from "../lib/ota";
 import { initPush, savePushSubscription, subscribeWebPush, unsubscribeWebPush, getPlatform } from "../lib/push";
 import { getDeviceAccounts, loadDeviceAccounts, type DeviceAccount } from "../lib/accounts";
 import "./settings-winchat10.css";
@@ -156,9 +164,12 @@ export default function SettingsModal({
     }
   };
 
-  /* --- Обновления --- */
+  /* --- Обновления (OTA) --- */
   const [updateStatus, setUpdateStatus] = useState<"idle" | "checking" | "latest" | "available" | "error">("idle");
   const [latestVersion, setLatestVersion] = useState<string | null>(null);
+  const [otaInfo, setOtaInfo] = useState<OtaInfo | null>(null);
+  const [otaBusy, setOtaBusy] = useState(false);
+  const [otaMessage, setOtaMessage] = useState<string | null>(null);
 
   /* --- Пуш-уведомления --- */
   const [pushSubscribed, setPushSubscribed] = useState(false);
@@ -352,18 +363,58 @@ export default function SettingsModal({
     { id: "update", label: "Обновление", short: "Версия", icon: Download },
   ];
 
-  /* --- Проверка обновлений из настроек --- */
+  /* --- Проверка OTA-обновлений из настроек --- */
   const checkUpdates = async () => {
     setUpdateStatus("checking");
     setLatestVersion(null);
-    const latest = await fetchLatestVersion();
-    if (!latest) {
+    setOtaInfo(null);
+    setOtaMessage(null);
+    try {
+      // Отправляем устройство на сервер, чтобы OTA была привязана к аккаунту.
+      const device = await reportDeviceStatus(true);
+      const ota = await searchOta(device.deviceId);
+      if (ota) {
+        setOtaInfo(ota);
+        setLatestVersion(ota.version);
+        setUpdateStatus("available");
+      } else {
+        setUpdateStatus("latest");
+      }
+    } catch {
       setUpdateStatus("error");
-      return;
     }
-    setLatestVersion(latest);
-    setUpdateStatus(isVersionNewer(latest, APP_VERSION) ? "available" : "latest");
   };
+
+  /* --- Установка OTA --- */
+  const installUpdate = async () => {
+    if (!otaInfo) return;
+    setOtaBusy(true);
+    setOtaMessage(null);
+    try {
+      const res = await installOta(otaInfo.url);
+      if (!res.started) {
+        setOtaMessage("Открыли ссылку на APK — скачайте и установите вручную.");
+      }
+    } catch {
+      setOtaMessage("Не удалось запустить установку.");
+    } finally {
+      setOtaBusy(false);
+    }
+  };
+
+  /* Прогресс нативного установщика OTA. */
+  useEffect(() => {
+    let off: (() => void) | null = null;
+    void onOtaStatus((e) => {
+      if (e.state === "downloading") setOtaMessage("Скачиваем обновление…");
+      else if (e.state === "permission") setOtaMessage("Разрешите установку из этого источника");
+      else if (e.state === "installing") setOtaMessage("Открываем установщик…");
+      else setOtaMessage(e.message || "Не удалось установить обновление");
+    }).then((f) => {
+      off = f;
+    });
+    return () => off?.();
+  }, []);
 
 
   /* --- Пуш-уведомления: обработчики --- */
@@ -1111,32 +1162,55 @@ export default function SettingsModal({
                   {updateStatus === "latest" && (
                     <p className="wc-update-status is-ok">
                       <Check className="h-3.5 w-3.5" />
-                      У вас последняя версия WinChat 10
+                      OTA-обновлений нет — у вас последняя версия
                     </p>
                   )}
 
-                  {updateStatus === "available" && (
+                  {updateStatus === "available" && otaInfo && (
                     <div className="wc-update-available">
                       <p>
-                        Доступна версия <b>{latestVersion}</b>
+                        Доступно OTA-обновление
+                        {latestVersion ? (
+                          <>
+                            {" "}
+                            — версия <b>{latestVersion}</b>
+                          </>
+                        ) : null}
                       </p>
-                      <a href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
-                        <Download className="h-4 w-4" />
-                        Скачать обновление
-                      </a>
+                      <button
+                        type="button"
+                        onClick={installUpdate}
+                        disabled={otaBusy}
+                        className="wc-update-install"
+                      >
+                        {otaBusy ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Download className="h-4 w-4" />
+                        )}
+                        {otaBusy ? "Готовим установку…" : "Установить обновление"}
+                      </button>
+                      {!canInstallOta() && (
+                        <p className="wc-update-hint">Откроется ссылка на APK для Android.</p>
+                      )}
+                      {otaMessage && (
+                        <p className="wc-update-status">
+                          {otaMessage}
+                        </p>
+                      )}
                     </div>
                   )}
 
                   {updateStatus === "error" && (
                     <p className="wc-update-status is-error">
                       <CircleAlert className="h-3.5 w-3.5" />
-                      Не удалось проверить. Проверьте интернет.
+                      Не удалось проверить OTA. Проверьте интернет.
                     </p>
                   )}
 
                   {updateStatus === "idle" && (
                     <p className="wc-update-hint">
-                      Проверим сервер и сообщим, если вышла новая версия.
+                      Проверим OTA на сервере — обновление прилетит прямо на устройство.
                     </p>
                   )}
                 </div>

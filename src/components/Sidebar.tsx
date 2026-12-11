@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Megaphone, MessageCircle, Mic, Search, Settings, ShieldCheck, Star, Terminal, UsersRound, X } from "lucide-react";
+import { Gamepad2, Loader2, Megaphone, MessageCircle, Mic, Search, Settings, ShieldCheck, Star, Terminal, UsersRound, X } from "lucide-react";
 import {
   chatSeed,
   isVerified,
@@ -120,7 +120,7 @@ export default function Sidebar({
 
   function preview(chat: ChatItem): string {
     const m = chat.lastMessage;
-    if (!m) return chat.isSaved ? "Личные заметки — хранятся на этом устройстве" : chat.isChannel ? "Канал создан" : chat.isGroup ? "Группа создана" : "Начните диалог первым";
+    if (!m) return chat.isSaved ? "Личные заметки — хранятся на этом устройстве" : chat.isGames ? "Блок Бласт и WinChat Кликер — играйте без интернета" : chat.isChannel ? "Канал создан" : chat.isGroup ? "Группа создана" : "Начните диалог первым";
     let who = "";
     if (m.sender_id === me.id) who = "Вы: ";
     else if (chat.isGroup) {
@@ -181,6 +181,15 @@ export default function Sidebar({
                 )}
                 fill="currentColor"
                 strokeWidth={1.8}
+              />
+            )}
+            {chat.isGames && (
+              <Gamepad2
+                className={cn(
+                  "mr-0.5 h-3.5 w-3.5 shrink-0",
+                  youMode ? "text-[var(--you-primary)]" : "text-violet-500"
+                )}
+                strokeWidth={2.2}
               />
             )}
             {chat.isGroup && (

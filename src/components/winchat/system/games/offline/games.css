@@ -1,0 +1,172 @@
+/* Анимации офлайн-игр WinChat. */
+
+/* всплывающий прирост очков в Блок Бласте */
+@keyframes game-pop-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(1);
+  }
+}
+.game-pop-gain {
+  animation: game-pop-gain 1.1s ease-out both;
+}
+
+/* монеты, всплывающие из-под пальца в кликере */
+@keyframes game-floater {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -190%) scale(1.1);
+  }
+}
+.game-floater {
+  animation: game-floater 0.95s ease-out both;
+  will-change: transform, opacity;
+}
+
+/* мягкое «дыхание» ореола кнопки кликера */
+@keyframes game-clicker-halo {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+.game-clicker-halo {
+  animation: game-clicker-halo 2.6s ease-in-out infinite;
+}
+
+/* тост о новом уровне */
+@keyframes game-toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.94);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+.game-toast {
+  animation: game-toast 0.35s ease-out both;
+}
+
+/* появление только что поставленной клетки в Блок Бласте */
+@keyframes game-cell-pop {
+  0% {
+    transform: scale(0.55);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.game-cell-pop {
+  animation: game-cell-pop 0.22s ease-out both;
+}
+
+/* вспышка очищаемых линий перед исчезновением */
+@keyframes game-cell-clearing {
+  0%,
+  100% {
+    filter: brightness(1);
+    transform: scale(1);
+  }
+  50% {
+    filter: brightness(2.1);
+    transform: scale(1.14);
+  }
+}
+.game-cell-clearing {
+  animation: game-cell-clearing 0.24s ease-in-out both;
+}
+
+/* пульс комбо-надписи */
+@keyframes game-combo-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}
+.game-combo-pulse {
+  animation: game-combo-pulse 0.7s ease-in-out infinite;
+}
+
+/* переворот карточки в «Памяти» */
+.game-card3d {
+  transform-style: preserve-3d;
+  transition: transform 0.35s ease;
+}
+.game-card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* пульс еды в змейке */
+@keyframes game-food-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.25);
+    filter: brightness(1.4);
+  }
+}
+.game-food-pulse {
+  animation: game-food-pulse 0.8s ease-in-out infinite;
+}
+
+/* появление плитки 2048 */
+@keyframes game-tile-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.game-tile-in {
+  animation: game-tile-in 0.16s ease-out both;
+}
+@keyframes game-tile-merge {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.game-tile-merge {
+  animation: game-tile-merge 0.2s ease-out both;
+}

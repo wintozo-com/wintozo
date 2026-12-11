@@ -243,19 +243,39 @@
   color: #173566;
 }
 
-.wc-update-available a {
+.wc-update-available a,
+.wc-update-available .wc-update-install {
   display: flex;
+  width: 100%;
   margin-top: 9px;
   align-items: center;
   justify-content: center;
   gap: 7px;
   padding: 11px 14px;
+  border: 0;
   border-radius: 9999px;
   background: linear-gradient(135deg, #7aa2ff, #3f6df6);
   color: #fff;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 900;
   text-decoration: none;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.wc-update-available .wc-update-install:active {
+  transform: scale(0.98);
+}
+
+.wc-update-available .wc-update-install:disabled {
+  opacity: 0.66;
+}
+
+.wc-update-available .wc-update-status {
+  margin-top: 10px;
+  font-size: 11px;
+  color: #173566;
 }
 
 /* ---------- Нижняя навигация Android-настроек ---------- */

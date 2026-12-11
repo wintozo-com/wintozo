@@ -506,6 +506,8 @@ export interface ChatItem {
   updatedAt: string;
   /** Личный чат «Избранное» — заметки, которые видит только владелец. */
   isSaved?: boolean;
+  /** Локальный чат «Игры» — офлайн-игры на этом устройстве, на сервере его нет. */
+  isGames?: boolean;
 }
 
 /** Глобальный администратор WinChat (@admin). */
@@ -530,7 +532,13 @@ export const canManageChat = (chat: ChatItem, me?: Profile | null): boolean => {
 
 /** Ключ для градиента аватара */
 export const chatSeed = (c: ChatItem) =>
-  c.isSaved ? `saved-${c.id}` : c.isGroup ? `group-${c.id}` : c.other?.username || c.id;
+  c.isSaved
+    ? `saved-${c.id}`
+    : c.isGames
+      ? `games-${c.id}`
+      : c.isGroup
+        ? `group-${c.id}`
+        : c.other?.username || c.id;
 
 /* ============================================================ */
 /*  Admin types and helpers                                      */

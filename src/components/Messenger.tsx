@@ -18,14 +18,17 @@ import CheckVersion from "./CheckVersion";
 import YouBackdrop from "./YouBackdrop";
 import { cn } from "../utils/cn";
 import { loadSavedNotes, SAVED_CHAT_ID } from "../lib/savedNotes";
+import GamesHub from "./winchat/system/games/offline/GamesHub";
+import { buildGamesChat, GAMES_CHAT_ID } from "./winchat/system/games/offline/games";
 import { isPhoneDevice } from "../lib/oobe";
 import type { DeviceAccount } from "../lib/accounts";
 import { callLogPreview, parseCallContent } from "../lib/callMessages";
 import { requestNotifyPermission, showMessageNotificationIfHidden } from "../lib/notify";
 
-/** «Избранное» всегда закреплено сверху, остальные — по времени. */
+/** Локальные чаты закреплены сверху («Избранное», затем «Игры»), остальные — по времени. */
+const localTier = (c: ChatItem) => (c.isSaved ? 0 : c.isGames ? 1 : 2);
 const bySavedThenDate = (a: ChatItem, b: ChatItem) =>
-  Number(!!b.isSaved) - Number(!!a.isSaved) ||
+  localTier(a) - localTier(b) ||
   (b.updatedAt || "").localeCompare(a.updatedAt || "");
 
 /** Локальный чат «Избранное»: в Supabase его нет, заметки лежат на устройстве. */
@@ -194,8 +197,10 @@ export default function Messenger({
   }, [me.id]);
 
   const loadChatsForUser = useCallback(async (userId: string) => {
-    // «Избранное» — локальный чат, он не хранится в Supabase.
+    // «Избранное» и «Игры» — локальные чаты, в Supabase их нет:
+    // заметки и игры с рекордами лежат только на этом устройстве.
     const savedItem = buildSavedChat(userId);
+    const gamesItem = buildGamesChat(userId);
 
     const { data: mine } = await supabase
       .from("chat_members")
@@ -205,7 +210,7 @@ export default function Messenger({
     const ids = membership.map((r) => r.chat_id);
     const roleByChat = new Map(membership.map((r) => [r.chat_id, r.role]));
     if (!ids.length) {
-      setChats([savedItem]);
+      setChats([savedItem, gamesItem]);
       setLoadingChats(false);
       return;
     }
@@ -267,7 +272,7 @@ export default function Messenger({
       })
       .filter((x): x is ChatItem => x !== null);
 
-    setChats([savedItem, ...serverItems].sort(bySavedThenDate));
+    setChats([savedItem, gamesItem, ...serverItems].sort(bySavedThenDate));
     setLoadingChats(false);
   }, []);
 
@@ -488,7 +493,9 @@ export default function Messenger({
           active ? "block" : "hidden md:block"
         )}
       >
-        {active ? (
+        {active && active.id === GAMES_CHAT_ID ? (
+          <GamesHub userId={me.id} onBack={closeChat} youMode={youMode} />
+        ) : active ? (
           <ChatView
             key={active.id}
             me={me}
@@ -549,7 +556,7 @@ export default function Messenger({
         />
       )}
 
-      {infoOpen && active && (
+      {infoOpen && active && active.id !== GAMES_CHAT_ID && (
         <ChatInfoModal
           chat={active}
           me={me}

@@ -66,6 +66,8 @@ import LegacyScreen from "./components/LegacyScreen";
 import YouLocked from "./components/YouLocked";
 import OobeUpdate10 from "./components/winchat/system/oobe/OobeUpdate10";
 import OobeInstall10 from "./components/winchat/system/oobe/OobeInstall10";
+import GamesHub from "./components/winchat/system/games/offline/GamesHub";
+import { Gamepad2 } from "lucide-react";
 
 /* ============================================================
    Лёгкий роутер (как в старом Wintozo)
@@ -250,6 +252,11 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [booting, setBooting] = useState(true);
+  /* Сервер молчит дольше 6 секунд с запуска — предлагаем офлайн-игры. */
+  const [serverSlow, setServerSlow] = useState(false);
+  const [offlineOpen, setOfflineOpen] = useState(false);
+  /* Сервер уже ответил: сессия загружена и профиль подтянулся. */
+  const serverResponded = !booting && !(session && !profile);
   const [banned, setBanned] = useState(false);
   const [banReason, setBanReason] = useState("");
   /* Стартовая анимация: показываем, пока она сама не доиграет до конца. */
@@ -276,6 +283,18 @@ export default function App() {
   const [oobeInstallShown, setOobeInstallShown] = useState(true);
   /* Лёгкий роутер: путь синхронизируется с экранами приложения */
   const path = useRoute();
+
+  /* Если за 6 секунд от запуска сервер не ответил (нет сети) — поверх
+     заставки появляется кнопка «Сыграть в офлайн-игры». Как только сервер
+     ответил, кнопка уходит сама. */
+  useEffect(() => {
+    if (serverResponded || offlineOpen) {
+      setServerSlow(false);
+      return;
+    }
+    const t = window.setTimeout(() => setServerSlow(true), 6000);
+    return () => window.clearTimeout(t);
+  }, [serverResponded, offlineOpen]);
   /* WinChat You — отдельный режим-маршрут /themes/you/* */
   const youMode = isYouPath(path);
   const youChatId = youMode
@@ -826,19 +845,32 @@ export default function App() {
     if (!themedMode) document.title = "WinChat";
   }, [profile, glassMode, path, youMode, themedMode]);
 
+  /* Офлайн-игры на весь экран: кнопка на заставке (сервер молчит >6 с)
+     или прямая ссылка /offline-games. Работают без сессии и без сети. */
+  if (offlineOpen || path === "/offline-games") {
+    return (
+      <GamesHub
+        standalone
+        userId={profile?.id ?? session?.user.id ?? null}
+        backLabel="К загрузке"
+        onBack={() => {
+          setOfflineOpen(false);
+          if (path === "/offline-games") navigate(profile ? "/chats" : "/login");
+        }}
+      />
+    );
+  }
+
   if (!splashDone || booting || (session && !profile)) {
     /* Первый запуск после установки/обновления показывает выбранную заставку дольше. */
     const bootReady = !booting && !(session && !profile);
-    if (bootStyle === "winchat_you_liquid") {
-      return (
-        <BootAnimationGlass
-          ready={bootReady}
-          long={longBoot}
-          onDone={() => setSplashDone(true)}
-        />
-      );
-    }
-    return useYouBoot ? (
+    const bootScreen = bootStyle === "winchat_you_liquid" ? (
+      <BootAnimationGlass
+        ready={bootReady}
+        long={longBoot}
+        onDone={() => setSplashDone(true)}
+      />
+    ) : useYouBoot ? (
       <BootAnimationYou
         ready={bootReady}
         long={longBoot}
@@ -851,6 +883,26 @@ export default function App() {
         variant={bootStyle === "dots" ? "dots" : "classic"}
         onDone={() => setSplashDone(true)}
       />
+    );
+    return (
+      <>
+        {bootScreen}
+        {serverSlow && !bootReady && (
+          <div className="animate-fade-in fixed inset-x-0 bottom-10 z-[200] flex flex-col items-center gap-2 px-6">
+            <p className="text-center text-sm font-semibold text-black/50 dark:text-white/60">
+              Сервер отвечает дольше обычного — возможно, нет интернета
+            </p>
+            <button
+              type="button"
+              onClick={() => setOfflineOpen(true)}
+              className="flex items-center gap-2.5 rounded-full bg-ink px-6 py-3.5 text-[15px] font-extrabold text-white shadow-2xl transition hover:bg-ink/85 active:scale-95"
+            >
+              <Gamepad2 className="h-5 w-5" strokeWidth={2.2} aria-hidden />
+              Сыграть в офлайн-игры
+            </button>
+          </div>
+        )}
+      </>
     );
   }
 
