@@ -806,6 +806,102 @@
   opacity: 0.5;
 }
 
+/* Встроенные пресеты шрифтов — строки списка с превью */
+.wc-set-fontpresets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.wc-set-fontpreset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--s-line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--s-text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.wc-set-fontpreset:active {
+  transform: scale(0.99);
+}
+
+.wc-set-fontpreset:disabled {
+  opacity: 0.5;
+}
+
+.wc-set-fontpreset.is-on {
+  border-color: var(--s-accent);
+  background: var(--s-accent-soft);
+}
+
+.wc-set-fontpreset-aa {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  min-width: 44px;
+  text-align: center;
+}
+
+.wc-set-fontpreset-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.wc-set-fontpreset-name {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.wc-set-fontpreset-sample {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wc-set-fontpreset-check {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--s-accent);
+}
+
+/* Превью каждого пресета — своим шрифтом: !important-классы перебивают
+   глобальное правило выбранного шрифта (иначе все образцы рендерятся им). */
+.wc-set-fontpreset[data-preset="winchat-sans"],
+.wc-set-fontpreset[data-preset="winchat-sans"] * {
+  font-family: "WinChat Sans" !important;
+}
+.wc-set-fontpreset[data-preset="pixel-sans"],
+.wc-set-fontpreset[data-preset="pixel-sans"] * {
+  font-family: "Google Sans WinChat" !important;
+}
+.wc-set-fontpreset[data-preset="standard"],
+.wc-set-fontpreset[data-preset="standard"] * {
+  font-family: "TikTok Sans" !important;
+}
+
+.wc-set-root.is-you .wc-set-fontpreset {
+  background: var(--you-surface-high);
+  color: var(--you-on-surface);
+}
+
+.wc-set-root.is-you .wc-set-fontpreset.is-on {
+  background: var(--you-secondary-container);
+}
+
 .wc-set-root.is-you .wc-set-fontreset {
   background: var(--you-surface-high);
   color: var(--you-on-surface);

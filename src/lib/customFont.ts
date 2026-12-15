@@ -12,8 +12,53 @@ const DB_NAME = "winchat-custom-fonts";
 const STORE = "font";
 const RECORD_KEY = "current";
 const META_KEY = "winchat_custom_font_name";
+const BUILTIN_KEY = "winchat_builtin_font_id";
 const STYLE_ID = "winchat-custom-font-style";
 const FAMILY = "WinChatCustom";
+
+/* ---------- Встроенные шрифты (регистрируются в index.css) ---------- */
+export interface BuiltInFont {
+  id: string;
+  label: string;
+  family: string;
+}
+
+export const BUILT_IN_FONTS: BuiltInFont[] = [
+  { id: "winchat-sans", label: "WinChat Sans", family: "WinChat Sans" },
+  { id: "pixel-sans", label: "Pixel Sans (You)", family: "Google Sans WinChat" },
+  { id: "standard", label: "Стандартный", family: "TikTok Sans" },
+];
+
+export function getBuiltinFontId(): string | null {
+  try {
+    const id = localStorage.getItem(BUILTIN_KEY);
+    return id && BUILT_IN_FONTS.some((f) => f.id === id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function injectFamilyStyle(family: string): void {
+  let el = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
+  if (!el) {
+    el = document.createElement("style");
+    el.id = STYLE_ID;
+    document.head.appendChild(el);
+  }
+  el.textContent = `
+html {
+  --font-sans: "${family}", ui-sans-serif, system-ui, sans-serif;
+  --font-app: "${family}", ui-sans-serif, system-ui, sans-serif;
+}
+html,
+html body,
+html body *,
+html body *::before,
+html body *::after {
+  font-family: "${family}", var(--font-sans) !important;
+}
+`;
+}
 
 interface FontRecord {
   blob: Blob;
@@ -139,6 +184,7 @@ export function getCustomFontName(): string | null {
 export async function saveCustomFont(file: File): Promise<string> {
   await writeRecord({ blob: file, name: file.name });
   try {
+    localStorage.removeItem(BUILTIN_KEY);
     localStorage.setItem(META_KEY, file.name);
   } catch {
     /* no-op */
@@ -147,22 +193,53 @@ export async function saveCustomFont(file: File): Promise<string> {
   return file.name;
 }
 
-/** Применить сохранённый шрифт (если он есть). Возвращает имя или null. */
-export async function applyStoredCustomFont(): Promise<string | null> {
-  const rec = await readRecord();
-  if (!rec) {
-    removeStyle();
-    return null;
-  }
-  if (currentUrl) URL.revokeObjectURL(currentUrl);
-  currentUrl = URL.createObjectURL(rec.blob);
-  injectStyle(currentUrl, rec.name);
+/** Применить встроенный пресет: сбрасывает загруженный файл и запоминает выбор. */
+export async function applyBuiltinFont(id: string): Promise<string | null> {
+  const preset = BUILT_IN_FONTS.find((f) => f.id === id);
+  if (!preset) return null;
+  await deleteRecord();
+  if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
   try {
-    localStorage.setItem(META_KEY, rec.name);
+    localStorage.setItem(BUILTIN_KEY, preset.id);
+    localStorage.setItem(META_KEY, preset.label);
   } catch {
     /* no-op */
   }
-  return rec.name;
+  injectFamilyStyle(preset.family);
+  return preset.label;
+}
+
+/** Применить сохранённый шрифт (загруженный приоритетнее встроенного). */
+export async function applyStoredCustomFont(): Promise<string | null> {
+  const rec = await readRecord();
+  if (rec) {
+    if (currentUrl) URL.revokeObjectURL(currentUrl);
+    currentUrl = URL.createObjectURL(rec.blob);
+    injectStyle(currentUrl, rec.name);
+    try {
+      localStorage.removeItem(BUILTIN_KEY);
+      localStorage.setItem(META_KEY, rec.name);
+    } catch {
+      /* no-op */
+    }
+    return rec.name;
+  }
+  const builtinId = getBuiltinFontId();
+  if (builtinId) {
+    const preset = BUILT_IN_FONTS.find((f) => f.id === builtinId);
+    if (preset) {
+      if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
+      injectFamilyStyle(preset.family);
+      try {
+        localStorage.setItem(META_KEY, preset.label);
+      } catch {
+        /* no-op */
+      }
+      return preset.label;
+    }
+  }
+  removeStyle();
+  return null;
 }
 
 /** Сбросить пользовательский шрифт и вернуть стандартный. */
@@ -170,6 +247,7 @@ export async function clearCustomFont(): Promise<void> {
   await deleteRecord();
   try {
     localStorage.removeItem(META_KEY);
+    localStorage.removeItem(BUILTIN_KEY);
   } catch {
     /* no-op */
   }

@@ -30,7 +30,8 @@ import Avatar from "./Avatar";
 import Crown from "./Crown";
 import Verified from "./Verified";
 import { cn } from "../utils/cn";
-import { ALL_THEMES, applyTheme, getThemeById, GLASS_THEME_ID, saveThemeId, THEMES, WINPRO_THEMES, YOU_THEME_ID } from "../lib/themes";
+import { ALL_THEMES, applyTheme, getThemeById, GLASS_THEME_ID, NEWYEAR_THEME_ID, saveThemeId, THEMES, WINPRO_THEMES, YOU_THEME_ID } from "../lib/themes";
+import { Snowflake } from "./NewYearSnow";
 import {
   YOU_SEEDS,
   YOU_SHAPES,
@@ -47,7 +48,10 @@ import { hasWinPro, winproDaysLeft, winproExpiresLabel } from "../lib/winpro";
 import { ANIMATIONS, getAnimationId, saveAnimationId } from "../lib/animations";
 import { BOOT_STYLES, getBootStyle, saveBootStyle, type BootStyle } from "../lib/bootAnimation";
 import {
+  applyBuiltinFont,
+  BUILT_IN_FONTS,
   clearCustomFont,
+  getBuiltinFontId,
   getCustomFontName,
   saveCustomFont,
 } from "../lib/customFont";
@@ -129,6 +133,7 @@ export default function SettingsModal({
 
   /* --- Свой шрифт --- */
   const [customFontName, setCustomFontName] = useState<string | null>(() => getCustomFontName());
+  const [builtinFontId, setBuiltinFontId] = useState<string | null>(() => getBuiltinFontId());
   const [fontBusy, setFontBusy] = useState(false);
   const [fontError, setFontError] = useState<string | null>(null);
   const fontInputRef = useRef<HTMLInputElement>(null);
@@ -146,8 +151,23 @@ export default function SettingsModal({
     try {
       const name = await saveCustomFont(file);
       setCustomFontName(name);
+      setBuiltinFontId(null);
     } catch {
       setFontError("Не удалось применить шрифт. Попробуйте другой файл.");
+    } finally {
+      setFontBusy(false);
+    }
+  };
+
+  const onPickBuiltinFont = async (id: string) => {
+    setFontBusy(true);
+    setFontError(null);
+    try {
+      const label = await applyBuiltinFont(id);
+      setCustomFontName(label);
+      setBuiltinFontId(id);
+    } catch {
+      setFontError("Не удалось применить шрифт.");
     } finally {
       setFontBusy(false);
     }
@@ -158,6 +178,7 @@ export default function SettingsModal({
     try {
       await clearCustomFont();
       setCustomFontName(null);
+      setBuiltinFontId(null);
       setFontError(null);
     } finally {
       setFontBusy(false);
@@ -219,6 +240,12 @@ export default function SettingsModal({
   const [currentId, setCurrentId] = useState<string>(
     () => localStorage.getItem("winchat_theme_id") || GLASS_THEME_ID
   );
+  /* Синхронизация после активации темы из презентации (Новогодняя). */
+  useEffect(() => {
+    const sync = () => setCurrentId(localStorage.getItem("winchat_theme_id") || GLASS_THEME_ID);
+    window.addEventListener("winchat-theme-change", sync);
+    return () => window.removeEventListener("winchat-theme-change", sync);
+  }, []);
   /* --- WinChat You --- */
   const [youSeed, setYouSeed] = useState<string>(() => getYouSeedId());
   const [youShape, setYouShape] = useState<YouShape>(() => getYouShape());
@@ -635,6 +662,92 @@ export default function SettingsModal({
             {/* ===== Кастомизация ===== */}
             {activeTab === "customization" && (
               <div className="wc-set-section">
+
+                <div className="wc-set-card">
+                  <div className="wc-set-cardhead">
+                    <span className="wc-set-cardicon">
+                      <Type className="h-4 w-4" strokeWidth={2.1} />
+                    </span>
+                    <div>
+                      <p className="wc-set-cardtitle">Шрифт</p>
+                      <p className="wc-set-cardsub">Стандартные шрифты ниже или загрузите свой .ttf — применится ко всему WinChat</p>
+                    </div>
+                  </div>
+
+                  <div className="wc-set-fontrow">
+                    <span className="wc-set-fontname">
+                      {customFontName || "Стандартный шрифт WinChat"}
+                    </span>
+                  </div>
+
+                  <div className="wc-set-fontpresets" role="radiogroup" aria-label="Стандартные шрифты">
+                    {BUILT_IN_FONTS.map((f) => {
+                      const active = builtinFontId === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          data-preset={f.id}
+                          className={cn("wc-set-fontpreset", active && "is-on")}
+                          onClick={() => onPickBuiltinFont(f.id)}
+                          disabled={fontBusy}
+                        >
+                          <span className="wc-set-fontpreset-aa">Aa</span>
+                          <span className="wc-set-fontpreset-meta">
+                            <span className="wc-set-fontpreset-name">{f.label}</span>
+                            <span className="wc-set-fontpreset-sample">С Новым годом · WinChat 2027 · 1234567890</span>
+                          </span>
+                          {active && <Check className="wc-set-fontpreset-check" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="wc-set-fontactions">
+                    <button
+                      type="button"
+                      className="wc-set-primary"
+                      onClick={() => fontInputRef.current?.click()}
+                      disabled={fontBusy}
+                    >
+                      {fontBusy ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          <Type className="h-4 w-4" />
+                          Добавить свой шрифт
+                        </>
+                      )}
+                    </button>
+                    {customFontName && (
+                      <button
+                        type="button"
+                        className="wc-set-fontreset"
+                        onClick={onResetFont}
+                        disabled={fontBusy}
+                      >
+                        Отменить
+                      </button>
+                    )}
+                  </div>
+
+                  <input
+                    ref={fontInputRef}
+                    type="file"
+                    accept=".ttf,.otf,font/ttf,font/otf"
+                    hidden
+                    onChange={onPickFont}
+                  />
+
+                  {fontError && (
+                    <div className="wc-set-error">
+                      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{fontError}</span>
+                    </div>
+                  )}
+                </div>
                 <div className="wc-set-card">
                   <div className="wc-set-cardhead">
                     <span className="wc-set-cardicon">
@@ -691,6 +804,13 @@ export default function SettingsModal({
                           key={t.id}
                           type="button"
                           onClick={() => {
+                            /* Новогодняя: сначала презентация «WinChat 2027»,
+                               тема применяется только по кнопке «Активировать тему». */
+                            if (t.id === NEWYEAR_THEME_ID) {
+                              onClose();
+                              window.dispatchEvent(new Event("winchat:newyear-intro"));
+                              return;
+                            }
                             saveThemeId(t.id);
                             applyTheme(t);
                             setCurrentId(t.id);
@@ -724,6 +844,11 @@ export default function SettingsModal({
                               background: `linear-gradient(90deg, ${t.gradientFrom}, ${t.gradientTo})`,
                             }}
                           />
+                          {t.id === NEWYEAR_THEME_ID && (
+                            <span className="absolute top-1.5 right-2 text-sky-500" aria-hidden>
+                              <Snowflake variant={0} size={18} />
+                            </span>
+                          )}
                           <span
                             className="wc-set-themename"
                             style={{ color: t.id === "sunset" ? "#431407" : "#101214" }}
@@ -928,66 +1053,6 @@ export default function SettingsModal({
                   )}
                 </div>
 
-                <div className="wc-set-card">
-                  <div className="wc-set-cardhead">
-                    <span className="wc-set-cardicon">
-                      <Type className="h-4 w-4" strokeWidth={2.1} />
-                    </span>
-                    <div>
-                      <p className="wc-set-cardtitle">Свой шрифт</p>
-                      <p className="wc-set-cardsub">Загрузите .ttf — применится ко всему WinChat</p>
-                    </div>
-                  </div>
-
-                  <div className="wc-set-fontrow">
-                    <span className="wc-set-fontname">
-                      {customFontName || "Стандартный шрифт WinChat"}
-                    </span>
-                  </div>
-
-                  <div className="wc-set-fontactions">
-                    <button
-                      type="button"
-                      className="wc-set-primary"
-                      onClick={() => fontInputRef.current?.click()}
-                      disabled={fontBusy}
-                    >
-                      {fontBusy ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <>
-                          <Type className="h-4 w-4" />
-                          Выбрать шрифт
-                        </>
-                      )}
-                    </button>
-                    {customFontName && (
-                      <button
-                        type="button"
-                        className="wc-set-fontreset"
-                        onClick={onResetFont}
-                        disabled={fontBusy}
-                      >
-                        Отменить
-                      </button>
-                    )}
-                  </div>
-
-                  <input
-                    ref={fontInputRef}
-                    type="file"
-                    accept=".ttf,.otf,font/ttf,font/otf"
-                    hidden
-                    onChange={onPickFont}
-                  />
-
-                  {fontError && (
-                    <div className="wc-set-error">
-                      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{fontError}</span>
-                    </div>
-                  )}
-                </div>
               </div>
             )}
 

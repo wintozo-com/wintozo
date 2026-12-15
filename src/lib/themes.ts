@@ -11,6 +11,10 @@ export const YOU_THEME_ID = "material-you";
 /** id темы Liquid Glass — отдельный режим WinChat Glass. */
 export const GLASS_THEME_ID = "glass";
 
+/** id новогодней темы: масштабная презентация «WinChat 2027», снегопад,
+ *  гирлянды и морозное стекло поверх Glass при выборе. */
+export const NEWYEAR_THEME_ID = "newyear";
+
 export const THEMES = [
   {
     id: GLASS_THEME_ID,
@@ -68,6 +72,25 @@ export const THEMES = [
     otherMsgBorder: "rgba(249,115,22,0.12)",
     chatTitle: "#431407",
     chatSubtitle: "rgba(67,20,7,0.45)",
+  },
+  {
+    id: NEWYEAR_THEME_ID,
+    name: "Новогодняя",
+    description: "WinChat Glass в зимней ночи: снегопад, гирлянды, луна и морозное стекло",
+    accent: "#0284c7",
+    accentSoft: "#e0f2fe",
+    chatBg: "#d9e9fb",
+    headerBg: "rgba(255,255,255,0.72)",
+    border: "rgba(2,132,199,0.18)",
+    gradientFrom: "#38bdf8",
+    gradientTo: "#1d4ed8",
+    ownerMsg: "#0369a1",
+    ownerMsgText: "#f0f9ff",
+    otherMsg: "#ffffff",
+    otherMsgText: "#0c2d4d",
+    otherMsgBorder: "rgba(2,132,199,0.16)",
+    chatTitle: "#082f49",
+    chatSubtitle: "rgba(8,47,73,0.5)",
   },
 ] as const;
 
@@ -181,6 +204,11 @@ export function isGlassTheme(id: string): boolean {
   return id === GLASS_THEME_ID;
 }
 
+/** Проверить, что выбрана новогодняя тема */
+export function isNewYearTheme(id: string): boolean {
+  return id === NEWYEAR_THEME_ID;
+}
+
 export interface ChatThemeColors {
   accent: string;
   accentSoft: string;
@@ -259,7 +287,15 @@ export function applyTheme(theme: Theme | WinProTheme): void {
   }
 
   // WinChat Glass: прозрачные стеклянные панели (CSS-слой .theme-glass).
-  document.documentElement.classList.toggle("theme-glass", isGlassTheme(theme.id));
+  // Новогодняя тема построена ПОВЕРХ Glass: у неё оба класса —
+  // .theme-glass (база, не меняется) + .theme-newyear (свой слой поверх).
+  document.documentElement.classList.toggle(
+    "theme-glass",
+    isGlassTheme(theme.id) || isNewYearTheme(theme.id),
+  );
+
+  // Новогодняя: снегопад и морозное стекло (CSS-слой .theme-newyear).
+  document.documentElement.classList.toggle("theme-newyear", isNewYearTheme(theme.id));
 
   // WinChat You: отдельная тональная схема Material You + «обои» пользователя.
   if (isYouTheme(theme.id)) {

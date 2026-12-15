@@ -21,6 +21,44 @@
   font-display: swap;
 }
 
+/* WinChat Sans — статические начертания 100–700 одним семейством.
+   Доступно как встроенный пресет в настройках («Свой шрифт»). */
+@font-face {
+  font-family: "WinChat Sans";
+  src: url("./components/fonts/Oneplus_fonts/WinChatSans-Thin.ttf") format("truetype");
+  font-weight: 100; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "WinChat Sans";
+  src: url("./components/fonts/Oneplus_fonts/WinChatSans-ExtraLight.ttf") format("truetype");
+  font-weight: 200; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "WinChat Sans";
+  src: url("./components/fonts/Oneplus_fonts/WinChatSans-Light.ttf") format("truetype");
+  font-weight: 300; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "WinChat Sans";
+  src: url("./components/fonts/Oneplus_fonts/WinChatSans-Regular.ttf") format("truetype");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "WinChat Sans";
+  src: url("./components/fonts/Oneplus_fonts/WinChatSans-Medium.ttf") format("truetype");
+  font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "WinChat Sans";
+  src: url("./components/fonts/Oneplus_fonts/WinChatSans-SemiBold.ttf") format("truetype");
+  font-weight: 600; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "WinChat Sans";
+  src: url("./components/fonts/Oneplus_fonts/WinChatSans-Bold.ttf") format("truetype");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+
 @theme {
   --font-sans: "TikTok Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-app: "TikTok Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;

@@ -1,0 +1,709 @@
+/* ============================================================
+   НОВОГОДНЯЯ ТЕМА WinChat 2027 — масштабная версия
+   Сцена: гирлянды, луна, холмы с ёлками, снегопад.
+   Презентация (NewYearIntro), снегопад в чатах (NewYearSnow)
+   и слой активной темы поверх Glass (.theme-newyear).
+   Весь шрифт — Pixel Sans из темы You ("Google Sans WinChat",
+   как в You_boot.css).
+   ============================================================ */
+
+/* ---------- шрифт: весь текст анимации — Pixel Sans из You ---------- */
+.newyear-intro,
+.newyear-intro * {
+  font-family: "Google Sans WinChat", "TikTok Sans", "Product Sans", "Roboto",
+    ui-sans-serif, system-ui, sans-serif !important;
+}
+
+/* ---------- обёртка / небо ---------- */
+.newyear-intro {
+  font-optical-sizing: auto;
+  background:
+    radial-gradient(1100px 560px at 82% -12%, rgba(56, 189, 248, 0.28), transparent 62%),
+    radial-gradient(900px 520px at 6% 4%, rgba(99, 102, 241, 0.3), transparent 62%),
+    radial-gradient(700px 420px at 50% 108%, rgba(125, 211, 252, 0.22), transparent 65%),
+    linear-gradient(180deg, #04081c 0%, #0a173a 38%, #17305f 70%, #244188 100%);
+  color: #e0f7ff;
+  overflow-x: hidden;
+}
+
+/* морозная виньетка по краям экрана */
+.ny-frost {
+  box-shadow:
+    inset 0 0 190px rgba(186, 230, 253, 0.26),
+    inset 0 0 46px rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+}
+
+/* ---------- звёзды ---------- */
+.newyear-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.9);
+  animation: star-twinkle 2.5s ease-in-out infinite alternate;
+}
+@keyframes star-twinkle {
+  from { opacity: 0.55; transform: scale(1); }
+  to   { opacity: 1;    transform: scale(1.35); }
+}
+
+/* ---------- луна ---------- */
+.newyear-moon {
+  filter: drop-shadow(0 0 34px rgba(253, 246, 216, 0.55));
+  animation: moon-drift 22s ease-in-out infinite alternate;
+}
+.ny-moon-halo {
+  position: absolute;
+  inset: -48%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(253, 246, 216, 0.5), transparent 65%);
+  filter: blur(6px);
+  animation: moon-halo 5s ease-in-out infinite alternate;
+}
+@keyframes moon-drift {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(22px, -18px) scale(1.03); }
+}
+@keyframes moon-halo {
+  from { opacity: 0.65; transform: scale(1); }
+  to   { opacity: 1;    transform: scale(1.12); }
+}
+
+/* ---------- гирлянды ---------- */
+.ny-bulb { animation: bulb-twinkle 1.7s ease-in-out infinite alternate; }
+.ny-bulb-gold { filter: drop-shadow(0 0 7px rgba(255, 215, 106, 0.95)); }
+.ny-bulb-red  { filter: drop-shadow(0 0 7px rgba(255, 122, 122, 0.95)); }
+.ny-bulb-sky  { filter: drop-shadow(0 0 7px rgba(125, 211, 252, 0.95)); }
+.ny-bulb-mint { filter: drop-shadow(0 0 7px rgba(110, 231, 183, 0.95)); }
+.ny-bulb-pink { filter: drop-shadow(0 0 7px rgba(249, 168, 212, 0.95)); }
+@keyframes bulb-twinkle {
+  from { opacity: 0.45; }
+  to   { opacity: 1; }
+}
+
+/* ---------- снегопад (презентация + чаты) ---------- */
+.newyear-intro-flake,
+.newyear-flake {
+  position: absolute;
+  top: 0;
+  color: #fff;
+  pointer-events: none;
+  animation-name: flake-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes flake-fall {
+  0%   { transform: translate3d(0, -8vh, 0) rotate(0deg);   opacity: 0; }
+  8%   { opacity: var(--flake-opacity, 0.7); }
+  92%  { opacity: var(--flake-opacity, 0.7); }
+  100% { transform: translate3d(var(--sway, 30px), 108vh, 0) rotate(360deg); opacity: 0; }
+}
+
+/* ---------- холмы ---------- */
+.newyear-hill {
+  animation: hill-in 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: bottom center;
+}
+@keyframes hill-in {
+  from { transform: translateY(38%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+/* ---------- появление блоков ---------- */
+.ny-rise {
+  opacity: 0;
+  animation: ny-rise-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ny-rise-in {
+  from { opacity: 0; transform: translateY(30px) scale(0.97); filter: blur(5px); }
+  to   { opacity: 1; transform: translateY(0) scale(1);       filter: blur(0); }
+}
+
+/* ---------- заголовок ---------- */
+.ny-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(14px) saturate(1.8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 26px rgba(2, 20, 50, 0.35);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #bae6fd;
+}
+.ny-title {
+  margin-top: 14px;
+  font-weight: 800;
+  font-size: clamp(3rem, 13vw, 6.6rem);
+  line-height: 1.02;
+  letter-spacing: 0.015em;
+  filter: drop-shadow(0 14px 44px rgba(56, 189, 248, 0.45));
+}
+/* Градиент — на каждой букве отдельно: background-clip:text на родителе
+   не красит анимированных детей-спанов (буквы не видны). В анимации
+   букв сознательно нет filter — он тоже ломает background-clip:text. */
+.newyear-title-letter {
+  display: inline-block;
+  opacity: 0;
+  background: linear-gradient(180deg, #ffffff 8%, #e0f2fe 45%, #7dd3fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: ny-letter-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ny-letter-in {
+  from { opacity: 0; transform: translateY(36px) rotate(5deg) scale(0.92); }
+  to   { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+}
+
+/* ---------- обратный отсчёт карточками ---------- */
+.ny-count-card {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 6px 13px;
+  border-radius: 22px;
+  text-align: center;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(20px) saturate(1.9);
+  -webkit-backdrop-filter: blur(20px) saturate(1.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -10px 22px rgba(56, 189, 248, 0.14),
+    0 18px 40px rgba(2, 16, 44, 0.45);
+}
+.ny-count-card::before {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 215, 106, 0.85), transparent);
+}
+.ny-count-value {
+  font-size: clamp(26px, 6.5vw, 44px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #ffd97a;
+  text-shadow: 0 0 20px rgba(255, 190, 60, 0.45);
+}
+.ny-count-label {
+  margin-top: 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(186, 230, 253, 0.75);
+}
+
+/* ---------- стеклянные панели ---------- */
+.ny-panel {
+  border-radius: 30px;
+  /* Тёмное стекло: светлые полупрозрачные панели теряли белый текст
+     поверх снежных холмов внизу экрана. */
+  background: linear-gradient(145deg, rgba(13, 32, 72, 0.62), rgba(8, 22, 52, 0.5) 55%, rgba(6, 16, 40, 0.46));
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(24px) saturate(1.9);
+  -webkit-backdrop-filter: blur(24px) saturate(1.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(125, 211, 252, 0.22),
+    0 24px 56px rgba(2, 40, 90, 0.5);
+}
+.ny-feature {
+  padding: 18px;
+  text-align: left;
+  height: 100%;
+}
+.ny-menu-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.55), rgba(37, 99, 235, 0.55));
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 20px -10px rgba(2, 60, 130, 0.7);
+  color: #fff;
+  flex: none;
+}
+.ny-menu-badge {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ffd97a;
+  color: #7a4a00;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(122, 74, 0, 0.4);
+}
+.ny-feature .ny-menu-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  margin-left: 0;
+}
+
+/* ---------- превью чата ---------- */
+.ny-bubble-other,
+.ny-bubble-own {
+  display: block;
+  width: fit-content;
+  max-width: 84%;
+  padding: 10px 14px 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  box-shadow: 0 12px 26px -14px rgba(2, 24, 60, 0.55);
+}
+.ny-bubble-other {
+  margin-right: auto;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0c2d4d;
+  border-radius: 20px 20px 20px 6px;
+}
+.ny-bubble-own {
+  margin-left: auto;
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+  color: #fff;
+  border-radius: 20px 20px 6px 20px;
+}
+.ny-bubble-time {
+  display: block;
+  margin-top: 3px;
+  text-align: right;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+}
+.ny-composer-mock {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(224, 247, 255, 0.6);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---------- мелодии ---------- */
+.ny-melody { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; border: 1px solid transparent; transition: background 0.18s, border-color 0.18s; }
+.ny-melody + .ny-melody { margin-top: 4px; }
+.ny-melody.is-playing { background: rgba(255, 255, 255, 0.1); border-color: rgba(186, 230, 253, 0.4); }
+.ny-melody-btn {
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: 38px; height: 38px;
+  border-radius: 50%; color: #082f49; background: #ffffff; border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 14px rgba(2, 80, 140, 0.4); cursor: pointer; transition: transform 0.12s;
+}
+.ny-melody-btn:hover { transform: scale(1.06); }
+.ny-melody-btn:active { transform: scale(0.92); }
+.ny-melody-btn:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+.ny-eq { display: flex; align-items: flex-end; gap: 2px; height: 13px; width: 18px; flex: none; }
+.ny-eq i { width: 2.5px; height: 4px; border-radius: 1px; background: #7dd3fc; }
+.ny-eq i:nth-child(2) { animation-delay: 0.15s; }
+.ny-eq i:nth-child(3) { animation-delay: 0.3s; }
+.ny-eq i:nth-child(4) { animation-delay: 0.45s; }
+.ny-melody.is-playing .ny-eq i { animation: ny-eq-bounce 0.6s ease-in-out infinite alternate; }
+@keyframes ny-eq-bounce { from { height: 3px; } to { height: 13px; } }
+
+/* ---------- чипы о теме ---------- */
+.ny-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #bae6fd;
+}
+
+/* ---------- логотип презентации ---------- */
+.ny-logo-wrap { position: relative; width: 52px; height: 52px; flex: none; }
+.ny-logo-img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: 0 6px 14px rgba(2, 8, 24, 0.4); }
+.ny-logo-hat {
+  position: absolute; top: -11px; left: -6px; width: 34px; height: auto;
+  filter: drop-shadow(0 2px 4px rgba(2, 8, 24, 0.3)); transform: rotate(-5deg);
+}
+
+/* ---------- кнопки выхода / активации ---------- */
+.ny-actions {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+  padding: 26px 0 calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent, rgba(4, 9, 26, 0.72) 48%);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+}
+.ny-btn {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px;
+  padding: 14px 18px; border-radius: 24px; font-size: 15px; font-weight: 800; letter-spacing: 0.01em;
+  cursor: pointer; transition: transform 0.12s, box-shadow 0.2s, opacity 0.2s;
+}
+.ny-btn:active { transform: scale(0.965); }
+.ny-btn:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
+.ny-btn:disabled { opacity: 0.55; cursor: default; }
+.ny-btn-exit {
+  color: #fff; background: rgba(8, 12, 24, 0.78); border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  flex: 0.8;
+}
+.ny-btn-activate {
+  color: #fff;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 55%, #1d4ed8 100%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -3px 0 rgba(8, 47, 73, 0.35),
+    0 18px 36px -10px rgba(2, 132, 199, 0.75);
+  text-shadow: 0 1px 8px rgba(8, 47, 73, 0.5);
+  flex: 1.35;
+}
+.ny-btn-activate:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -3px 0 rgba(8, 47, 73, 0.35),
+    0 22px 44px -10px rgba(56, 189, 248, 0.85);
+}
+
+/* ---------- сниженное движение ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .newyear-star, .newyear-moon, .ny-moon-halo, .ny-bulb,
+  .newyear-intro-flake, .newyear-flake, .newyear-snow-dot, .newyear-hill,
+  .ny-melody.is-playing .ny-eq i {
+    animation: none !important;
+  }
+  .ny-rise, .newyear-title-letter {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+}
+
+/* ============================================================
+   СЛОЙ АКТИВНОЙ НОВОГОДНЕЙ ТЕМЫ ПОВЕРХ GLASS (.theme-newyear)
+   Сама тема (не презентация): зимнее морозное стекло поверх базы Glass.
+   html.theme-newyear имеет большую специфичность, чем .theme-glass,
+   поэтому палитра и поверхности задаются здесь, не трогая базу Glass.
+   Снегопад поверх интерфейса — NewYearSnow (.newyear-flake выше).
+   ============================================================ */
+/* Тёмная зимняя палитра: светлый текст на глубокой синей ночи.
+   Белый снег на светлом Glass не виден — тема обязана быть тёмной. */
+html.theme-newyear {
+  --you-primary: #38bdf8;
+  --you-primary-strong: #0284c7;
+  --you-on-primary: #ffffff;
+  --you-primary-container: rgba(56, 189, 248, 0.28);
+  --you-on-primary-container: #eaf6ff;
+  --you-secondary: #7dd3fc;
+  --you-on-secondary: #06263f;
+  --you-secondary-container: rgba(56, 189, 248, 0.2);
+  --you-on-secondary-container: #eaf6ff;
+  --you-tertiary: #a5f3fc;
+  --you-tertiary-container: rgba(165, 243, 252, 0.16);
+  --you-on-tertiary-container: #eaf6ff;
+  --you-surface: #0a1a38;
+  --you-surface-low: rgba(13, 28, 58, 0.72);
+  --you-surface-container: rgba(255, 255, 255, 0.08);
+  --you-surface-high: rgba(255, 255, 255, 0.13);
+  --you-surface-highest: rgba(255, 255, 255, 0.2);
+  --you-on-surface: #eaf4ff;
+  --you-on-surface-variant: rgba(186, 230, 253, 0.72);
+  --you-outline: rgba(147, 197, 253, 0.5);
+  --you-outline-variant: rgba(255, 255, 255, 0.18);
+  --glass-edge: rgba(255, 255, 255, 0.9);
+  --glass-glow: rgba(2, 8, 28, 0.65);
+  --glass-ink: #eaf4ff;
+  --glass-ink-soft: rgba(186, 230, 253, 0.72);
+  --glass-line: rgba(255, 255, 255, 0.28);
+  --glass-line-soft: rgba(255, 255, 255, 0.16);
+}
+
+/* Утилиты Glass со светлыми поверхностями — в тёмное морозное стекло.
+   Селекторы зеркалят .theme-glass из index.css с префиксом html. */
+html.theme-newyear [class~="bg-white"] {
+  background-color: rgba(13, 28, 58, 0.78) !important;
+}
+html.theme-newyear [class~="bg-paper"] {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+}
+html.theme-newyear [class~="bg-white/70"] {
+  background-color: rgba(13, 28, 58, 0.84) !important;
+}
+html.theme-newyear [class~="bg-white/60"] {
+  background-color: rgba(13, 28, 58, 0.76) !important;
+}
+html.theme-newyear [class~="bg-white/95"] {
+  background-color: rgba(9, 20, 46, 0.94) !important;
+}
+html.theme-newyear [class~="hover:bg-paper/70"]:hover,
+html.theme-newyear [class~="hover:bg-paper"]:hover,
+html.theme-newyear [class~="hover:bg-black/5"]:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+html.theme-newyear [class~="border-black/8"],
+html.theme-newyear [class~="border-black/10"],
+html.theme-newyear [class~="border-black/5"],
+html.theme-newyear [class~="border-black/15"] {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+html.theme-newyear [class~="ring-black/5"],
+html.theme-newyear [class~="ring-black/8"],
+html.theme-newyear [class~="ring-black/10"] {
+  --tw-ring-color: rgba(255, 255, 255, 0.16) !important;
+}
+html.theme-newyear input:not(.you-search):not(.you-composer textarea):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html.theme-newyear textarea:not(.you-composer textarea),
+html.theme-newyear select {
+  background-color: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+html.theme-newyear ::selection {
+  background: rgba(125, 211, 252, 0.45);
+}
+
+/* Зимняя ночь за стеклянными островами: лунное золото, ледяная аврора, снег снизу */
+html.theme-newyear body {
+  background:
+    radial-gradient(ellipse 45% 34% at 90% -4%, rgba(253, 246, 216, 0.26) 0%, transparent 56%),
+    radial-gradient(ellipse 55% 42% at 4% -4%, rgba(56, 189, 248, 0.34) 0%, transparent 58%),
+    radial-gradient(ellipse 50% 44% at 102% 82%, rgba(99, 102, 241, 0.34) 0%, transparent 60%),
+    radial-gradient(ellipse 58% 44% at -6% 90%, rgba(186, 230, 253, 0.22) 0%, transparent 58%),
+    radial-gradient(ellipse 80% 36% at 50% 112%, rgba(255, 255, 255, 0.14) 0%, transparent 70%),
+    linear-gradient(170deg, #050d24 0%, #0a1c40 42%, #12295c 72%, #1b3570 100%);
+  background-color: #050d24;
+  background-attachment: fixed;
+}
+/* Размытые световые сферы Glass здесь ВЫКЛЮЧЕНЫ: просвечивая через
+   полупрозрачную панель чата, они давали большое белое пятно по центру
+   (на скриншоте пользователя — «белые пятна»). */
+html.theme-newyear .you-shell::before,
+html.theme-newyear .you-shell::after {
+  background: none;
+}
+/* Лёгкая морозная рамка по краям окна */
+html.theme-newyear .you-shell {
+  box-shadow: inset 0 0 140px rgba(186, 230, 253, 0.12);
+}
+/* Смягчить нижнее свечение чат-острова из Glass v4 */
+html.theme-newyear main.you-front::after {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.5),
+    inset 0 0 0 8px rgba(255, 255, 255, 0.05),
+    inset 0 -70px 130px -90px rgba(125, 211, 252, 0.28);
+}
+
+/* Сайдбар — тёмное морозное стекло */
+html.theme-newyear .you-sidebar {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background:
+    radial-gradient(ellipse 130% 56% at 0% 0%, rgba(125, 211, 252, 0.28), transparent 62%),
+    radial-gradient(ellipse 90% 44% at 100% 100%, rgba(56, 189, 248, 0.18), transparent 70%),
+    linear-gradient(180deg, rgba(13, 32, 68, 0.84) 0%, rgba(9, 22, 50, 0.8) 45%, rgba(7, 17, 42, 0.87) 100%);
+}
+html.theme-newyear .you-logo {
+  background: linear-gradient(155deg, #ffffff 0%, #7dd3fc 55%, #0284c7 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -12px 24px -12px rgba(2, 80, 140, 0.55),
+    0 22px 44px -18px rgba(2, 132, 199, 0.8);
+}
+html.theme-newyear .you-search {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.07)) !important;
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: #eaf6ff;
+}
+html.theme-newyear .you-search:focus {
+  box-shadow:
+    0 0 0 4px rgba(56, 189, 248, 0.32),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.3) !important;
+}
+html.theme-newyear .you-row-hover:hover {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+}
+/* Мобильная секция Glass красит КАЖДУЮ строку светлой карточкой
+   (.you-sidebar .you-row-hover без :hover) — на узких экранах строки
+   выглядели белыми плашками на тёмном сайдбаре. Перекрываем базу. */
+html.theme-newyear .you-sidebar .you-row-hover {
+  background: linear-gradient(158deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.045));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+html.theme-newyear .you-row-selected {
+  background:
+    radial-gradient(ellipse 120% 110% at 100% 0%, rgba(255, 255, 255, 0.3), transparent 58%),
+    linear-gradient(150deg, rgba(56, 189, 248, 0.42), rgba(2, 132, 199, 0.3));
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.4),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 24px 48px -26px rgba(2, 90, 160, 0.8);
+}
+html.theme-newyear .you-sidebar .you-row-selected {
+  background:
+    radial-gradient(ellipse 120% 110% at 100% 0%, rgba(255, 255, 255, 0.3), transparent 58%),
+    linear-gradient(150deg, rgba(56, 189, 248, 0.42), rgba(2, 132, 199, 0.3));
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.4),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 24px 48px -26px rgba(2, 90, 160, 0.8);
+}
+/* Подсказка под композером на мобильных («Enter — отправить…») */
+html.theme-newyear .you-bottombar > div > p:last-child {
+  color: rgba(186, 230, 253, 0.55) !important;
+}
+/* Пилюли и tonal-кнопки (Admin Terminal и т.п.) — тёмное морозное стекло */
+html.theme-newyear .you-fab-tonal {
+  background: linear-gradient(165deg, rgba(56, 189, 248, 0.34), rgba(13, 28, 58, 0.72));
+  color: #eaf6ff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+html.theme-newyear .you-fab-tonal:hover {
+  background: linear-gradient(165deg, rgba(56, 189, 248, 0.45), rgba(13, 28, 58, 0.78));
+}
+html.theme-newyear .you-pill {
+  background: rgba(13, 28, 58, 0.78);
+  color: #eaf6ff;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+html.theme-newyear .you-pill-primary {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* Чат: ночь, лунный свет и снежная дымка снизу.
+   (Регулярный точечный паттерн убрали: выглядел как миллиметровая сетка,
+   снег поверх интерфейса даёт NewYearSnow.) */
+html.theme-newyear .you-chat {
+  background:
+    radial-gradient(ellipse 44% 28% at 93% 0%, rgba(253, 246, 216, 0.18), transparent 70%),
+    radial-gradient(ellipse 72% 30% at 50% 109%, rgba(255, 255, 255, 0.15), transparent 70%),
+    linear-gradient(180deg, rgba(10, 24, 54, 0.66) 0%, rgba(8, 18, 44, 0.58) 44%, rgba(10, 24, 54, 0.72) 100%);
+}
+
+/* Шапка чата — тёмная морозная линза, как вся тема.
+   (Была снежно-белой плашкой с локально возвращённым тёмным текстом —
+   на тёмной ночи выбивалась белым прямоугольтом поверх всего чата.) */
+html.theme-newyear .you-appbar {
+  background:
+    radial-gradient(ellipse 80% 190% at 0% -70%, rgba(255, 255, 255, 0.22), transparent 62%),
+    radial-gradient(ellipse 36% 160% at 100% 0%, rgba(253, 246, 216, 0.14), transparent 68%),
+    linear-gradient(168deg, rgba(20, 42, 84, 0.92) 0%, rgba(10, 22, 50, 0.94) 100%);
+  border-color: rgba(255, 255, 255, 0.3) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 26px 54px -26px rgba(0, 4, 20, 0.85),
+    0 8px 22px rgba(56, 189, 248, 0.18);
+}
+html.theme-newyear .you-appbar::after {
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 30%, transparent 48%),
+    radial-gradient(ellipse 34% 130% at 12% 0%, rgba(255, 255, 255, 0.12), transparent 72%);
+}
+/* Подписи внутри шапки Glass красит тёмным под светлую капсулу — на тёмной не видны */
+html.theme-newyear .you-appbar [class~="text-black/40"] {
+  color: rgba(186, 230, 253, 0.62) !important;
+}
+html.theme-newyear .you-appbar [class~="text-[var(--you-on-surface-variant)]"] {
+  color: rgba(186, 230, 253, 0.72) !important;
+}
+html.theme-newyear .you-appbar [class~="hover:bg-[var(--you-secondary-container)]"]:hover {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Сообщения: свои — ледяной градиент неба, чужие — тёмное морозное стекло */
+html.theme-newyear .you-msg-own {
+  background:
+    radial-gradient(ellipse 120% 120% at 12% -12%, rgba(255, 255, 255, 0.5), transparent 46%),
+    radial-gradient(ellipse 80% 90% at 100% 110%, rgba(29, 78, 216, 0.45), transparent 60%),
+    linear-gradient(156deg, #38bdf8 0%, #0284c7 55%, #1e40af 100%);
+  border-color: rgba(255, 255, 255, 0.75);
+  color: #ffffff;
+}
+html.theme-newyear .you-msg-other {
+  background:
+    radial-gradient(ellipse 120% 120% at 10% -12%, rgba(255, 255, 255, 0.22), transparent 52%),
+    radial-gradient(ellipse 90% 80% at 100% 110%, rgba(56, 189, 248, 0.25), transparent 64%),
+    linear-gradient(158deg, rgba(24, 44, 82, 0.88) 0%, rgba(13, 28, 58, 0.85) 100%);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #eaf4ff;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.25),
+    0 24px 44px -28px rgba(0, 4, 20, 0.8);
+}
+
+/* Дата, композер и нижняя плита — тёмное морозное стекло */
+html.theme-newyear .you-date-chip {
+  background: linear-gradient(180deg, rgba(13, 28, 58, 0.88), rgba(9, 20, 46, 0.82));
+  border-color: rgba(255, 255, 255, 0.25);
+}
+html.theme-newyear .you-composer {
+  background:
+    radial-gradient(ellipse 100% 170% at 0% 0%, rgba(255, 255, 255, 0.18), transparent 54%),
+    linear-gradient(180deg, rgba(13, 28, 58, 0.86), rgba(9, 20, 46, 0.82));
+  border-color: rgba(255, 255, 255, 0.28);
+}
+html.theme-newyear .you-composer:focus-within {
+  box-shadow:
+    0 0 0 4px rgba(56, 189, 248, 0.3),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.25),
+    0 28px 56px -32px rgba(2, 16, 44, 0.85);
+}
+html.theme-newyear .you-bottombar {
+  background:
+    radial-gradient(ellipse 90% 150% at 50% 130%, rgba(255, 255, 255, 0.14), transparent 62%),
+    linear-gradient(180deg, rgba(10, 22, 50, 0.55), rgba(9, 20, 46, 0.72));
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+html.theme-newyear .you-gate-card {
+  background:
+    radial-gradient(ellipse 90% 60% at 85% 0%, rgba(253, 246, 216, 0.18), transparent 65%),
+    linear-gradient(160deg, rgba(13, 28, 58, 0.9), rgba(9, 20, 46, 0.84));
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* Оверлей самой темы (NewYearSnow): лёгкая морозная рамка по краям экрана */
+.newyear-theme-frost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 150px rgba(224, 242, 254, 0.13),
+    inset 0 0 36px rgba(255, 255, 255, 0.07);
+}
+.newyear-snow-dot {
+  position: absolute;
+  top: 0;
+  border-radius: 50%;
+  background: #fff;
+  pointer-events: none;
+  animation-name: flake-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}

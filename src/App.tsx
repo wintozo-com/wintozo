@@ -16,6 +16,7 @@ import {
   getThemeById,
   GLASS_THEME_ID,
   isWinProTheme,
+  NEWYEAR_THEME_ID,
   saveThemeId,
   THEMES,
   YOU_THEME_ID,
@@ -67,6 +68,14 @@ import YouLocked from "./components/YouLocked";
 import OobeUpdate10 from "./components/winchat/system/oobe/OobeUpdate10";
 import OobeInstall10 from "./components/winchat/system/oobe/OobeInstall10";
 import GamesHub from "./components/winchat/system/games/offline/GamesHub";
+import { NewYearSnow } from "./components/NewYearSnow";
+import { NewYearIntro } from "./components/NewYearIntro";
+import {
+  getLocalAccount,
+  initLocalChatsFromFile,
+  OFFLINE_FALLBACK_MS,
+  saveLocalAccount,
+} from "./lib/localChats";
 import { Gamepad2 } from "lucide-react";
 
 /* ============================================================
@@ -85,6 +94,11 @@ const YOU_PREFIX = "/themes/you";
 const YOU_PREV_THEME_KEY = "winchat_you_prev_theme";
 const GLASS_PREFIX = "/themes/glass";
 const GLASS_PREV_THEME_KEY = "winchat_glass_prev_theme";
+/* Новогодняя — отдельный режим поверх Glass: /themes/newyear/*.
+   Внутри те же стеклянные панели (.theme-glass), тема NewYear добавляет
+   только свой слой (.theme-newyear) — обычную Glass-тему не трогает. */
+const NEWYEAR_PREFIX = "/themes/newyear";
+const NEWYEAR_PREV_THEME_KEY = "winchat_newyear_prev_theme";
 /** Версия, при первом запуске которой уже показали долгий boot-сплэш. */
 const BOOT_LONG_VERSION_KEY = "winchat_boot_long_version";
 /** Токен долгой заставки: новая версия приложения или новая ступень OOBE. */
@@ -98,6 +112,10 @@ function isYouPath(path: string): boolean {
 
 function isGlassPath(path: string): boolean {
   return path === GLASS_PREFIX || path.startsWith(`${GLASS_PREFIX}/`);
+}
+
+function isNewYearPath(path: string): boolean {
+  return path === NEWYEAR_PREFIX || path.startsWith(`${NEWYEAR_PREFIX}/`);
 }
 
 function useRoute(): string {
@@ -257,6 +275,22 @@ export default function App() {
   const [offlineOpen, setOfflineOpen] = useState(false);
   /* Сервер уже ответил: сессия загружена и профиль подтянулся. */
   const serverResponded = !booting && !(session && !profile);
+  /* Нет сети вообще (для разлогиненного запуска getSession сеть не дёргает,
+     поэтому одного serverResponded мало — смотрим ещё navigator.onLine). */
+  const [isOnline, setIsOnline] = useState(
+    () => typeof navigator === "undefined" ? true : navigator.onLine,
+  );
+  useEffect(() => {
+    const on = () => setIsOnline(true);
+    const off = () => setIsOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+  const serverSilent = !serverResponded || !isOnline;
   const [banned, setBanned] = useState(false);
   const [banReason, setBanReason] = useState("");
   /* Стартовая анимация: показываем, пока она сама не доиграет до конца. */
@@ -288,13 +322,13 @@ export default function App() {
      заставки появляется кнопка «Сыграть в офлайн-игры». Как только сервер
      ответил, кнопка уходит сама. */
   useEffect(() => {
-    if (serverResponded || offlineOpen) {
+    if (!serverSilent || offlineOpen) {
       setServerSlow(false);
       return;
     }
     const t = window.setTimeout(() => setServerSlow(true), 6000);
     return () => window.clearTimeout(t);
-  }, [serverResponded, offlineOpen]);
+  }, [serverSilent, offlineOpen]);
   /* WinChat You — отдельный режим-маршрут /themes/you/* */
   const youMode = isYouPath(path);
   const youChatId = youMode
@@ -310,9 +344,16 @@ export default function App() {
     : null;
   const wasGlass = useRef(false);
 
-  /** Активный «особый» режим интерфейса: You или Glass. */
-  const themedMode = youMode || glassMode;
-  const themeRoutePrefix = glassMode ? GLASS_PREFIX : YOU_PREFIX;
+  /* Новогодняя — отдельный режим поверх Glass: /themes/newyear/*. */
+  const newyearMode = isNewYearPath(path);
+  const newyearChatId = newyearMode
+    ? path.match(/^\/themes\/newyear\/chat\/([^/?#]+)/)?.[1] ?? null
+    : null;
+  const wasNewYear = useRef(false);
+
+  /** Активный «особый» режим интерфейса: You, Glass или Новогодняя (поверх Glass). */
+  const themedMode = youMode || glassMode || newyearMode;
+  const themeRoutePrefix = newyearMode ? NEWYEAR_PREFIX : glassMode ? GLASS_PREFIX : YOU_PREFIX;
 
   /* ---------- Ссылка-приглашение: /channel/invite/<code> или /group/invite/<code> ---------- */
   const inviteMatch = path.match(/^\/(?:channel|group)\/invite\/([^/?#]+)/);
@@ -474,6 +515,15 @@ export default function App() {
 
       // Тема применяется после восстановления настроек из зашифрованного файла.
       applyTheme(getCurrentTheme());
+      /* Свежая установка (после OOBE): id темы ещё не сохранён, а
+         getCurrentTheme() просто возвращает дефолт (Glass). Сразу пишем
+         дефолт в localStorage — иначе проверки savedId в эффектах ниже
+         работают по фолбэку, а не по реальному выбору пользователя. */
+      try {
+        if (!localStorage.getItem("winchat_theme_id")) saveThemeId(THEMES[0].id);
+      } catch {
+        /* no-op */
+      }
 
       // OTA: отправить статус устройства (is_wintozo_web_true / _no).
       // Сам поиск OTA делает CheckVersion после входа (см. lib/ota.ts).
@@ -513,6 +563,8 @@ export default function App() {
   /* Запоминаем профиль в зашифрованном хранилище при входе/обновлении. */
   useEffect(() => {
     if (profile) rememberAccount(profile);
+    /* И в local_chats_winchat.json — оттуда берётся офлайн-вход без сервера. */
+    if (profile) saveLocalAccount(profile);
   }, [profile]);
 
   /* ---------- Аккаунты на этом устройстве: список + users.json ---------- */
@@ -596,6 +648,16 @@ export default function App() {
       return;
     }
     let alive = true;
+    /* Подтягиваем local_chats_winchat.json с телефона (если файл свежее). */
+    void initLocalChatsFromFile(session.user.id);
+    /* Сервер молчит дольше OFFLINE_FALLBACK_MS (10 с) — берём аккаунт из
+       локального файла, чтобы приложение загрузилось и без сети. Свежий
+       ответ сервера ниже всё равно заменит кэш актуальным профилем. */
+    const offlineTimer = window.setTimeout(() => {
+      if (!alive) return;
+      const cached = getLocalAccount(session.user.id);
+      if (cached) setProfile(cached);
+    }, OFFLINE_FALLBACK_MS);
     (async () => {
       const { data } = await supabase
         .from("profiles")
@@ -619,6 +681,7 @@ export default function App() {
           .maybeSingle();
         p = again as Profile | null;
       }
+      window.clearTimeout(offlineTimer);
       if (alive) setProfile(p);
     })();
 
@@ -635,6 +698,10 @@ export default function App() {
         setBanned(true);
       }
     })();
+    return () => {
+      alive = false;
+      window.clearTimeout(offlineTimer);
+    };
   }, [session]);
 
   /* ---------- тема + WinPro-анимация ---------- */
@@ -815,11 +882,15 @@ export default function App() {
 
     // После перезагрузки адрес может снова стать /chats (или /), но тема
     // WinChat Glass уже выбрана — не сбрасываем её, а возвращаем в Glass.
+    // /login и /registration: после OOBE и входа путь в состоянии ещё
+    // /login (URL переписан replaceState без popstate) — без этих путей
+    // пользователь залипал в классическом мессенджере с .theme-glass на
+    // <html> («комбинированная тема») вместо нормального Glass.
     if (
       savedId === GLASS_THEME_ID &&
       !leavingGlass &&
       !youMode &&
-      (path === "/chats" || path === "/" || path === "")
+      (path === "/chats" || path === "/" || path === "" || path === "/login" || path === "/registration")
     ) {
       window.history.replaceState({}, "", `${GLASS_PREFIX}/chat`);
       window.dispatchEvent(new PopStateEvent("popstate"));
@@ -844,6 +915,72 @@ export default function App() {
     applyTheme(getThemeById(prev) ?? THEMES[0]);
     if (!themedMode) document.title = "WinChat";
   }, [profile, glassMode, path, youMode, themedMode]);
+
+  /* ---------- Новогодняя (поверх Glass): короткий адрес → чат ---------- */
+  useEffect(() => {
+    if (path !== NEWYEAR_PREFIX) return;
+    window.history.replaceState({}, "", `${NEWYEAR_PREFIX}/chat`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, [path]);
+
+  /* ---------- Новогодняя: включение/выключение режима (поверх базы Glass) ---------- */
+  useEffect(() => {
+    if (!profile) return;
+    const active = newyearMode;
+    if (active) {
+      if (!wasNewYear.current) {
+        try {
+          const prev = localStorage.getItem("winchat_theme_id");
+          if (prev && prev !== NEWYEAR_THEME_ID) {
+            localStorage.setItem(NEWYEAR_PREV_THEME_KEY, prev);
+          }
+        } catch {
+          /* no-op */
+        }
+      }
+      wasNewYear.current = true;
+      saveThemeId(NEWYEAR_THEME_ID);
+      applyTheme(getThemeById(NEWYEAR_THEME_ID) ?? THEMES[0]);
+      document.title = "WinChat 2027";
+      return;
+    }
+
+    const leavingNewYear = wasNewYear.current;
+    wasNewYear.current = false;
+    const savedId = (getCurrentTheme() as { id?: string }).id ?? THEMES[0].id;
+
+    // После перезагрузки путь снова /chats (или /login), а тема — Новогодняя:
+    // возвращаемся в /themes/newyear/chat, как это делает Glass.
+    if (
+      savedId === NEWYEAR_THEME_ID &&
+      !leavingNewYear &&
+      !youMode &&
+      !glassMode &&
+      (path === "/chats" || path === "/" || path === "" || path === "/login" || path === "/registration")
+    ) {
+      window.history.replaceState({}, "", `${NEWYEAR_PREFIX}/chat`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      return;
+    }
+
+    // Пользователь выбрал другую тему или ушёл в You/Glass — не перетираем.
+    if (savedId !== NEWYEAR_THEME_ID || youMode || glassMode) {
+      if (!themedMode) document.title = "WinChat";
+      return;
+    }
+
+    // Вышли из /themes/newyear/* — возвращаем тему, которая была до неё.
+    let prev: string = THEMES[0].id;
+    try {
+      prev = localStorage.getItem(NEWYEAR_PREV_THEME_KEY) || THEMES[0].id;
+    } catch {
+      /* no-op */
+    }
+    if (isWinProTheme(prev) && !isWinProActive(profile)) prev = THEMES[0].id;
+    saveThemeId(prev);
+    applyTheme(getThemeById(prev) ?? THEMES[0]);
+    if (!themedMode) document.title = "WinChat";
+  }, [profile, newyearMode, path, youMode, glassMode, themedMode]);
 
   /* Офлайн-игры на весь экран: кнопка на заставке (сервер молчит >6 с)
      или прямая ссылка /offline-games. Работают без сессии и без сети. */
@@ -887,8 +1024,10 @@ export default function App() {
     return (
       <>
         {bootScreen}
-        {serverSlow && !bootReady && (
-          <div className="animate-fade-in fixed inset-x-0 bottom-10 z-[200] flex flex-col items-center gap-2 px-6">
+        {serverSlow && (!bootReady || !isOnline) && (
+          /* z-index выше заставок (у них 2147483000 в boot.css/You_boot.css/Glass_boot.css),
+             иначе кнопка рендерится под бут-анимацией и невидима. */
+          <div className="animate-fade-in fixed inset-x-0 bottom-10 z-[2147483001] flex flex-col items-center gap-2 px-6">
             <p className="text-center text-sm font-semibold text-black/50 dark:text-white/60">
               Сервер отвечает дольше обычного — возможно, нет интернета
             </p>
@@ -1020,20 +1159,22 @@ export default function App() {
   const settingsTab =
     path === "/settings/status/winpro" ||
     path === "/themes/you/winpro" ||
-    path === "/themes/glass/winpro"
+    path === "/themes/glass/winpro" ||
+    path === "/themes/newyear/winpro"
       ? "winpro" as const
       : path === "/settings"
         ? "profile" as const
-        : path === "/themes/you/settings" || path === "/themes/glass/settings"
+        : path === "/themes/you/settings" || path === "/themes/glass/settings" || path === "/themes/newyear/settings"
           ? "customization" as const
           : null;
 
-  /* Отладка на ПК: /setting_phone=1 (и в темах You/Glass) — открыть
+  /* Отладка на ПК: /setting_phone=1 (и в темах You/Glass/NewYear) — открыть
      полноэкранные Android-настройки */
   const phoneSettingsRoute =
     path.startsWith("/setting_phone") ||
     path.startsWith("/themes/you/setting_phone") ||
-    path.startsWith("/themes/glass/setting_phone");
+    path.startsWith("/themes/glass/setting_phone") ||
+    path.startsWith("/themes/newyear/setting_phone");
 
   return (
     <>
@@ -1050,7 +1191,7 @@ export default function App() {
         initialSettingsTab={settingsTab ?? undefined}
         forcePhoneSettings={phoneSettingsRoute}
         youMode={themedMode}
-        initialChatId={youMode ? youChatId : glassMode ? glassChatId : null}
+        initialChatId={youMode ? youChatId : glassMode ? glassChatId : newyearMode ? newyearChatId : null}
         onYouChatRoute={(id) =>
           navigate(id ? `${themeRoutePrefix}/chat/${id}` : `${themeRoutePrefix}/chat`)
         }
@@ -1061,6 +1202,10 @@ export default function App() {
         }}
         inviteChatId={inviteOpenChatId}
       />
+
+      {/* Новогодняя тема: снегопад поверх интерфейса + анимация при выборе. */}
+      <NewYearSnow />
+      <NewYearIntro />
 
       <YouBootPrompt
         open={youBootAsk}

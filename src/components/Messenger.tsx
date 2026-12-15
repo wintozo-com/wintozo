@@ -24,6 +24,15 @@ import { isPhoneDevice } from "../lib/oobe";
 import type { DeviceAccount } from "../lib/accounts";
 import { callLogPreview, parseCallContent } from "../lib/callMessages";
 import { requestNotifyPermission, showMessageNotificationIfHidden } from "../lib/notify";
+import {
+  flushOutbox,
+  getChatsCache,
+  getPending,
+  initLocalChatsFromFile,
+  OFFLINE_FALLBACK_MS,
+  saveChatsCache,
+  saveLocalAccount,
+} from "../lib/localChats";
 
 /** Локальные чаты закреплены сверху («Избранное», затем «Игры»), остальные — по времени. */
 const localTier = (c: ChatItem) => (c.isSaved ? 0 : c.isGames ? 1 : 2);
@@ -196,7 +205,7 @@ export default function Messenger({
     await loadChatsForUser(me.id);
   }, [me.id]);
 
-  const loadChatsForUser = useCallback(async (userId: string) => {
+  const loadChatsFromServer = useCallback(async (userId: string) => {
     // «Избранное» и «Игры» — локальные чаты, в Supabase их нет:
     // заметки и игры с рекордами лежат только на этом устройстве.
     const savedItem = buildSavedChat(userId);
@@ -212,6 +221,7 @@ export default function Messenger({
     if (!ids.length) {
       setChats([savedItem, gamesItem]);
       setLoadingChats(false);
+      saveChatsCache(userId, []);
       return;
     }
 
@@ -274,11 +284,69 @@ export default function Messenger({
 
     setChats([savedItem, gamesItem, ...serverItems].sort(bySavedThenDate));
     setLoadingChats(false);
+    // Свежий список — сразу в local_chats_winchat.json: если сервер потом
+    // перестанет отвечать, чаты поднимутся из файла.
+    saveChatsCache(userId, serverItems);
   }, []);
 
+  /* Загрузка чатов с офлайн-фолбэком: сервер не ответил за
+     OFFLINE_FALLBACK_MS (10 с) или запрос упал — показываем кэш из
+     local_chats_winchat.json. Серверный ответ, пришедший позже, всё
+     равно заменит список актуальным. */
+  const loadChatsForUser = useCallback(async (userId: string) => {
+    const savedItem = buildSavedChat(userId);
+    const gamesItem = buildGamesChat(userId);
+    let settled = false;
+    const showCache = () => {
+      if (settled) return;
+      settled = true;
+      const cached = getChatsCache(userId);
+      setChats(
+        [savedItem, gamesItem, ...cached.filter((c) => !c.isSaved && !c.isGames)].sort(
+          bySavedThenDate,
+        ),
+      );
+      setLoadingChats(false);
+    };
+    const timer = window.setTimeout(showCache, OFFLINE_FALLBACK_MS);
+    try {
+      await loadChatsFromServer(userId);
+      settled = true;
+      window.clearTimeout(timer);
+    } catch {
+      window.clearTimeout(timer);
+      showCache();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadChatsFromServer]);
+
+  /* Аккаунт — в локальный файл (для офлайн-входа без сервера). */
   useEffect(() => {
-    loadChats();
-  }, [loadChats]);
+    saveLocalAccount(me);
+  }, [me]);
+
+  /* Старт: подтягиваем файл с телефона, грузим чаты, отправляем очередь
+     неотправленных; при появлении сети — флуш очереди и перезагрузка. */
+  useEffect(() => {
+    let alive = true;
+    void initLocalChatsFromFile(me.id).then(() => {
+      if (alive) void loadChats();
+    });
+    void flushOutbox(me.id);
+    const onOnline = () => {
+      void flushOutbox(me.id);
+      void loadChats();
+    };
+    window.addEventListener("online", onOnline);
+    const iv = window.setInterval(() => {
+      if (getPending(me.id).length) void flushOutbox(me.id);
+    }, 20000);
+    return () => {
+      alive = false;
+      window.removeEventListener("online", onOnline);
+      window.clearInterval(iv);
+    };
+  }, [loadChats, me.id]);
 
   /* ---------- обновление плитки чата ---------- */
   const applyIncoming = useCallback((m: Message) => {

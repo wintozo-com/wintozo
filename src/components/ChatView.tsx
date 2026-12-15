@@ -40,6 +40,18 @@ import { dateLabel, formatDuration, formatTime, isCircleVideoUrl, sameDay, uuid 
 import { filesUpload } from "../lib/blobStorage";
 import { compressVideo } from "../lib/videoCompress";
 import { loadSavedNotes, notifySavedNotesChanged, persistSavedNotes } from "../lib/savedNotes";
+import {
+  cacheMessages,
+  getCachedMessages,
+  getPending,
+  isPendingMessageId,
+  OFFLINE_FALLBACK_MS,
+  OUTBOX_SENT_EVENT,
+  pendingMessageId,
+  pendingToMessage,
+  queuePending,
+  removePending,
+} from "../lib/localChats";
 import { callLogView, parseCallContent } from "../lib/callMessages";
 import { useCalls } from "../hooks/useCalls";
 import { downloadMedia } from "../lib/mediaDownload";
@@ -203,17 +215,46 @@ export default function ChatView({
       };
     }
 
+    /* История: сервер отвечает — берём оттуда и кэшируем в
+       local_chats_winchat.json. Молчит дольше OFFLINE_FALLBACK_MS или упал —
+       поднимаем сообщения из файла + свои неотправленные из очереди. */
+    let settled = false;
+    const withPending = (list: Message[]): Message[] => {
+      const pend = getPending(me.id, chatId).map(pendingToMessage);
+      const merged = [...list, ...pend.filter((p) => !list.some((x) => x.id === p.id))];
+      merged.sort((a, b) => a.created_at.localeCompare(b.created_at));
+      return merged;
+    };
+    const showCache = () => {
+      if (cancelled || settled) return;
+      settled = true;
+      messagesRef.current = withPending(getCachedMessages(me.id, chatId));
+      setMessages(messagesRef.current);
+      setLoading(false);
+    };
+    const fallbackTimer = window.setTimeout(showCache, OFFLINE_FALLBACK_MS);
     supabase
       .from("messages")
       .select("*")
       .eq("chat_id", chatId)
       .order("created_at", { ascending: true })
       .limit(300)
-      .then(({ data }) => {
-        if (!cancelled) {
-          setMessages((data as Message[]) || []);
-          setLoading(false);
+      .then(({ data, error }) => {
+        window.clearTimeout(fallbackTimer);
+        if (cancelled || settled) return;
+        settled = true;
+        if (error || !data) {
+          showCache();
+          return;
         }
+        const serverMessages = (data as Message[]) || [];
+        cacheMessages(me.id, chatId, serverMessages);
+        messagesRef.current = withPending(serverMessages);
+        setMessages(messagesRef.current);
+        setLoading(false);
+      }, () => {
+        window.clearTimeout(fallbackTimer);
+        showCache();
       });
 
     const channel = supabase.channel(`chat:${chatId}`);
@@ -273,6 +314,35 @@ export default function ChatView({
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  /* Кэшируем ленту в local_chats_winchat.json (pending-сообщения отсекаются
+     внутри cacheMessages — они живут в очереди outbox). */
+  useEffect(() => {
+    if (chat.isSaved || !messages.length) return;
+    cacheMessages(me.id, chatId, messages);
+  }, [messages, chat.isSaved, me.id, chatId]);
+
+  /* Очередь отправила сообщение: заменяем pending-копию серверной. */
+  useEffect(() => {
+    if (chat.isSaved) return;
+    const onSent = (e: Event) => {
+      const detail = (e as CustomEvent<{ userId?: string; clientId?: string; message?: Message }>)
+        .detail;
+      if (!detail?.message || !detail.clientId) return;
+      if (detail.userId && detail.userId !== me.id) return;
+      const serverMsg = detail.message;
+      if (serverMsg.chat_id !== chatId) return;
+      setMessages((prev) => {
+        const withoutPending = prev.filter((x) => x.id !== pendingMessageId(detail.clientId!));
+        if (withoutPending.some((x) => x.id === serverMsg.id)) return withoutPending;
+        const merged = [...withoutPending, serverMsg];
+        merged.sort((a, b) => a.created_at.localeCompare(b.created_at));
+        return merged;
+      });
+    };
+    window.addEventListener(OUTBOX_SENT_EVENT, onSent);
+    return () => window.removeEventListener(OUTBOX_SENT_EVENT, onSent);
+  }, [chat.isSaved, me.id, chatId]);
 
   useEffect(() => {
     if (loading) return;
@@ -389,6 +459,38 @@ export default function ChatView({
   }
 
   /* ---------- отправка ---------- */
+
+  /** Поставить текстовое/стикер-сообщение в офлайн-очередь (outbox в local_chats_winchat.json)
+   *  и сразу показать его в ленте pending-копией: под ним крутится «Отправляется…». */
+  function queueOfflineText(content: string, stickerUrl: string | null) {
+    const clientId = uuid();
+    const createdAt = new Date().toISOString();
+    queuePending(me.id, {
+      clientId,
+      chatId,
+      senderId: me.id,
+      content: content || null,
+      sticker_url: stickerUrl,
+      created_at: createdAt,
+    });
+    const m: Message = {
+      id: pendingMessageId(clientId),
+      chat_id: chatId,
+      sender_id: me.id,
+      content: content || null,
+      image_url: null,
+      sticker_url: stickerUrl,
+      audio_url: null,
+      audio_duration: null,
+      video_url: null,
+      video_duration: null,
+      created_at: createdAt,
+    };
+    setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+    onActivity(m);
+    resetComposer();
+  }
+
   async function send(opts?: {
     image?: File;
     /** Готовая ссылка на стикер с sticker-сервера. */
@@ -412,6 +514,19 @@ export default function ChatView({
       return false;
     }
     if (sending) return false;
+    /* Нет сети: текст и стикеры сразу в очередь — сообщение появится в ленте
+       с анимацией отправки и уйдёт сам, когда сеть вернётся. Медиа не
+       очередим (файлы не переживут перезапуск в очереди) — им нужен интернет. */
+    if (
+      !chat.isSaved &&
+      !opts?.image &&
+      !opts?.audio &&
+      !opts?.video &&
+      !navigator.onLine
+    ) {
+      queueOfflineText(content, opts?.stickerUrl ?? null);
+      return true;
+    }
     setSending(true);
     try {
       let image_url: string | null = null;
@@ -495,6 +610,18 @@ export default function ChatView({
       resetComposer();
       return true;
     } catch {
+      /* Сервер недоступен, а сообщение текстовое — в очередь вместо ошибки:
+         под ним будет спиннер, отправится при появлении сети. */
+      if (
+        !chat.isSaved &&
+        !opts?.image &&
+        !opts?.audio &&
+        !opts?.video &&
+        (content || opts?.stickerUrl)
+      ) {
+        queueOfflineText(content, opts?.stickerUrl ?? null);
+        return true;
+      }
       flashError(
         opts?.stickerUrl
           ? "Не удалось отправить стикер"
@@ -752,6 +879,12 @@ export default function ChatView({
   }
 
   function removeMessage(id: string) {
+    /* Неотправленное сообщение: убираем из ленты и из очереди outbox. */
+    if (isPendingMessageId(id)) {
+      removePending(me.id, id.slice("pending:".length));
+      setMessages((prev) => prev.filter((x) => x.id !== id));
+      return;
+    }
     if (chat.isSaved) {
       const next = messagesRef.current.filter((x) => x.id !== id);
       messagesRef.current = next;
@@ -1165,6 +1298,21 @@ export default function ChatView({
               </p>
             )}
           </div>
+
+          {/* Неотправленное (очередь из local_chats_winchat.json): маленькая
+              анимация загрузки под сообщением, пока нет сети. */}
+          {isPendingMessageId(m.id) && (
+            <div
+              className={cn(
+                "mt-1 flex items-center gap-1 text-[10px] font-semibold",
+                own ? "justify-end" : "justify-start",
+                youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/40"
+              )}
+            >
+              <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+              Отправляется…
+            </div>
+          )}
         </div>
       </div>
     );

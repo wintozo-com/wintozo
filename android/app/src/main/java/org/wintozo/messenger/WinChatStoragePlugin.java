@@ -55,6 +55,8 @@ public class WinChatStoragePlugin extends Plugin {
     private static final int GCM_TAG_BITS = 128;
     /** Список аккаунтов: /sdcard/WinChat/data/accounts/users.json */
     private static final String ACCOUNTS_FILE_NAME = "users.json";
+    /** Офлайн-кэш чатов: /sdcard/WinChat/data/local_chats_winchat.json */
+    private static final String LOCAL_CHATS_FILE_NAME = "local_chats_winchat.json";
 
     /* ============================================================
        Папки
@@ -96,6 +98,24 @@ public class WinChatStoragePlugin extends Plugin {
 
         File settingsDir = settingsDir(context);
         settingsDir.mkdirs();
+
+        // Офлайн-кэш чатов создаётся всегда при первом запуске/установке:
+        // если файла ещё нет — кладём пустой каркас, JS заполнит его при
+        // первой загрузке чатов с сервера.
+        try {
+            File dataDir = dataDir(context);
+            dataDir.mkdirs();
+            File localChats = new File(dataDir, LOCAL_CHATS_FILE_NAME);
+            if (!localChats.exists()) {
+                String initial = "{\"version\":1,\"updatedAt\":\"\",\"account\":null,"
+                        + "\"chats\":[],\"messages\":{},\"pending\":[]}";
+                try (FileOutputStream out = new FileOutputStream(localChats)) {
+                    out.write(initial.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+        } catch (Exception ignored) {
+            // Нет доступа к внешней памяти — JS-кэш в localStorage всё равно работает.
+        }
 
         ret.put("photos", photosPath);
         ret.put("videos", videoPath);
@@ -486,6 +506,79 @@ public class WinChatStoragePlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Не удалось очистить список аккаунтов: " + e.getMessage());
         }
+    }
+
+    /* ============================================================
+       Офлайн-кэш чатов: /sdcard/WinChat/data/local_chats_winchat.json
+       ============================================================ */
+
+    @PluginMethod
+    public void saveLocalChats(PluginCall call) {
+        String data = call.getString("data");
+        if (data == null) {
+            call.reject("Нет данных для сохранения");
+            return;
+        }
+        try {
+            File dir = dataDir(getContext());
+            dir.mkdirs();
+            File target = new File(dir, LOCAL_CHATS_FILE_NAME);
+            File temp = new File(dir, LOCAL_CHATS_FILE_NAME + ".tmp");
+            try (FileOutputStream out = new FileOutputStream(temp)) {
+                out.write(data.getBytes(StandardCharsets.UTF_8));
+                out.flush();
+                out.getFD().sync();
+            }
+            if (target.exists() && !target.delete()) {
+                // Перезапишем ниже.
+            }
+            if (!temp.renameTo(target)) {
+                try (FileOutputStream out = new FileOutputStream(target)) {
+                    out.write(data.getBytes(StandardCharsets.UTF_8));
+                }
+                temp.delete();
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("saved", true);
+            ret.put("path", target.getAbsolutePath());
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Не удалось сохранить локальные чаты: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void loadLocalChats(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            File target = new File(dataDir(getContext()), LOCAL_CHATS_FILE_NAME);
+            ret.put("exists", target.exists());
+            ret.put("path", target.getAbsolutePath());
+            if (!target.exists()) {
+                ret.put("data", (String) null);
+                call.resolve(ret);
+                return;
+            }
+            byte[] bytes = readAll(target);
+            ret.put("data", new String(bytes, StandardCharsets.UTF_8));
+            call.resolve(ret);
+        } catch (Exception e) {
+            ret.put("data", (String) null);
+            ret.put("error", e.getMessage());
+            call.resolve(ret);
+        }
+    }
+
+    /** Папка данных WinChat: /sdcard/WinChat/data/. */
+    private static File dataDir(Context context) {
+        File storage = Environment.getExternalStorageDirectory();
+        if (storage == null) {
+            File fallback = context.getExternalFilesDir(null);
+            if (fallback == null) fallback = context.getFilesDir();
+            storage = fallback;
+        }
+        return new File(new File(storage, "WinChat"), "data");
     }
 
     /** Папка аккаунтов: /sdcard/WinChat/data/accounts/. */
