@@ -1,0 +1,925 @@
+@import "tailwindcss";
+
+/* ---------- Дизайн-токены ---------- */
+:root {
+  --bg: #f2f0ff;
+  --surface: #ffffff;
+  --surface-2: #f5f3ff;
+  --ink: #1d1a3b;
+  --soft: #6b6890;
+  --faint: #a3a1c2;
+  --line: rgba(84, 70, 180, 0.1);
+  --line-strong: rgba(84, 70, 180, 0.22);
+  --glass: rgba(255, 255, 255, 0.78);
+  --shadow-card: 0 1px 2px rgba(60, 40, 160, 0.05), 0 12px 28px -12px rgba(60, 40, 160, 0.2);
+  --shadow-pop: 0 24px 60px -16px rgba(40, 20, 120, 0.35);
+  --danger: #f2415f;
+  --ok: #17b26a;
+  --a1: #7b5cff;
+  --a2: #c25cff;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0e0c22;
+  --surface: #1a1736;
+  --surface-2: #231f47;
+  --ink: #f3f1ff;
+  --soft: #a8a5cf;
+  --faint: #6c699a;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --glass: rgba(26, 23, 54, 0.8);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 30px -14px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 24px 60px -16px rgba(0, 0, 0, 0.7);
+  --danger: #ff6b86;
+  color-scheme: dark;
+}
+
+[data-accent="violet"] { --a1: #7b5cff; --a2: #c25cff; }
+[data-accent="ocean"] { --a1: #2f7bff; --a2: #1fc8e8; }
+[data-accent="sunset"] { --a1: #ff6a2b; --a2: #ff4d8d; }
+[data-accent="mint"] { --a1: #0f9f7d; --a2: #22c6c0; }
+[data-accent="berry"] { --a1: #d6247a; --a2: #ff6f9e; }
+
+@theme inline {
+  --font-display: "Unbounded", "Nunito", system-ui, sans-serif;
+  --font-sans: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-a1: var(--a1);
+  --color-a2: var(--a2);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+}
+
+/* ---------- База ---------- */
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+button { font-family: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+input, textarea { font-family: inherit; }
+::selection { background: color-mix(in srgb, var(--a1) 30%, transparent); }
+
+.app-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(620px 420px at 95% -6%, color-mix(in srgb, var(--a2) 30%, transparent), transparent 70%),
+    radial-gradient(540px 440px at -12% 8%, color-mix(in srgb, var(--a1) 24%, transparent), transparent 70%),
+    radial-gradient(520px 420px at 50% 112%, rgba(255, 150, 90, 0.16), transparent 70%),
+    var(--bg);
+}
+.app-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--a1) 22%, transparent) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 55%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 55%);
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ---------- Компоненты ---------- */
+.grad-accent {
+  background-image: linear-gradient(135deg, var(--a1), var(--a2));
+}
+.text-grad {
+  background-image: linear-gradient(135deg, var(--a1), var(--a2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  box-shadow: var(--shadow-card);
+}
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+}
+.glass-strong {
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+}
+.field {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1.5px solid transparent;
+  border-radius: 18px;
+  padding: 0.85rem 1rem;
+  color: var(--ink);
+  font-weight: 700;
+  outline: none;
+  transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
+}
+.field::placeholder { color: var(--faint); font-weight: 600; }
+.field:focus {
+  border-color: var(--a1);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--a1) 18%, transparent);
+}
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: #fff;
+  font-weight: 800;
+  border: 0;
+  border-radius: 18px;
+  padding: 0.95rem 1.4rem;
+  background-image: linear-gradient(135deg, var(--a1), var(--a2));
+  box-shadow: 0 14px 28px -12px color-mix(in srgb, var(--a1) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s, filter 0.2s;
+}
+.btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+.btn-primary:active:not(:disabled) { transform: scale(0.97); }
+.btn-primary:disabled { opacity: 0.55; box-shadow: none; }
+.btn-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 0;
+  border-radius: 16px;
+  padding: 0.7rem 1rem;
+  font-weight: 800;
+  color: var(--ink);
+  background: var(--surface-2);
+  transition: transform 0.15s, background 0.2s;
+}
+.btn-soft:hover:not(:disabled) { background: color-mix(in srgb, var(--a1) 12%, var(--surface-2)); }
+.btn-soft:active:not(:disabled) { transform: scale(0.96); }
+.tap { transition: transform 0.15s ease; }
+.tap:active { transform: scale(0.96); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--soft);
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  font-weight: 800;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  transition: all 0.18s;
+}
+.chip[data-on="true"] {
+  color: #fff;
+  border-color: transparent;
+  background-image: linear-gradient(135deg, var(--a1), var(--a2));
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--a1) 80%, transparent);
+}
+
+/* ---------- Анимации ---------- */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(2deg); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, -16px) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18) translateY(-3px); }
+  100% { transform: scale(1); }
+}
+
+.anim-rise { animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+.anim-fade { animation: fade 0.25s ease both; }
+.anim-sheet { animation: sheet-up 0.38s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.anim-pop { animation: pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.anim-float { animation: float 5s ease-in-out infinite; }
+.anim-spin { animation: spin 0.9s linear infinite; }
+.anim-bump { animation: bump 0.4s ease; }
+
+.skeleton {
+  background: linear-gradient(100deg, var(--surface-2) 30%, color-mix(in srgb, var(--a1) 10%, var(--surface-2)) 50%, var(--surface-2) 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  border-radius: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Адаптация под безопасные зоны телефона */
+.safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+
+/* ============================================================
+   ТЕМЫ: Liquid Glass + Material You (Cordy School)
+   Портировано полностью из WinChat (wintozo/src):
+   палитры --you-* задаёт lib/materialYou.ts (applyYouPalette),
+   классы .theme-glass / .theme-you ставит lib/themes.ts.
+   Дальше в файле — адаптация этих тем под классы School
+   (.card/.field/.btn-*, токены --bg/--surface/--a1/--a2).
+   ============================================================ */
+
+/* ---------- Material You: фолбэк-палитра (Lavender) ---------- */
+:root {
+  /* Фолбэк-палитра (Lavender, baseline Material 3) — чтобы You-экраны
+     выглядели правильно даже до применения темы. */
+  --you-primary: #6750a4;
+  --you-on-primary: #ffffff;
+  --you-primary-container: #eaddff;
+  --you-on-primary-container: #21005d;
+  --you-secondary-container: #e8def8;
+  --you-on-secondary-container: #1d192b;
+  --you-tertiary: #7d5260;
+  --you-surface: #fef7ff;
+  --you-surface-low: #f7f2fa;
+  --you-surface-container: #f3edf7;
+  --you-surface-high: #ece6f0;
+  --you-surface-highest: #e6e0e9;
+  --you-on-surface: #1d1b20;
+  --you-on-surface-variant: #49454f;
+  --you-outline: #79747e;
+  --you-outline-variant: #cac4d0;
+  /* Форма (настраивается в WinChat You) */
+  --you-r: 24px;
+  --you-r-sm: 16px;
+  --you-r-lg: 32px;
+}
+.theme-you body {
+  background: var(--you-surface);
+  color: var(--you-on-surface);
+}
+
+/* ---------- Material You: expressive-корень ---------- */
+:root {
+  --you-primary-strong: #5b2ee0;
+  --you-secondary: #ff7a6b;
+  --you-on-secondary: #4a0f08;
+  --you-tertiary-container: #d7f5b0;
+  --you-on-tertiary-container: #1e3700;
+}
+
+/* ---------- Material You: фон с блобами (база) ---------- */
+/* ---------- Фон с блобами ---------- */
+.you-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.you-blob {
+  position: absolute;
+  display: block;
+  filter: blur(34px);
+  opacity: 0.62;
+  will-change: transform;
+}
+.you-blob-a {
+  width: 68vmax;
+  height: 62vmax;
+  top: -30vmax;
+  right: -22vmax;
+  background: var(--you-secondary);
+  border-radius: 46% 54% 62% 38% / 48% 38% 62% 52%;
+  animation: you-blob-drift 22s ease-in-out infinite alternate;
+}
+.you-blob-b {
+  width: 58vmax;
+  height: 56vmax;
+  left: -26vmax;
+  bottom: -26vmax;
+  background: var(--you-primary);
+  border-radius: 58% 42% 38% 62% / 44% 56% 44% 56%;
+  opacity: 0.42;
+  animation: you-blob-drift 28s ease-in-out infinite alternate-reverse;
+}
+.you-blob-c {
+  width: 34vmax;
+  height: 30vmax;
+  right: 18vmax;
+  bottom: -16vmax;
+  background: var(--you-tertiary);
+  border-radius: 62% 38% 54% 46% / 56% 44% 56% 44%;
+  opacity: 0.4;
+  animation: you-blob-drift 18s ease-in-out infinite alternate;
+}
+.you-blob-d {
+  width: 26vmax;
+  height: 24vmax;
+  left: 28vmax;
+  top: 22vmax;
+  background: var(--you-primary-container);
+  border-radius: 42% 58% 34% 66% / 52% 42% 58% 48%;
+  opacity: 0.55;
+  animation: you-blob-drift 24s ease-in-out infinite alternate-reverse;
+}
+
+/* Цветок-«облако» как в Material 3 Expressive */
+.you-flower {
+  position: absolute;
+  left: -9vmax;
+  top: 42%;
+  width: 40vmax;
+  height: 40vmax;
+  opacity: 0.9;
+  animation: you-flower-spin 60s linear infinite;
+}
+
+.you-squiggle {
+  position: absolute;
+  right: 4vmax;
+  top: 16%;
+  width: 30vmax;
+  height: 30vmax;
+  opacity: 0.25;
+}
+
+@keyframes you-blob-drift {
+  from {
+    transform: translate3d(-2%, -2%, 0) scale(1) rotate(-3deg);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.12) rotate(4deg);
+  }
+}
+
+@keyframes you-flower-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* ---------- Material You: основная палитра (Лаванда) ---------- */
+/* Композиции остальных палитр удалены. Основная: блобы + цветок + змейки
+   (базовый блок выше: .you-blob/.you-flower/.you-squiggle). */
+.you-backdrop {
+  transition: background-color 0.4s ease;
+}
+
+/* Уважаем системную настройку «меньше движения». */
+@media (prefers-reduced-motion: reduce) {
+  .you-backdrop *,
+  .you-backdrop *::before,
+  .you-backdrop *::after {
+    animation: none !important;
+  }
+}
+
+/* ---------- Liquid Glass: стеклянные переменные ---------- */
+.theme-glass {
+  /* Стеклянные переменные */
+  --glass-r: 46px;
+  --glass-r-sm: 28px;
+  --glass-edge: rgba(255, 255, 255, 0.9);
+  --glass-glow: rgba(34, 64, 130, 0.55);
+
+  /* В School стекло работает на --glass-* и токенах --bg/--surface ниже,
+     перекраска --you-* здесь не нужна (в WinChat на ней висят you-компоненты). */
+}
+
+/* ---------- Liquid Glass v4: линзы и тени ---------- */
+.theme-glass {
+  --glass-ink: #07152e;
+  --glass-ink-soft: rgba(9, 24, 50, 0.62);
+  --glass-line: rgba(255, 255, 255, 0.95);
+  --glass-line-soft: rgba(255, 255, 255, 0.6);
+  --glass-lens:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 1.5px 0 0 rgba(125, 211, 252, 0.38),
+    inset -1.5px 0 0 rgba(249, 168, 212, 0.32),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    inset 0 -36px 70px -54px rgba(36, 80, 170, 0.4),
+    inset 0 22px 36px -28px rgba(255, 255, 255, 0.85);
+  --glass-shadow-island:
+    var(--glass-lens),
+    0 44px 96px -52px rgba(8, 30, 84, 0.58),
+    0 30px 60px -32px rgba(124, 92, 255, 0.42),
+    0 14px 32px -24px rgba(8, 30, 84, 0.32);
+  --glass-shadow-xxl:
+    var(--glass-lens),
+    0 70px 150px -64px rgba(8, 30, 84, 0.66),
+    0 24px 52px -32px rgba(8, 30, 84, 0.34);
+}
+
+/* ---------- Liquid Glass v4: кинематографичная аврора ---------- */
+.theme-glass body {
+  background:
+    radial-gradient(circle at 6% -6%, rgba(76, 140, 255, 0.95) 0%, rgba(76, 140, 255, 0) 42%),
+    radial-gradient(circle at 97% -4%, rgba(167, 139, 250, 0.92) 0%, rgba(167, 139, 250, 0) 44%),
+    radial-gradient(circle at 54% 10%, rgba(125, 211, 252, 0.55) 0%, rgba(125, 211, 252, 0) 38%),
+    radial-gradient(circle at 103% 84%, rgba(45, 212, 191, 0.88) 0%, rgba(45, 212, 191, 0) 46%),
+    radial-gradient(circle at -8% 98%, rgba(244, 114, 182, 0.88) 0%, rgba(244, 114, 182, 0) 46%),
+    radial-gradient(ellipse 66% 50% at 50% 32%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 70%),
+    conic-gradient(
+      from 212deg at 66% 2%,
+      rgba(255, 255, 255, 0.26),
+      transparent 24%,
+      rgba(126, 166, 255, 0.28) 46%,
+      transparent 62%,
+      rgba(255, 176, 230, 0.26) 80%,
+      rgba(255, 255, 255, 0.2)
+    ),
+    linear-gradient(160deg, #cfe2ff 0%, #bcd3fc 30%, #ddd0fb 58%, #b8ecdf 100%);
+  background-attachment: fixed;
+}
+
+/* Дальний план: огромные цветные сферы за островами */
+.theme-glass .app-bg::before {
+  content: "";
+  position: fixed;
+  inset: -30%;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 32% 26% at 74% 18%, rgba(126, 164, 255, 0.6), transparent 68%),
+    radial-gradient(ellipse 28% 22% at 22% 78%, rgba(255, 158, 222, 0.46), transparent 68%),
+    radial-gradient(ellipse 26% 21% at 90% 84%, rgba(88, 236, 206, 0.48), transparent 70%),
+    radial-gradient(ellipse 22% 18% at 44% 46%, rgba(255, 255, 255, 0.55), transparent 70%);
+  filter: blur(54px);
+  animation: glass-bloom 38s ease-in-out infinite alternate;
+}
+
+@keyframes glass-bloom {
+  from {
+    transform: translate3d(-3%, -2.5%, 0) scale(1) rotate(-2deg);
+  }
+  to {
+    transform: translate3d(3.5%, 3%, 0) scale(1.12) rotate(2.5deg);
+  }
+}
+
+/* ===== АДАПТАЦИЯ ТЕМ ПОД SCHOOL — ниже, в index.css ===== */
+
+/* ---------- Liquid Glass: токены School ---------- */
+.theme-glass {
+  --bg: #e7edf6;
+  --surface: rgba(255, 255, 255, 0.42);
+  --surface-2: rgba(255, 255, 255, 0.34);
+  --ink: #07152e;
+  --soft: rgba(9, 24, 50, 0.62);
+  --faint: rgba(9, 24, 50, 0.42);
+  --line: rgba(255, 255, 255, 0.75);
+  --line-strong: rgba(255, 255, 255, 0.95);
+  --glass: rgba(255, 255, 255, 0.42);
+  --a1: #3f6df6;
+  --a2: #7aa2ff;
+  --shadow-card: var(--glass-shadow-island);
+  --shadow-pop: var(--glass-shadow-xxl);
+  color-scheme: light;
+}
+.theme-glass .app-bg { background: transparent; }
+.theme-glass .app-bg::after { display: none; }
+
+/* ---------- Material You: токены School ---------- */
+/* Базовые цвета (--bg/--surface/--ink/--a1/…) инлайном ставит
+   applyYouPalette() из lib/materialYou.ts; здесь — производные. */
+.theme-you {
+  --faint: color-mix(in srgb, var(--you-on-surface-variant) 58%, transparent);
+  --glass: color-mix(in srgb, var(--you-surface-low) 78%, transparent);
+  --shadow-card: 0 1px 2px color-mix(in srgb, var(--you-primary) 16%, transparent),
+    0 12px 28px -14px color-mix(in srgb, var(--you-primary) 32%, transparent);
+  --shadow-pop: 0 24px 60px -20px color-mix(in srgb, var(--you-primary) 45%, transparent);
+}
+.theme-you body { background: var(--you-surface); color: var(--you-on-surface); }
+/* Живой фон You — под контентом (в WinChat он z-index:0 внутри you-shell) */
+.theme-you .you-backdrop { z-index: -1; }
+.theme-you .app-bg {
+  background:
+    radial-gradient(620px 420px at 95% -6%, color-mix(in srgb, var(--you-secondary) 22%, transparent), transparent 70%),
+    radial-gradient(540px 440px at -12% 8%, color-mix(in srgb, var(--you-primary) 20%, transparent), transparent 70%),
+    var(--you-surface);
+}
+.theme-you .app-bg::after { display: none; }
+
+/* ---------- Живой фон Liquid Glass: сферы света и искры ---------- */
+.glass-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.glass-orb {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  will-change: transform, opacity;
+}
+.glass-orb-a {
+  width: 58vmax; height: 58vmax; left: -20vmax; top: -24vmax;
+  background: radial-gradient(circle, rgba(76, 124, 255, 0.98) 0%, rgba(76, 124, 255, 0) 65%);
+  animation: glass-drift-a 26s ease-in-out infinite alternate;
+}
+.glass-orb-b {
+  width: 52vmax; height: 52vmax; right: -20vmax; top: -14vmax;
+  background: radial-gradient(circle, rgba(178, 115, 255, 0.95) 0%, rgba(178, 115, 255, 0) 65%);
+  animation: glass-drift-b 32s ease-in-out infinite alternate;
+}
+.glass-orb-c {
+  width: 48vmax; height: 48vmax; left: -14vmax; bottom: -20vmax;
+  background: radial-gradient(circle, rgba(244, 114, 182, 0.9) 0%, rgba(244, 114, 182, 0) 65%);
+  animation: glass-drift-c 28s ease-in-out infinite alternate-reverse;
+}
+.glass-orb-d {
+  width: 50vmax; height: 50vmax; right: -18vmax; bottom: -22vmax;
+  background: radial-gradient(circle, rgba(34, 211, 166, 0.92) 0%, rgba(34, 211, 166, 0) 65%);
+  animation: glass-drift-b 36s ease-in-out infinite alternate-reverse;
+}
+.glass-orb-e {
+  width: 34vmax; height: 34vmax; left: 34%; top: 30%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 65%);
+  animation: glass-drift-a 40s ease-in-out infinite alternate-reverse;
+}
+.glass-sheen {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.16) 48%, transparent 62%);
+  animation: glass-sheen-sway 18s ease-in-out infinite alternate;
+}
+.glass-spark {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.75);
+  opacity: 0.2;
+  animation: glass-twinkle 3s ease-in-out infinite alternate;
+}
+.glass-spark.is-diamond {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #fff, rgba(186, 220, 255, 0.9));
+}
+@keyframes glass-drift-a {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(9vmax, 7vmax, 0) scale(1.18); }
+}
+@keyframes glass-drift-b {
+  from { transform: translate3d(0, 0, 0) scale(1.08); }
+  to { transform: translate3d(-8vmax, 10vmax, 0) scale(0.94); }
+}
+@keyframes glass-drift-c {
+  from { transform: translate3d(0, 0, 0) scale(0.95); }
+  to { transform: translate3d(11vmax, -6vmax, 0) scale(1.15); }
+}
+@keyframes glass-sheen-sway {
+  from { transform: translateX(-6%); opacity: 0.7; }
+  to { transform: translateX(6%); opacity: 1; }
+}
+@keyframes glass-twinkle {
+  from { opacity: 0.12; }
+  to { opacity: 0.95; }
+}
+@keyframes glass-shine {
+  0%, 52% { transform: translateX(-130%) skewX(-12deg); }
+  86%, 100% { transform: translateX(130%) skewX(-12deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-orb, .glass-sheen, .glass-spark, .theme-glass .btn-primary::after { animation: none !important; }
+}
+
+/* ---------- Компоненты School в Liquid Glass ---------- */
+.theme-glass .card {
+  background:
+    radial-gradient(ellipse 130% 56% at 0% 0%, rgba(255, 255, 255, 0.95), transparent 62%),
+    radial-gradient(ellipse 90% 46% at 100% 100%, rgba(45, 212, 191, 0.2), transparent 68%),
+    radial-gradient(ellipse 80% 40% at 100% 0%, rgba(167, 139, 250, 0.18), transparent 65%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.36) 38%, rgba(232, 242, 255, 0.48) 100%);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-r);
+  box-shadow: var(--glass-shadow-island);
+  backdrop-filter: blur(56px) saturate(220%);
+  -webkit-backdrop-filter: blur(56px) saturate(220%);
+  position: relative;
+}
+/* Полированная кромка стекла: блик сверху и отражение снизу */
+.theme-glass .card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, transparent 34%);
+  pointer-events: none;
+}
+.theme-glass .card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(0deg, rgba(91, 140, 255, 0.14) 0%, transparent 30%);
+  pointer-events: none;
+}
+.theme-glass .glass,
+.theme-glass .glass-strong {
+  background:
+    radial-gradient(ellipse 130% 56% at 0% 0%, rgba(255, 255, 255, 0.85), transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.38));
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow-island);
+  backdrop-filter: blur(46px) saturate(195%);
+  -webkit-backdrop-filter: blur(46px) saturate(195%);
+}
+.theme-glass .sheet-panel,
+.theme-glass .glass { border-radius: 40px; }
+/* Навигация-капсула, оторванная от низа экрана — «плавающий остров» */
+.theme-glass .bottom-nav { border-radius: 999px; margin-bottom: 8px; }
+.theme-glass .bottom-nav .grad-accent { border-radius: 999px; }
+.theme-glass .sheet-panel {
+  border-radius: 46px 46px 34px 34px;
+  background:
+    radial-gradient(ellipse 120% 50% at 0% 0%, rgba(255, 255, 255, 0.9), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.6));
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow-xxl);
+  backdrop-filter: blur(48px) saturate(205%);
+  -webkit-backdrop-filter: blur(48px) saturate(205%);
+}
+/* Светящаяся кромка сверху плавающей навигации */
+.theme-glass .bottom-nav::before {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 1px;
+  height: 1px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+  pointer-events: none;
+}
+.theme-glass .field {
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: var(--glass-r-sm);
+  box-shadow: var(--glass-lens);
+  backdrop-filter: blur(32px) saturate(2);
+  -webkit-backdrop-filter: blur(32px) saturate(2);
+}
+.theme-glass .field:focus {
+  border-color: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.68);
+  box-shadow: var(--glass-lens), 0 0 0 4px rgba(63, 109, 246, 0.22);
+}
+/* Однострочные поля — капсулы; многострочным textarea пилюля не идёт */
+.theme-glass input.field { border-radius: 999px; }
+.theme-glass .btn-primary {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background-image: linear-gradient(120deg, #5b8cff 0%, #3f6df6 45%, #7c5cff 100%);
+  box-shadow: var(--glass-lens), 0 20px 38px -16px rgba(63, 109, 246, 0.7), 0 10px 24px -12px rgba(124, 92, 255, 0.55);
+}
+/* Бегущий блик по стеклянной кнопке */
+.theme-glass .btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+  transform: translateX(-130%) skewX(-12deg);
+  animation: glass-shine 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.theme-glass .btn-primary:disabled::after { display: none; }
+.theme-glass .btn-soft {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: var(--glass-lens);
+  backdrop-filter: blur(24px) saturate(1.8);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+}
+.theme-glass .btn-soft:hover:not(:disabled) { background: rgba(255, 255, 255, 0.72); }
+.theme-glass .chip { border-radius: 999px; background: rgba(255, 255, 255, 0.55); }
+.theme-glass .chip[data-on="true"] {
+  background-image: linear-gradient(120deg, #5b8cff, #3f6df6 45%, #7c5cff);
+  box-shadow: var(--glass-lens), 0 14px 28px -12px rgba(124, 92, 255, 0.6);
+}
+.theme-glass .grad-accent {
+  background-image: linear-gradient(135deg, #5b8cff 0%, #3f6df6 45%, #8b7cff 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55), 0 16px 32px -16px rgba(63, 109, 246, 0.65);
+}
+.theme-glass .text-grad {
+  background-image: linear-gradient(120deg, #2c56e8 0%, #7c5cff 55%, #ec4899 100%);
+}
+/* Заголовки светятся градиентом — у классики они плоские */
+.theme-glass h1 {
+  background-image: linear-gradient(120deg, #1d4ed8 0%, #7c3aed 58%, #db2777 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* Тинты иконок/плашек становятся матовым стеклом, а не плоской заливкой */
+.theme-glass [class~="bg-a1/12"],
+.theme-glass [class~="bg-a1/10"] {
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(14px) saturate(1.9);
+  -webkit-backdrop-filter: blur(14px) saturate(1.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+/* Hero-блоки (день в расписании, профиль) — полупрозрачное стекло, не заливка */
+.theme-glass .accent-hero {
+  background-image: linear-gradient(120deg, rgba(76, 140, 255, 0.66), rgba(124, 92, 255, 0.58) 58%, rgba(236, 72, 153, 0.5));
+  border: 1px solid var(--glass-line);
+  border-radius: 48px;
+  box-shadow: var(--glass-shadow-xxl) !important;
+  backdrop-filter: blur(30px) saturate(210%);
+  -webkit-backdrop-filter: blur(30px) saturate(210%);
+}
+.theme-glass .skeleton {
+  background: linear-gradient(100deg, rgba(255,255,255,0.45) 30%, rgba(255,255,255,0.75) 50%, rgba(255,255,255,0.45) 70%);
+  background-size: 200% 100%;
+}
+.theme-glass ::selection { background: rgba(63, 109, 246, 0.28); }
+
+/* ---------- Компоненты School в Material You ---------- */
+/* Тональные поверхности без стекла, крупные формы, форма кнопок —
+   из переменных радиусов и clip-path (lib/youShapes.ts, как в WinChat You). */
+.theme-you .card {
+  /* Глубокий тон карточки на фоне surface + асимметричный угол (M3 Expressive) */
+  background: var(--you-surface-container);
+  border: 1.5px solid var(--you-outline-variant);
+  border-radius: var(--you-r-lg) var(--you-r-lg) var(--you-r-lg) var(--you-r-sm);
+  box-shadow: none;
+}
+/* Hero — сплошной primary без градиента: фирменный Material-блок */
+.theme-you .accent-hero {
+  background: var(--you-primary);
+  border-radius: var(--you-r-lg) var(--you-r-lg) var(--you-r-lg) var(--you-r-sm);
+}
+/* You — плоские тональные поверхности БЕЗ стекла и блюра:
+   так тема ощущается иначе, чем полупрозрачный Liquid Glass */
+.theme-you .glass,
+.theme-you .glass-strong {
+  background: var(--you-surface-low);
+  border: 1px solid var(--you-outline-variant);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.theme-you .bottom-nav { background: var(--you-surface-low); }
+/* Активный пункт — тональный контейнер, а не градиент: навигация-вариант M3 */
+.theme-you .bottom-nav .grad-accent {
+  background: var(--you-primary-container);
+  box-shadow: none;
+}
+.theme-you .bottom-nav button[aria-current="page"] {
+  color: var(--you-on-primary-container) !important;
+}
+/* Насыщеннее блобы фона — You не должна выглядеть выцветшей классикой */
+.theme-you .you-blob { filter: saturate(1.35); }
+.theme-you .you-flower { opacity: 0.9; }
+.theme-you .bottom-nav,
+.theme-you .sheet-panel,
+.theme-you .glass { border-radius: var(--you-r-lg); }
+.theme-you .sheet-panel { border-radius: var(--you-r-lg) var(--you-r-lg) 0 0; }
+.theme-you .field {
+  background: var(--you-surface-high);
+  border: 1.5px solid transparent;
+  border-radius: var(--you-r-lg);
+}
+.theme-you .field:focus {
+  background: var(--you-surface-low);
+  border-color: var(--you-primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--you-primary) 20%, transparent);
+}
+.theme-you .btn-primary {
+  border-radius: var(--you-r);
+  clip-path: var(--you-shape-clip);
+  background: var(--you-primary);
+  color: var(--you-on-primary);
+  box-shadow: none;
+}
+.theme-you .btn-primary:hover:not(:disabled) {
+  background: var(--you-primary-strong);
+  filter: none;
+}
+.theme-you .btn-primary:disabled { background: var(--you-surface-highest); color: var(--you-on-surface-variant); }
+.theme-you .btn-soft {
+  border-radius: var(--you-r);
+  clip-path: var(--you-shape-clip);
+  background: var(--you-secondary-container);
+  color: var(--you-on-secondary-container);
+}
+.theme-you .btn-soft:hover:not(:disabled) { background: var(--you-surface-high); }
+.theme-you .chip {
+  border-color: var(--you-outline-variant);
+  background: var(--you-surface-low);
+  color: var(--you-on-surface-variant);
+  border-radius: var(--you-r-lg);
+}
+.theme-you .chip[data-on="true"] {
+  /* Фильтр-чип M3: тональный контейнер с обводкой, а не заливка градиентом */
+  background: var(--you-secondary-container);
+  color: var(--you-on-secondary-container);
+  border: 1.5px solid var(--you-secondary);
+  box-shadow: none;
+}
+.theme-you .grad-accent {
+  background-image: linear-gradient(135deg, var(--you-primary), var(--you-secondary));
+  color: var(--you-on-primary);
+}
+.theme-you .text-grad {
+  background-image: linear-gradient(135deg, var(--you-primary), var(--you-secondary));
+}
+.theme-you .skeleton {
+  background: linear-gradient(100deg, var(--you-surface-container) 30%, var(--you-surface-high) 50%, var(--you-surface-container) 70%);
+  background-size: 200% 100%;
+}
+.theme-you ::selection { background: color-mix(in srgb, var(--you-primary) 30%, transparent); }
+.theme-you h1 { letter-spacing: -0.01em; color: var(--you-primary-strong); }
+
+/* ---------- Плашка звонков: бегущие полосы прогресса и живая точка ---------- */
+.bell-progress { position: relative; overflow: hidden; }
+.bell-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.28) 0 7px, transparent 7px 16px);
+  animation: bell-stripes 0.9s linear infinite;
+}
+@keyframes bell-stripes {
+  from { background-position: 0 0; }
+  to { background-position: 25px 0; }
+}
+.bell-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  animation: bell-pulse 1.1s ease-in-out infinite;
+}
+@keyframes bell-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.72); }
+}
+.bell-chip-now { animation: bell-chip-glow 1.8s ease-in-out infinite; }
+@keyframes bell-chip-glow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bell-progress::after, .bell-live-dot, .bell-chip-now { animation: none !important; }
+}
+
+/* Плавный переход между темами (как interception в WinChat Glass v4) */
+body, .card, .field, .btn-primary, .btn-soft, .chip, .glass, .glass-strong {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
+}
+

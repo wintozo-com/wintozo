@@ -5,8 +5,8 @@
  */
 import { supabase } from "./supabase";
 
-/** Текущая версия клиента: 10.0 closed beta. */
-export const APP_VERSION = "10.0.0-beta";
+/** Текущая версия клиента: 10.0.0. */
+export const APP_VERSION = "10.0.0";
 
 /** Ссылка на APK в релизах GitHub. */
 export const DOWNLOAD_URL = "https://github.com/NikitaDev2015/wintozo/releases/latest";
