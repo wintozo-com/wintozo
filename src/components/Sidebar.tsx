@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Gamepad2, Loader2, Megaphone, MessageCircle, Mic, Search, Settings, ShieldCheck, Star, Terminal, UsersRound, X } from "lucide-react";
+import { Gamepad2, Loader2, Megaphone, MessageCircle, Mic, Phone, Plus, Search, Settings, ShieldCheck, Star, Terminal, UsersRound, X } from "lucide-react";
+import { callLogPreview, callLogView, parseCallContent, type CallLogEntry } from "../lib/callMessages";
 import {
   chatSeed,
   isVerified,
@@ -9,7 +10,6 @@ import {
   type VerifyLevel,
 } from "../lib/supabase";
 import { formatTime } from "../lib/utils";
-import { callLogPreview, parseCallContent } from "../lib/callMessages";
 import { hasWinPro } from "../lib/winpro";
 import Avatar from "./Avatar";
 import Crown from "./Crown";
@@ -71,6 +71,75 @@ export default function Sidebar({
   const debounce = useRef<number | undefined>(undefined);
   /* Цвета строк под тему (не Material You). */
   const [colors, setColors] = useState<ChatThemeColors>(() => getChatThemeColors());
+  /* Mobile glass tabs */
+  type GlassTab = "chats" | "calls" | "settings" | "groups";
+  const [glassTab, setGlassTab] = useState<GlassTab>("chats");
+  const [isGlassTheme, setIsGlassTheme] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      document.documentElement.classList.contains("theme-glass") &&
+      !document.documentElement.classList.contains("theme-newyear")
+  );
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches
+  );
+  useEffect(() => {
+    const m = window.matchMedia("(max-width: 767px)");
+    const on = () => setIsMobile(m.matches);
+    on();
+    m.addEventListener?.("change", on);
+    return () => m.removeEventListener?.("change", on);
+  }, []);
+  const [createPickOpen, setCreatePickOpen] = useState(false);
+  const [callItems, setCallItems] = useState<Array<{ msg: import("../lib/supabase").Message; chat: ChatItem; entry: CallLogEntry }>>([]);
+  const [callsLoading, setCallsLoading] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const sync = () =>
+      setIsGlassTheme(
+        document.documentElement.classList.contains("theme-glass") &&
+          !document.documentElement.classList.contains("theme-newyear")
+      );
+    sync();
+    window.addEventListener("winchat-theme-change", sync);
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => { window.removeEventListener("winchat-theme-change", sync); obs.disconnect(); };
+  }, []);
+
+  useEffect(() => {
+    if (!isGlassTheme || glassTab !== "calls") return;
+    let alive = true;
+    (async () => {
+      setCallsLoading(true);
+      try {
+        const chatIds = chats.filter(c => !c.isSaved && !c.isGames).map(c => c.id);
+        if (chatIds.length === 0) { if (alive) setCallItems([]); return; }
+        const { data } = await supabase
+          .from("messages")
+          .select("id,chat_id,sender_id,content,created_at")
+          .in("chat_id", chatIds.slice(0, 80))
+          .like("content", "\u200b[[wc-call]]%")
+          .order("created_at", { ascending: false })
+          .limit(120);
+        if (!alive) return;
+        const map = new Map(chats.map(c => [c.id, c]));
+        const items = ((data as import("../lib/supabase").Message[]) || [])
+          .map((msg) => {
+            const entry = parseCallContent(msg.content);
+            const chat = map.get(msg.chat_id);
+            if (!entry || !chat) return null;
+            return { msg, chat, entry };
+          })
+          .filter(Boolean) as Array<{ msg: import("../lib/supabase").Message; chat: ChatItem; entry: CallLogEntry }>;
+        setCallItems(items);
+      } finally {
+        if (alive) setCallsLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [isGlassTheme, glassTab, chats]);
 
   useEffect(() => {
     const sync = () => setColors(getChatThemeColors());
@@ -104,7 +173,7 @@ export default function Sidebar({
   const q = query.trim().toLowerCase();
   const searchMode = q.length >= 2;
 
-  /** Получить уровень галочки для профиля */
+  /** Цвета бейджов в списке чатов. */
   const badgeLevel = (p?: Profile | null): Exclude<VerifyLevel, "user"> => {
     const lvl = p?.verify_status || "user";
     if (!["grey", "green", "full"].includes(lvl)) return "full";
@@ -118,9 +187,16 @@ export default function Sidebar({
       )
     : chats;
 
+  const groupChats = chats.filter((c) => c.isGroup || c.isChannel);
+  const showGlassMobile = isGlassTheme && isMobile;
+
+  /* Анимация скользящей пилюли как в school/BottomNav */
+  const dockTabs: GlassTab[] = ["chats", "calls", "groups", "settings"];
+  const dockIndex = Math.max(0, dockTabs.indexOf(glassTab));
+
   function preview(chat: ChatItem): string {
     const m = chat.lastMessage;
-    if (!m) return chat.isSaved ? "Личные заметки — хранятся на этом устройстве" : chat.isGames ? "Блок Бласт и WinChat Кликер — играйте без интернета" : chat.isChannel ? "Канал создан" : chat.isGroup ? "Группа создана" : "Начните диалог первым";
+    if (!m) return chat.isSaved ? "Заметки" : chat.isGames ? "Игры" : chat.isChannel ? "Канал" : chat.isGroup ? "Группа" : "Начните переписку";
     let who = "";
     if (m.sender_id === me.id) who = "Вы: ";
     else if (chat.isGroup) {
@@ -129,10 +205,10 @@ export default function Sidebar({
     }
     const call = parseCallContent(m.content);
     if (call) return `${who}${callLogPreview(call, m.sender_id === me.id)}`;
-    if (m.audio_url) return `${who}Голосовое сообщение`;
+    if (m.audio_url) return `${who}Аудио`;
     if (m.video_url) return `${who}Видео`;
     if (m.sticker_url) return `${who}Стикер`;
-    if (m.image_url) return who + (m.content ? `Фото — ${m.content}` : "Фотография");
+    if (m.image_url) return who + (m.content ? `Фото: ${m.content}` : "Фото");
     return who + (m.content || "");
   }
 
@@ -237,12 +313,13 @@ export default function Sidebar({
     <aside
       className={cn(
         "flex h-full w-full flex-col md:border-r",
-        youMode ? "you-sidebar" : "border-black/8"
+        youMode ? "you-sidebar" : "border-black/8",
+        showGlassMobile && "lg-sidebar-glass"
       )}
       style={youMode ? undefined : { background: colors.headerBg, borderColor: colors.border }}
     >
-      {/* Шапка */}
-      <div className="px-5 pt-5 pb-4">
+      {/* Header */}
+      <div className="px-5 pt-5 pb-4 lg-sidebar-header">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div
@@ -271,8 +348,8 @@ export default function Sidebar({
                   "flex h-9 w-9 items-center justify-center bg-purple-500 text-white transition hover:bg-purple-600 active:scale-95",
                   youMode ? "rounded-full" : "rounded-xl"
                 )}
-                aria-label="Админ-панель"
-                title="Админ-панель"
+                aria-label="Admin panel"
+                title="Admin panel"
               >
                 <ShieldCheck className="h-4.5 w-4.5" strokeWidth={2} />
               </button>
@@ -314,9 +391,10 @@ export default function Sidebar({
             )}
           />
           <input
+            ref={searchInputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Найти людей, чаты и группы"
+            placeholder="Поиск людей, чатов и групп"
             className={cn(
               "w-full text-sm font-medium outline-none transition",
               youMode
@@ -341,9 +419,108 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* Список */}
-      <div className="flex-1 overflow-y-auto px-3 pb-3">
-        {searchMode ? (
+      {/* Content */}
+      <div key={glassTab} className="flex-1 overflow-y-auto px-3 pb-3 lg-sidebar-content lg-tab-fade">
+        {showGlassMobile && glassTab === "calls" && !searchMode ? (
+          <div className="animate-fade-in">
+            <div className="flex items-center justify-between px-3 pt-2 pb-2">
+              <p className={cn("text-[18px] font-extrabold tracking-tight", youMode ? "text-[var(--you-on-surface)]" : "text-ink")}>Звонки</p>
+              <span className={cn("text-[11px] font-semibold", youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/40")}>история</span>
+            </div>
+            {callsLoading ? (
+              <div className={cn("flex items-center gap-2.5 px-3 py-6 text-sm font-semibold", youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/40")}>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Загружаем звонки...
+              </div>
+            ) : callItems.length ? (
+              <div className="space-y-0.5">
+                {callItems.map(({ msg, chat, entry }) => {
+                  const own = msg.sender_id === me.id;
+                  const view = callLogView(entry, own);
+                  const missed = view.icon === "missed";
+                  return (
+                    <button
+                      key={msg.id}
+                      onClick={() => onSelect(chat)}
+                      className={cn(
+                        "flex w-full items-center gap-3 px-3 py-3 text-left transition",
+                        youMode ? "you-row-hover rounded-[24px]" : "rounded-2xl hover:bg-paper/70"
+                      )}
+                    >
+                      <Avatar name={chat.title} avatarUrl={chat.avatarUrl} seed={chatSeed(chat)} group={chat.isGroup} channel={chat.isChannel} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className={cn("truncate text-[15px] font-bold tracking-tight", missed ? "text-red-500" : "")} style={!missed && !youMode ? { color: colors.title } : undefined}>
+                            {chat.title}
+                          </p>
+                          <span className={cn("shrink-0 font-mono text-[10px] font-medium", youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/40")}>
+                            {formatTime(msg.created_at)}
+                          </span>
+                        </div>
+                        <p className={cn("mt-0.5 flex items-center gap-1.5 truncate text-[13px] font-medium", missed ? "text-red-500/80" : (youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/50"))}>
+                          <Phone className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{callLogPreview(entry, own)}</span>
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center px-6 pt-14 text-center">
+                <div className={cn("flex h-16 w-16 items-center justify-center rounded-[22px]", youMode ? "bg-[var(--you-secondary-container)] text-[var(--you-on-secondary-container)]" : "bg-paper ring-1 ring-black/8")}> 
+                  <Phone className={cn("h-7 w-7", youMode ? "opacity-80" : "text-black/30")} />
+                </div>
+                <p className="mt-4 font-bold" style={youMode ? undefined : { color: colors.title }}>Пока нет звонков</p>
+                <p className={cn("mt-1 text-[13px] leading-relaxed font-medium", youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/45")}>История звонков появится здесь.</p>
+              </div>
+            )}
+          </div>
+        ) : showGlassMobile && glassTab === "groups" && !searchMode ? (
+          <div className="animate-fade-in">
+            <div className="flex items-center justify-between px-3 pt-2 pb-2">
+              <p className={cn("text-[18px] font-extrabold tracking-tight", youMode ? "text-[var(--you-on-surface)]" : "text-ink")}>Группы</p>
+              <button
+                onClick={() => setCreatePickOpen((v) => !v)}
+                className={cn(
+                  "lg-glass-plus flex h-10 w-10 items-center justify-center rounded-full transition active:scale-95",
+                  youMode ? "text-[var(--you-primary)]" : "text-accent"
+                )}
+                aria-label="Создать группу или канал"
+                title="Создать группу или канал"
+              >
+                <Plus className="h-5 w-5" />
+              </button>
+            </div>
+            {createPickOpen && (
+              <div className="mx-1 mb-3 grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => { setCreatePickOpen(false); onCreateGroup(); }}
+                  className={cn("lg-glass-chip flex items-center justify-center gap-2 rounded-[18px] px-3 py-3 text-sm font-bold transition active:scale-[0.98]", youMode ? "you-fab-tonal" : "bg-black/5 text-ink")}
+                >
+                  <UsersRound className="h-4 w-4" /> Группа
+                </button>
+                <button
+                  onClick={() => { setCreatePickOpen(false); onCreateChannel(); }}
+                  className={cn("lg-glass-chip flex items-center justify-center gap-2 rounded-[18px] px-3 py-3 text-sm font-bold transition active:scale-[0.98]", youMode ? "you-fab-tonal" : "bg-black/5 text-ink")}
+                >
+                  <Megaphone className="h-4 w-4" /> Канал
+                </button>
+              </div>
+            )}
+            {groupChats.length ? (
+              <div className="space-y-0.5">{groupChats.map(chatRow)}</div>
+            ) : (
+              <div className="flex flex-col items-center px-6 pt-14 text-center">
+                <div className={cn("flex h-16 w-16 items-center justify-center rounded-[22px]", youMode ? "bg-[var(--you-secondary-container)] text-[var(--you-on-secondary-container)]" : "bg-paper ring-1 ring-black/8")}>
+                  <UsersRound className={cn("h-7 w-7", youMode ? "opacity-80" : "text-black/30")} />
+                </div>
+                <p className="mt-4 font-bold" style={youMode ? undefined : { color: colors.title }}>Нет групп и каналов</p>
+                <p className={cn("mt-1 text-[13px] leading-relaxed font-medium", youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/45")}>Группы и каналы, в которых вы состоите, появятся здесь.</p>
+              </div>
+            )}
+          </div>
+        ) : searchMode ? (
           <div className="animate-fade-in">
             {filteredChats.length > 0 && (
               <>
@@ -376,7 +553,7 @@ export default function Sidebar({
                 )}
               >
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Ищем по всей базе…
+                Ищем...
               </div>
             ) : results.length ? (
               <div className="space-y-0.5">
@@ -397,15 +574,15 @@ export default function Sidebar({
                     >
                       <Avatar profile={p} online={onlineIds.has(p.id)} />
                       <div className="min-w-0 flex-1">
-                          <p className="flex min-w-0 items-center gap-1 text-[15px] font-bold tracking-tight">
-                            <span className="truncate" style={youMode ? undefined : { color: colors.title }}>
-                              {p.nickname}
-                            </span>
-                            {hasWinPro(p) && <Crown size="xs" />}
-                            {isVerified(p) && <Verified size="xs" level={badgeLevel(p)} />}
-                          </p>
+                        <p className="flex min-w-0 items-center gap-1 text-[15px] font-bold tracking-tight">
+                          <span className="truncate" style={youMode ? undefined : { color: colors.title }}>
+                            {p.nickname}
+                          </span>
+                          {hasWinPro(p) && <Crown size="xs" />}
+                          {isVerified(p) && <Verified size="xs" level={badgeLevel(p)} />}
+                        </p>
                         <p
-                          className="mt-0.5 truncate font-mono text-[12px] font-medium"
+                          className="truncate font-mono text-[11px] font-medium"
                           style={youMode ? undefined : { color: colors.subtitle }}
                         >
                           @{p.username}
@@ -416,12 +593,7 @@ export default function Sidebar({
                 ))}
               </div>
             ) : (
-              <p
-                className={cn(
-                  "px-3 py-4 text-sm font-medium",
-                  youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/40"
-                )}
-              >
+              <p className={cn("px-3 py-4 text-sm font-medium", youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/40")}>
                 Никого не нашли по запросу «{query.trim()}»
               </p>
             )}
@@ -439,7 +611,12 @@ export default function Sidebar({
             ))}
           </div>
         ) : filteredChats.length ? (
-          <div className="space-y-0.5 pt-1">{filteredChats.map(chatRow)}</div>
+          <div className="space-y-0.5 pt-1">
+            {showGlassMobile && glassTab === "chats" && (
+              <p className={cn("px-3 pt-2 pb-2 text-[18px] font-extrabold tracking-tight lg-mobile-only", youMode ? "text-[var(--you-on-surface)]" : "text-ink")}>Чаты</p>
+            )}
+            {(showGlassMobile && glassTab === "chats" ? filteredChats : filteredChats).map(chatRow)}
+          </div>
         ) : (
           <div className="animate-fade-in flex flex-col items-center px-6 pt-16 text-center">
             <div
@@ -464,16 +641,14 @@ export default function Sidebar({
                 youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/45"
               )}
             >
-              Найдите человека через поиск или соберите группу
+              Найдите человека через поиск или создайте группу
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button
                 onClick={onCreateGroup}
                 className={cn(
                   "flex items-center gap-2 px-5 py-3 text-sm font-bold transition active:scale-95",
-                  youMode
-                    ? "you-pill-primary"
-                    : "rounded-xl bg-ink text-white hover:bg-black"
+                  youMode ? "you-pill-primary" : "rounded-xl bg-ink text-white hover:bg-black"
                 )}
               >
                 <UsersRound className="h-4 w-4" />
@@ -483,9 +658,7 @@ export default function Sidebar({
                 onClick={onCreateChannel}
                 className={cn(
                   "flex items-center gap-2 px-5 py-3 text-sm font-bold transition active:scale-95",
-                  youMode
-                    ? "you-fab-tonal"
-                    : "rounded-xl bg-accent text-white hover:bg-accent/90"
+                  youMode ? "you-fab-tonal" : "rounded-xl bg-accent text-white hover:bg-accent/90"
                 )}
               >
                 <Megaphone className="h-4 w-4" />
@@ -496,10 +669,10 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Профиль */}
+      {/* Profile footer */}
       <div
         className={cn(
-          "border-t p-3",
+          "border-t p-3 lg-sidebar-footer",
           youMode ? "you-divider" : "border-black/8"
         )}
       >
@@ -538,11 +711,10 @@ export default function Sidebar({
         </button>
       </div>
 
-      {/* Кнопки админа — терминал */}
       {isAdmin && (
         <div
           className={cn(
-            "border-t p-3",
+            "border-t p-3 lg-sidebar-admin",
             youMode ? "you-divider" : "border-black/8"
           )}
         >
@@ -558,6 +730,74 @@ export default function Sidebar({
             <Terminal className="h-4 w-4" />
             Admin Terminal
           </button>
+        </div>
+      )}
+
+      {/* Liquid glass mobile bottom dock */}
+      {showGlassMobile && (
+        <div className="lg-mobile-dock" aria-label="Навигация">
+          <div
+            className="lg-mobile-dock-inner"
+            style={{ gridTemplateColumns: `repeat(${dockTabs.length}, 1fr)` }}
+          >
+            {/* единая скользящая плашка, как в school */}
+            <span
+              className="lg-dock-slider"
+              aria-hidden="true"
+              style={{
+                width: `calc((100% - 0.75rem) / ${dockTabs.length})`,
+                transform: `translateX(${dockIndex * 100}%)`,
+              }}
+            />
+
+            <button
+              type="button"
+              className={cn("lg-dock-item", glassTab === "chats" && !searchMode && "is-active")}
+              onClick={() => { setGlassTab("chats"); setQuery(""); }}
+              aria-current={glassTab === "chats" && !searchMode ? "page" : undefined}
+            >
+              <span key={glassTab === "chats" && !searchMode ? "on" : "off"} className="lg-dock-iconwrap">
+                <MessageCircle className="lg-dock-icon" />
+              </span>
+              <span className="lg-dock-label">Чаты</span>
+            </button>
+
+            <button
+              type="button"
+              className={cn("lg-dock-item", glassTab === "calls" && !searchMode && "is-active")}
+              onClick={() => { setGlassTab("calls"); setQuery(""); }}
+              aria-current={glassTab === "calls" && !searchMode ? "page" : undefined}
+            >
+              <span key={glassTab === "calls" && !searchMode ? "on" : "off"} className="lg-dock-iconwrap">
+                <Phone className="lg-dock-icon" />
+              </span>
+              <span className="lg-dock-label">Звонки</span>
+            </button>
+
+            <button
+              type="button"
+              className={cn("lg-dock-item", glassTab === "groups" && !searchMode && "is-active")}
+              onClick={() => { setGlassTab("groups"); setQuery(""); }}
+              aria-current={glassTab === "groups" && !searchMode ? "page" : undefined}
+            >
+              <span key={glassTab === "groups" && !searchMode ? "on" : "off"} className="lg-dock-iconwrap">
+                <UsersRound className="lg-dock-icon" />
+              </span>
+              <span className="lg-dock-label">Группы</span>
+            </button>
+
+            <button
+              type="button"
+              className={cn("lg-dock-item", glassTab === "settings" && "is-active")}
+              onClick={() => { setGlassTab("settings"); onOpenSettings(); }}
+              aria-current={glassTab === "settings" ? "page" : undefined}
+            >
+              <span key={glassTab === "settings" ? "on" : "off"} className="lg-dock-iconwrap">
+                <Settings className="lg-dock-icon" />
+              </span>
+              <span className="lg-dock-label">Настройки</span>
+            </button>
+          </div>
         </div>
       )}
     </aside>

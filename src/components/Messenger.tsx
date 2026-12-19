@@ -16,6 +16,7 @@ import AdminPanel from "./AdminPanel";
 import AdminTerminal from "./AdminTerminal";
 import CheckVersion from "./CheckVersion";
 import YouBackdrop from "./YouBackdrop";
+import LiquidGlassBackdrop from "./glass/LiquidGlassBackdrop";
 import { cn } from "../utils/cn";
 import { loadSavedNotes, SAVED_CHAT_ID } from "../lib/savedNotes";
 import GamesHub from "./winchat/system/games/offline/GamesHub";
@@ -524,6 +525,7 @@ export default function Messenger({
     >
       {/* Живой фон Material You */}
       {youMode && <YouBackdrop />}
+      <LiquidGlassBackdrop />
 
       {/* Проверка версии / баннеры обновления */}
       <CheckVersion />

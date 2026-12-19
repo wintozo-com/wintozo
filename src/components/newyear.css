@@ -486,8 +486,40 @@ html.theme-newyear ::selection {
   background: rgba(125, 211, 252, 0.45);
 }
 
+/* Чёрный текст утилит (text-black/*, text-ink) оставался чёрным на тёмной
+   ночи — в модалках, подписях и иконках. Переводим его в светлый лёд. */
+html.theme-newyear [class~="text-ink"],
+html.theme-newyear [class~="hover:text-ink"]:hover,
+html.theme-newyear [class~="text-black"],
+html.theme-newyear [class~="text-[#101214]"],
+html.theme-newyear [class~="text-[#1a2434]/75"] {
+  color: var(--you-on-surface) !important;
+}
+html.theme-newyear [class~="text-black/25"] { color: rgba(234,244,255,0.35) !important; }
+html.theme-newyear [class~="text-black/30"] { color: rgba(234,244,255,0.40) !important; }
+html.theme-newyear [class~="text-black/35"] { color: rgba(234,244,255,0.45) !important; }
+html.theme-newyear [class~="text-black/40"] { color: rgba(234,244,255,0.55) !important; }
+html.theme-newyear [class~="text-black/45"] { color: rgba(234,244,255,0.60) !important; }
+html.theme-newyear [class~="text-black/50"] { color: rgba(234,244,255,0.65) !important; }
+html.theme-newyear [class~="text-black/55"] { color: rgba(234,244,255,0.70) !important; }
+html.theme-newyear [class~="text-black/60"] { color: rgba(234,244,255,0.74) !important; }
+html.theme-newyear [class~="text-black/65"] { color: rgba(234,244,255,0.78) !important; }
+html.theme-newyear [class~="text-black/70"] { color: rgba(234,244,255,0.82) !important; }
+html.theme-newyear [class~="text-black/75"] { color: rgba(234,244,255,0.86) !important; }
+html.theme-newyear [class~="text-black/80"] { color: rgba(234,244,255,0.90) !important; }
+html.theme-newyear [class~="placeholder:text-black/25"]::placeholder,
+html.theme-newyear [class~="placeholder:text-black/30"]::placeholder,
+html.theme-newyear [class~="placeholder:text-black/35"]::placeholder,
+html.theme-newyear [class~="placeholder:text-black/40"]::placeholder,
+html.theme-newyear [class~="placeholder:text-black/45"]::placeholder {
+  color: rgba(234,244,255,0.45) !important;
+}
+
 /* Зимняя ночь за стеклянными островами: лунное золото, ледяная аврора, снег снизу */
 html.theme-newyear body {
+  /* Базовый цвет текста из index.css — почти чёрный (#101214).
+     На тёмной зимней ночи он делал весь интерфейс нечитаемым. */
+  color: var(--you-on-surface);
   background:
     radial-gradient(ellipse 45% 34% at 90% -4%, rgba(253, 246, 216, 0.26) 0%, transparent 56%),
     radial-gradient(ellipse 55% 42% at 4% -4%, rgba(56, 189, 248, 0.34) 0%, transparent 58%),
