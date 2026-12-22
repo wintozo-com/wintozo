@@ -221,7 +221,10 @@
   border-radius: 13px;
   background: rgba(255, 255, 255, 0.55);
   color: var(--s-muted);
-  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.4s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 .wc-set-root.is-you .wc-set-close {
@@ -259,16 +262,42 @@
 }
 
 .wc-set-tab {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 11px;
+  min-height: 44px; /* тач-цель */
+  overflow: hidden;
   padding: 10px 12px;
   border-radius: 16px;
   font-size: 13px;
   font-weight: 780;
   color: var(--s-muted);
   text-align: left;
-  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.42s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.3s ease;
+}
+
+/* Specular-блики на активной секции (Liquid Glass). */
+.wc-set-tab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.55) 46%, transparent 60%);
+  opacity: 0;
+  transition: opacity 0.35s ease, transform 0.6s ease;
+}
+
+.wc-set-tab.is-active::after {
+  opacity: 1;
+}
+
+.wc-set-tab:hover::after {
+  transform: translateX(6%);
 }
 
 .wc-set-tab:hover {
@@ -544,12 +573,19 @@
   font-weight: 500;
 }
 
+.wc-set-input,
+.wc-set-textarea {
+  min-height: 44px; /* тач-цель */
+}
+
 .wc-set-input:focus,
 .wc-set-textarea:focus {
   border-color: rgba(96, 139, 255, 0.72);
   background: rgba(255, 255, 255, 0.85);
+  /* Focus ring + мягкое edge glow акцента (M3E emphasis). */
   box-shadow:
     0 0 0 4px rgba(76, 123, 255, 0.16),
+    0 0 20px -8px color-mix(in srgb, var(--s-accent) 70%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
@@ -563,11 +599,14 @@
 }
 
 .wc-set-primary {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
+  min-height: 44px; /* тач-цель */
+  overflow: hidden;
   padding: 13px 16px;
   border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 14px;
@@ -578,7 +617,33 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
     0 18px 34px -20px rgba(44, 86, 232, 0.85);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  transition:
+    transform 0.4s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-radius 0.35s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.25s ease,
+    opacity 0.2s ease;
+}
+
+/* Specular: диагональный световой луч поверх заливки (Liquid Glass). */
+.wc-set-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, 0.4) 44%, rgba(255, 255, 255, 0.08) 52%, transparent 64%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32), transparent 42%);
+  transition: transform 0.55s ease, opacity 0.3s ease;
+}
+
+.wc-set-primary:hover::after {
+  transform: translateX(7%);
+}
+
+.wc-set-primary:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 22px 40px -20px rgba(44, 86, 232, 0.95);
 }
 
 .wc-set-root.is-you .wc-set-primary {
@@ -586,8 +651,11 @@
   box-shadow: 0 18px 34px -22px color-mix(in srgb, var(--you-primary) 80%, transparent);
 }
 
+/* M3E shape morphing: в прессе кнопка «схлопывается» в пилюлю,
+   отпускание возвращает исходное скругление с пружинным овершутом. */
 .wc-set-primary:active {
-  transform: scale(0.99);
+  transform: scale(0.985);
+  border-radius: 9999px;
 }
 
 .wc-set-primary:disabled {
@@ -661,15 +729,39 @@
 }
 
 .wc-set-tile {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 48px; /* тач-цель */
+  overflow: hidden;
   padding: 11px;
   border: 1.5px solid transparent;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.46);
   text-align: left;
-  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition:
+    border-color 0.22s ease,
+    background 0.22s ease,
+    transform 0.42s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.3s ease;
+}
+
+/* Мягкий верхний блик стекла — виден на hover и на выбранной плитке. */
+.wc-set-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 95% 70% at 18% -10%, rgba(255, 255, 255, 0.85), transparent 62%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.wc-set-tile:hover::after,
+.wc-set-tile.is-on::after {
+  opacity: 1;
 }
 
 .wc-set-tile:hover {
@@ -683,6 +775,11 @@
 .wc-set-tile.is-on {
   border-color: color-mix(in srgb, var(--s-accent) 55%, transparent);
   background: rgba(255, 255, 255, 0.8);
+  /* Edge glow выбранной плитки + внутренний блик. */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 0 0 1px color-mix(in srgb, var(--s-accent) 24%, transparent),
+    0 16px 32px -22px color-mix(in srgb, var(--s-accent) 85%, transparent);
 }
 
 .wc-set-root.is-you .wc-set-tile {
@@ -788,6 +885,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  min-height: 44px; /* тач-цель */
   padding: 13px 16px;
   border: 1px solid var(--s-line);
   border-radius: 14px;
@@ -795,11 +893,13 @@
   color: var(--s-text);
   font-size: 13px;
   font-weight: 800;
-  transition: transform 0.2s ease, background 0.2s ease;
+  transition:
+    transform 0.4s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background 0.2s ease;
 }
 
 .wc-set-fontreset:active {
-  transform: scale(0.98);
+  transform: scale(0.95);
 }
 
 .wc-set-fontreset:disabled {
@@ -815,18 +915,42 @@
 }
 
 .wc-set-fontpreset {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
+  min-height: 48px; /* тач-цель */
+  overflow: hidden;
   padding: 12px 14px;
   border: 1px solid var(--s-line);
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   color: var(--s-text);
   text-align: left;
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  transition:
+    transform 0.42s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-color 0.22s ease,
+    background 0.22s ease,
+    box-shadow 0.3s ease;
+}
+
+/* Верхний блик стекла + сияние выбранного пресета. */
+.wc-set-fontpreset::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 95% 75% at 16% -12%, rgba(255, 255, 255, 0.9), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.wc-set-fontpreset:hover::after,
+.wc-set-fontpreset.is-on::after {
+  opacity: 1;
 }
 
 .wc-set-fontpreset:active {
@@ -840,6 +964,10 @@
 .wc-set-fontpreset.is-on {
   border-color: var(--s-accent);
   background: var(--s-accent-soft);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 0 0 1px color-mix(in srgb, var(--s-accent) 26%, transparent),
+    0 16px 32px -24px color-mix(in srgb, var(--s-accent) 85%, transparent);
 }
 
 .wc-set-fontpreset-aa {
@@ -946,16 +1074,42 @@
   border: 2px solid transparent;
   border-radius: 17px;
   text-align: left;
-  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.22s ease,
+    transform 0.45s var(--wc-spring-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.3s ease;
+}
+
+/* Specular: световой луч по диагонали палитры. */
+.wc-set-theme::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(125deg, transparent 30%, rgba(255, 255, 255, 0.5) 46%, transparent 62%);
+  opacity: 0;
+  transition: opacity 0.3s ease, transform 0.6s ease;
+}
+
+.wc-set-theme:hover::after,
+.wc-set-theme.is-on::after {
+  opacity: 1;
+}
+
+.wc-set-theme:hover::after {
+  transform: translateX(6%);
 }
 
 .wc-set-theme:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .wc-set-theme.is-on {
   border-color: var(--s-accent);
-  box-shadow: 0 12px 26px -16px color-mix(in srgb, var(--s-accent) 70%, transparent);
+  /* Edge glow выбранной палитры. */
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--s-accent) 30%, transparent),
+    0 12px 26px -16px color-mix(in srgb, var(--s-accent) 75%, transparent);
 }
 
 .wc-set-theme.is-locked {
@@ -980,6 +1134,9 @@
 
 .wc-set-theme.is-on .wc-set-themecheck {
   opacity: 1;
+  z-index: 1;
+  /* Пружинный «pop» галочки при выборе (M3E state-driven motion). */
+  animation: wc-set-check-pop 0.5s var(--wc-spring-pop, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
 }
 
 .wc-set-themelock {
@@ -1711,7 +1868,13 @@
   font-size: 10.5px;
   font-weight: 800;
   color: var(--s-text);
-  transition: background 0.2s ease;
+  transition:
+    background 0.2s ease,
+    transform 0.4s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.wc-set-copy:active {
+  transform: scale(0.93);
 }
 
 .wc-set-copy:hover {
@@ -1723,17 +1886,27 @@
   align-items: center;
   gap: 11px;
   width: 100%;
+  min-height: 48px; /* тач-цель */
   padding: 12px 13px;
   border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 15px;
   background: rgba(255, 255, 255, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   text-align: left;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.4s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.3s ease;
 }
 
 .wc-set-row:hover {
   background: rgba(255, 255, 255, 0.66);
   border-color: rgba(255, 255, 255, 1);
+}
+
+.wc-set-row:active {
+  transform: scale(0.985);
 }
 
 .wc-set-rowicon {
@@ -1803,12 +1976,19 @@
   font-size: 12.5px;
   font-weight: 800;
   color: var(--s-muted);
-  transition: background 0.2s ease, color 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.4s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 .wc-set-ghost:hover {
   background: rgba(255, 255, 255, 0.7);
   color: var(--s-text);
+}
+
+.wc-set-ghost:active {
+  transform: scale(0.97);
 }
 
 .wc-set-ghost.is-danger {
@@ -2177,6 +2357,464 @@
   color: var(--s-muted);
 }
 
+/* ============================================================
+   Expressive Glass Controls — Material 3 Expressive × iOS 26 Liquid Glass
+   Ползунки, тумблеры, чипы, сегменты, FAB, бейджи: specular-блики,
+   edge glow, spring-переходы (linear() с овершутом), shape morphing.
+   Ничего не переименовывается — только новые классы + улучшения
+   существующих wc-set-*.
+   Новые классы:
+     .wc-set-range / .wc-set-rangeval — стеклянный ползунок (input[type=range],
+         трек заполняется по --wc-range-pct: 0..100, ставится JS-ом)
+     .wc-set-switch (+ .wc-set-switchinput / .wc-set-switchtrack /
+         .wc-set-switchthumb) — тумблер Material You / M3E
+     .wc-set-chip — стеклянный чип (.is-on — акцентная обводка + glow)
+     .wc-set-seg / .wc-set-segbtn — сегментированный контрол (M3E:
+         connected button group вместо segmented buttons)
+     .wc-set-fab — плавающая кнопка (shape morph в прессе)
+     .wc-set-badge — бейдж-счётчик
+   ============================================================ */
+
+@property --wc-range-pct {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 50;
+}
+
+.wc-set-root {
+  /* Пружинные кривые M3E: linear() даёт овершут и затухание, а не
+     монотонное приближение. Фолбэк для движков без linear() —
+     единственный овершут у cubic-bezier. */
+  --wc-spring: linear(0, 0.03 4%, 1.12 12%, 0.97 22%, 1.02 32%, 1 45%, 1 100%);
+  --wc-spring-pop: linear(0, 0.06 6%, 1.16 18%, 0.94 30%, 1.03 42%, 0.99 55%, 1 100%);
+  /* Доля заполнения трека ползунка, 0..100. */
+  --wc-range-pct: 50;
+}
+
+/* ---------- Ползунок (input[type=range]) ---------- */
+.wc-set-root input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-height: 44px; /* тач-цель iOS / Material 3 Expressive */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  accent-color: var(--s-accent);
+}
+
+.wc-set-root input[type="range"]::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 999px;
+  /* Заливка «жидким» градиентом до --wc-range-pct + стеклянная выемка. */
+  background:
+    linear-gradient(
+      90deg,
+      var(--s-accent) 0%,
+      var(--s-accent-2) calc(var(--wc-range-pct) * 1%),
+      transparent calc(var(--wc-range-pct) * 1%)
+    ),
+    color-mix(in srgb, var(--s-text) 12%, transparent);
+  box-shadow:
+    inset 0 1px 2px color-mix(in srgb, var(--s-text) 26%, transparent),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.62);
+}
+
+.wc-set-root input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 999px;
+  /* Specular: диагональный блик сверху-слева, как у капли Liquid Glass. */
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.3) 46%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(155deg, #ffffff, #eef3ff 52%, #dce6ff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -2px 5px -3px rgba(16, 40, 96, 0.55),
+    0 3px 10px -4px rgba(16, 40, 96, 0.6),
+    0 0 0 0 color-mix(in srgb, var(--s-accent) 45%, transparent);
+  transition:
+    transform 0.4s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.25s ease;
+}
+
+.wc-set-root input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+
+.wc-set-root input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(0.9); /* M3E: пресс сжимает thumb, отпускание пружинит */
+}
+
+.wc-set-root input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 3px 10px -4px rgba(16, 40, 96, 0.6),
+    0 0 0 4px color-mix(in srgb, var(--s-accent) 32%, transparent);
+}
+
+/* Firefox: трек + заливка + тот же стеклянный thumb. */
+.wc-set-root input[type="range"]::-moz-range-track {
+  height: 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--s-text) 12%, transparent);
+  box-shadow:
+    inset 0 1px 2px color-mix(in srgb, var(--s-text) 26%, transparent),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.62);
+}
+
+.wc-set-root input[type="range"]::-moz-range-progress {
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--s-accent), var(--s-accent-2));
+}
+
+.wc-set-root input[type="range"]::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.3) 46%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(155deg, #ffffff, #eef3ff 52%, #dce6ff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 3px 10px -4px rgba(16, 40, 96, 0.6);
+}
+
+.wc-set-root input[type="range"]:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--s-accent) 32%, transparent);
+}
+
+/* Числовое значение рядом с ползунком. */
+.wc-set-rangeval {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  min-height: 26px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 6px 14px -12px rgba(28, 60, 130, 0.8);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--s-accent);
+}
+
+.wc-set-root.is-you .wc-set-rangeval {
+  background: var(--you-surface-highest);
+  color: var(--you-primary);
+}
+
+/* ---------- Тумблер (switch) ---------- */
+.wc-set-switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  min-height: 44px; /* тач-цель */
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wc-set-switchinput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.wc-set-switchtrack {
+  position: relative;
+  display: block;
+  width: 52px;
+  height: 32px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--s-text) 14%, transparent);
+  box-shadow:
+    inset 0 1px 2px color-mix(in srgb, var(--s-text) 30%, transparent),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  transition:
+    background 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.wc-set-switchthumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.35) 48%, rgba(255, 255, 255, 0) 66%),
+    linear-gradient(155deg, #ffffff, #eef3ff 55%, #dce6ff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 3px 8px -3px rgba(16, 40, 96, 0.6);
+  transition:
+    transform 0.45s var(--wc-spring-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.25s ease;
+}
+
+.wc-set-switchinput:checked + .wc-set-switchtrack {
+  background: linear-gradient(135deg, var(--s-accent), var(--s-accent-2));
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.38),
+    0 0 0 4px color-mix(in srgb, var(--s-accent) 16%, transparent), /* edge glow */
+    0 10px 20px -12px color-mix(in srgb, var(--s-accent) 90%, transparent);
+}
+
+.wc-set-switchinput:checked + .wc-set-switchtrack .wc-set-switchthumb {
+  transform: translateX(20px);
+}
+
+/* M3E: во время нажатия thumb растягивается и «упирается» в край трека,
+   отпускание возвращает его с овершутом пружины. */
+.wc-set-switchinput:active + .wc-set-switchtrack .wc-set-switchthumb {
+  transform: scale(1.16);
+}
+
+.wc-set-switchinput:checked:active + .wc-set-switchtrack .wc-set-switchthumb {
+  transform: translateX(20px) scale(1.16);
+}
+
+.wc-set-switchinput:focus-visible + .wc-set-switchtrack {
+  outline: 2px solid color-mix(in srgb, var(--s-accent) 75%, transparent);
+  outline-offset: 3px;
+}
+
+.wc-set-switchinput:disabled + .wc-set-switchtrack {
+  opacity: 0.45;
+}
+
+/* ---------- Стеклянные чипы ---------- */
+.wc-set-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 15px;
+  border: 1px solid var(--s-line);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 8px 18px -16px rgba(28, 60, 130, 0.7);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--s-muted);
+  cursor: pointer;
+  transition:
+    transform 0.4s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.3s ease;
+}
+
+.wc-set-chip:hover {
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--s-text);
+}
+
+.wc-set-chip:active {
+  transform: scale(0.94);
+}
+
+.wc-set-chip.is-on {
+  border-color: color-mix(in srgb, var(--s-accent) 60%, transparent);
+  background: color-mix(in srgb, var(--s-accent) 12%, rgba(255, 255, 255, 0.7));
+  color: var(--s-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 1px color-mix(in srgb, var(--s-accent) 22%, transparent),
+    0 12px 24px -18px color-mix(in srgb, var(--s-accent) 85%, transparent); /* edge glow */
+}
+
+.wc-set-chip.is-on::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.wc-set-root.is-you .wc-set-chip {
+  background: var(--you-surface-container);
+  color: var(--you-on-surface-variant);
+}
+
+.wc-set-root.is-you .wc-set-chip.is-on {
+  background: color-mix(in srgb, var(--you-primary) 16%, var(--you-surface-container));
+  color: var(--you-primary);
+}
+
+/* ---------- Сегментированный контрол (connected button group) ---------- */
+.wc-set-seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--s-line);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.wc-set-segbtn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 15px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--s-muted);
+  cursor: pointer;
+  transition:
+    transform 0.4s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.3s ease;
+}
+
+.wc-set-segbtn:hover {
+  color: var(--s-text);
+}
+
+.wc-set-segbtn:active {
+  transform: scale(0.96);
+}
+
+.wc-set-segbtn.is-active {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.98), rgba(214, 229, 255, 0.9));
+  color: #14336b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 10px 22px -18px rgba(28, 60, 130, 0.8);
+}
+
+.wc-set-root.is-you .wc-set-segbtn.is-active {
+  background: var(--you-secondary-container);
+  color: var(--you-on-secondary-container);
+}
+
+.wc-set-root.is-you .wc-set-seg {
+  background: color-mix(in srgb, var(--you-surface-container) 86%, transparent);
+}
+
+.wc-set-root.is-you .wc-set-segbtn {
+  color: var(--you-on-surface-variant);
+}
+
+/* ---------- FAB: плавающая кнопка с shape morphing ---------- */
+.wc-set-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0 20px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 20px;
+  background: linear-gradient(135deg, #6f93ff 0%, #3f6df6 52%, #7a5cf0 100%);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 20px 38px -20px rgba(44, 86, 232, 0.95);
+  font-size: 13.5px;
+  font-weight: 850;
+  cursor: pointer;
+  transition:
+    transform 0.45s var(--wc-spring-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-radius 0.4s var(--wc-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.3s ease;
+}
+
+.wc-set-fab:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+
+/* M3E: в прессе форма «схлопывается» в пилюлю, отпускание возвращает
+   скругление с пружинным овершутом. */
+.wc-set-fab:active {
+  transform: scale(0.94);
+  border-radius: 9999px;
+}
+
+.wc-set-root.is-you .wc-set-fab {
+  background: linear-gradient(135deg, var(--you-primary), var(--you-primary-strong));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 20px 38px -22px color-mix(in srgb, var(--you-primary) 85%, transparent);
+}
+
+/* ---------- Бейдж ---------- */
+.wc-set-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 1px 7px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 9999px;
+  background: linear-gradient(150deg, #ff6b6b, #e11d48);
+  box-shadow: 0 8px 16px -10px rgba(225, 29, 72, 0.95);
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.3;
+  color: #fff;
+}
+
+.wc-set-badge.is-soft {
+  background: color-mix(in srgb, var(--s-accent) 18%, rgba(255, 255, 255, 0.8));
+  color: var(--s-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 8px 16px -14px color-mix(in srgb, var(--s-accent) 80%, transparent);
+}
+
+.wc-set-root.is-you .wc-set-badge.is-soft {
+  background: color-mix(in srgb, var(--you-primary) 22%, var(--you-surface-highest));
+  color: var(--you-on-surface);
+}
+
+@keyframes wc-set-check-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 /* ---------- Телефон и планшет ---------- */
 @media (max-width: 900px) {
   .wc-set-root {
@@ -2349,6 +2987,53 @@
   }
 }
 
+/* ---------- Тач-цели: крупные контрольные точки на тач-устройствах ---------- */
+@media (pointer: coarse) {
+  .wc-set-root input[type="range"] {
+    min-height: 48px;
+  }
+
+  .wc-set-root input[type="range"]::-webkit-slider-runnable-track {
+    height: 16px;
+  }
+
+  .wc-set-root input[type="range"]::-webkit-slider-thumb {
+    width: 30px;
+    height: 30px;
+    margin-top: -7px;
+  }
+
+  .wc-set-root input[type="range"]::-moz-range-track,
+  .wc-set-root input[type="range"]::-moz-range-progress {
+    height: 16px;
+  }
+
+  .wc-set-root input[type="range"]::-moz-range-thumb {
+    width: 30px;
+    height: 30px;
+  }
+
+  .wc-set-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .wc-set-copy.is-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .wc-set-chip,
+  .wc-set-segbtn {
+    min-height: 44px;
+  }
+
+  .wc-set-switch {
+    min-width: 60px;
+    min-height: 48px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wc-set-panel,
   .wc-set-sheet,
@@ -2358,4 +3043,113 @@
   .wc-set-scrim {
     animation: none !important;
   }
+
+  /* Expressive-контролы: убираем пружины и блики-переходы. */
+  .wc-set-root input[type="range"]::-webkit-slider-thumb,
+  .wc-set-switchthumb,
+  .wc-set-themecheck,
+  .wc-set-tab,
+  .wc-set-tab::after,
+  .wc-set-tile,
+  .wc-set-tile::after,
+  .wc-set-theme,
+  .wc-set-theme::after,
+  .wc-set-fontpreset,
+  .wc-set-fontpreset::after,
+  .wc-set-primary,
+  .wc-set-primary::after,
+  .wc-set-row,
+  .wc-set-chip,
+  .wc-set-segbtn,
+  .wc-set-fab,
+  .wc-set-close,
+  .wc-set-ghost,
+  .wc-set-copy,
+  .wc-set-fontreset {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================
+   WINCHAT YOU 3.0 — свой цвет и светлая/тёмная схема в настройках
+   ============================================================ */
+
+.wc-set-root.is-you .wc-set-youseed-custom {
+  cursor: pointer;
+}
+
+.wc-set-youseed-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.wc-set-root.is-you .wc-set-youseed-custom:focus-within {
+  outline: 2px solid var(--you-primary);
+  outline-offset: 2px;
+}
+
+.wc-set-root.is-you .wc-set-youappearance {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  border-radius: 18px;
+}
+
+.wc-set-root.is-you .wc-set-youappearance .wc-set-segbtn {
+  min-height: 38px;
+  padding: 6px 4px;
+  gap: 4px;
+  border-radius: 14px;
+  font-size: 11px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .wc-set-root.is-you .wc-set-youappearance .wc-set-segbtn {
+    font-size: 10.5px;
+  }
+  .wc-set-root.is-you .wc-set-youappearance .wc-set-segbtn svg {
+    display: none;
+  }
+}
+
+/* Тёмная схема You: тональные стеклянные поверхности без «белой дымки» */
+html[data-you-scheme="dark"] .wc-set-root.is-you {
+  --s-line: color-mix(in srgb, var(--you-outline-variant) 72%, transparent);
+  --s-card: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--you-surface-highest) 82%, transparent),
+    color-mix(in srgb, var(--you-surface-high) 58%, transparent)
+  );
+  --s-card-soft: color-mix(in srgb, var(--you-surface-container) 84%, transparent);
+  --s-field: color-mix(in srgb, var(--you-surface-highest) 76%, transparent);
+}
+
+html[data-you-scheme="dark"] .wc-set-root.is-you .wc-set-panel {
+  border-color: color-mix(in srgb, var(--you-outline-variant) 58%, transparent);
+  background:
+    radial-gradient(
+      ellipse 62% 44% at 100% 0%,
+      color-mix(in srgb, var(--you-primary-container) 78%, transparent),
+      transparent 62%
+    ),
+    color-mix(in srgb, var(--you-surface) 93%, transparent);
+}
+
+html[data-you-scheme="dark"] .wc-set-root.is-you .wc-set-youpanel {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--you-primary-container) 88%, var(--you-surface)),
+    color-mix(in srgb, var(--you-secondary-container) 82%, var(--you-surface)) 55%,
+    color-mix(in srgb, var(--you-tertiary-container) 82%, var(--you-surface))
+  );
 }

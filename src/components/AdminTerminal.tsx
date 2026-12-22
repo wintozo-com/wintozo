@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LayoutGrid, Terminal, X } from "lucide-react";
+import { Terminal, X } from "lucide-react";
 import { supabase, type Profile } from "../lib/supabase";
 import { BADGE_LABELS } from "../lib/badges";
 
@@ -39,10 +39,6 @@ export default function AdminTerminal({ me, open, onClose, onProfileUpdated }: P
   const [otaPickerDevices, setOtaPickerDevices] = useState<OtaDeviceRow[]>([]);
   const [otaPickerBusy, setOtaPickerBusy] = useState(false);
   const [guiMode, setGuiMode] = useState(false);
-  const [guiBusy, setGuiBusy] = useState(false);
-  const [guiUrl, setGuiUrl] = useState("");
-  const [guiVersion, setGuiVersion] = useState("");
-  const [guiDesc, setGuiDesc] = useState("");
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -143,28 +139,6 @@ export default function AdminTerminal({ me, open, onClose, onProfileUpdated }: P
       target: res.target,
       description,
     };
-  }
-
-  async function guiApplyOta() {
-    if (guiBusy) return;
-    setGuiBusy(true);
-    const res = await applyOta(guiUrl, guiVersion || null, "*", guiDesc);
-    setGuiBusy(false);
-    setHistory((prev) => [
-      ...prev,
-      { type: res.ok ? "success" : "error", text: res.ok ? `✓ ${res.message}` : `✗ ${res.error}` },
-      { type: "info", text: `URL: ${res.url ?? guiUrl}` },
-      { type: "info", text: `Версия: ${res.version ?? "не указана"} · Цель: *` },
-      ...(res.description ? [{ type: "info" as const, text: `Описание обновления: ${res.description}` }] : []),
-    ]);
-  }
-
-  async function guiDisableOta() {
-    const res = await applyOta("", null, null, null);
-    setHistory((prev) => [
-      ...prev,
-      { type: res.ok ? "success" : "error", text: res.ok ? `✓ ${res.message}` : `✗ ${res.error}` },
-    ]);
   }
 
   async function runCommand(raw: string) {
@@ -490,7 +464,7 @@ export default function AdminTerminal({ me, open, onClose, onProfileUpdated }: P
 
             // Если задана конкретная цель (например, @username) — открываем выбор устройства.
             if (res.ok && url && finalTarget && finalTarget !== "*") {
-              void openOtaPicker(finalTarget, res.url ?? url, res.version);
+              void openOtaPicker(finalTarget, res.url ?? url, res.version ?? null);
             }
             break;
           }
@@ -1004,37 +978,39 @@ export default function AdminTerminal({ me, open, onClose, onProfileUpdated }: P
   /* ---------- Окно выбора устройства для OTA-обновления ---------- */
   if (otaPicker) {
     return (
-      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-        <div className="flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-[#0d1117] text-white shadow-2xl ring-1 ring-white/10">
-          <div className="flex items-center justify-between border-b border-white/10 bg-[#161b22] px-4 py-3">
-            <div className="flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-green-400" />
-              <span className="font-mono text-sm font-bold">Выбор устройства</span>
+      <div className="lg-term-overlay is-top">
+        <div className="lg-term-window is-sm">
+          <div className="lg-term-head">
+            <div className="lg-term-brand">
+              <span className="lg-term-badge">
+                <Terminal className="h-4 w-4" strokeWidth={2.4} />
+              </span>
+              <span className="lg-term-title">Выбор устройства</span>
             </div>
             <button
               onClick={() => setOtaPicker(null)}
-              className="rounded-full p-1.5 text-white/50 transition hover:bg-white/10 hover:text-white"
+              className="lg-term-close"
               aria-label="Закрыть"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto p-4 font-mono text-[13px]">
-            <p className="mb-3 text-white/60">
-              Цель: <span className="text-green-400">{otaPicker.target}</span>
-              {otaPicker.version ? <span className="text-white/40"> · Версия: {otaPicker.version}</span> : null}
+          <div className="lg-term-log">
+            <p className="lg-term-meta">
+              Цель: <span className="lg-term-accent">{otaPicker.target}</span>
+              {otaPicker.version ? <span> · Версия: {otaPicker.version}</span> : null}
             </p>
             {otaPickerDevices.length === 0 ? (
-              <p className="text-white/60">Устройства не найдены для этой цели</p>
+              <p className="lg-term-empty">Устройства не найдены для этой цели</p>
             ) : (
               otaPickerDevices.map((d, i) => (
                 <button
                   key={d.device_id}
                   onClick={() => void selectOtaDevice(d.device_id, otaPicker.url, otaPicker.version)}
                   disabled={otaPickerBusy}
-                  className="mb-2 block w-full rounded-xl bg-white/5 px-3 py-2 text-left transition hover:bg-white/10 disabled:opacity-50"
+                  className="lg-term-device"
                 >
-                  <span className="font-bold text-green-400">{i + 1}.</span>{" "}
+                  <span className="lg-term-num">{i + 1}.</span>{" "}
                   {d.username ? `@${d.username}` : "—"}
                   {" · "}
                   {[d.manufacturer, d.model].filter(Boolean).join(" ") || d.platform || "устройство"}
@@ -1046,10 +1022,10 @@ export default function AdminTerminal({ me, open, onClose, onProfileUpdated }: P
               ))
             )}
           </div>
-          <div className="border-t border-white/10 bg-[#0d1117] px-4 py-3">
+          <div className="lg-term-bar">
             <button
               onClick={() => setOtaPicker(null)}
-              className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs font-bold transition hover:bg-white/20"
+              className="lg-term-cancel"
             >
               Отмена
             </button>
@@ -1059,70 +1035,59 @@ export default function AdminTerminal({ me, open, onClose, onProfileUpdated }: P
     );
   }
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="flex h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-[#0d1117] text-white shadow-2xl ring-1 ring-white/10">
+    <div className="lg-term-overlay">
+      <div className="lg-term-window">
         {/* Заголовок */}
-        <div className="flex items-center justify-between border-b border-white/10 bg-[#161b22] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-green-400" />
-            <span className="font-mono text-sm font-bold">Admin Terminal</span>
-            <span className="rounded-full bg-green-500/20 px-2 py-0.5 font-mono text-[10px] text-green-400">
-              @{me.username}
+        <div className="lg-term-head">
+          <div className="lg-term-brand">
+            <span className="lg-term-badge">
+              <Terminal className="h-4 w-4" strokeWidth={2.4} />
             </span>
+            <span className="lg-term-title">Admin Terminal</span>
+            <span className="lg-term-userchip">@{me.username}</span>
           </div>
           <button
             onClick={onClose}
-            className="rounded-full p-1.5 text-white/50 transition hover:bg-white/10 hover:text-white"
+            className="lg-term-close"
+            aria-label="Закрыть терминал"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Лента */}
-        <div className="flex-1 overflow-y-auto p-4 font-mono text-[13px] leading-relaxed">
+        <div className="lg-term-log">
           {history.map((entry, i) => (
-            <div key={i} className="mb-1">
-              {entry.type === "input" && (
-                <span className="text-white/90">
-                  <span className="text-green-400">$ </span>
-                  {entry.text}
-                </span>
-              )}
-              {entry.type === "success" && <span className="text-green-400">{entry.text}</span>}
-              {entry.type === "error" && <span className="text-red-400">{entry.text}</span>}
-              {entry.type === "info" && <span className="text-blue-300">{entry.text}</span>}
+            <div key={i} className={`lg-term-line is-${entry.type}`}>
+              {entry.type === "input" && <span className="lg-term-dollar">$ </span>}
+              {entry.text}
             </div>
           ))}
           <div ref={endRef} />
         </div>
 
         {/* Ввод */}
-        <div className="border-t border-white/10 bg-[#0d1117] px-4 py-3">
+        <div className="lg-term-bar">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               runCommand(input);
             }}
-            className="flex items-center gap-2"
+            className="lg-term-form"
           >
-            <span className="font-mono text-sm text-green-400">$</span>
+            <span className="lg-term-prompt">$</span>
             <input
               id="admin-term-input"
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Введите команду..."
-              className="flex-1 bg-transparent font-mono text-sm text-white outline-none placeholder:text-white/30"
+              className="lg-term-field"
               autoComplete="off"
               spellCheck={false}
             />
-            <button
-              type="submit"
-              className="rounded-lg bg-white/10 px-3 py-1.5 font-mono text-xs font-bold transition hover:bg-white/20"
-            >
+            <button type="submit" className="lg-term-send">
               Enter
             </button>
           </form>

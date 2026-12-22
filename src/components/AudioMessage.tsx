@@ -107,7 +107,8 @@ export default function AudioMessage({ src, duration, seed, own }: Props) {
                       : "bg-white/30"
                     : played
                       ? "bg-ink"
-                      : "bg-ink/20"
+                      : "bg-ink/20",
+                  played && "is-played",
                 )}
               />
             );

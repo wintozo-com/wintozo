@@ -1,0 +1,348 @@
+/* ============================================================
+   WinChat You 3.0 "Expressive" —bold, immediate restyle.
+   Драйвовые цвета, сильные blur-эффекты, Seed-бакграунды.
+   ============================================================ */
+
+/* ---- Core You tokens (set by materialYou.ts engine) ---- */
+:root.theme-you {
+  --you-primary: #ff6b35;      /** vivid orange */
+  --you-primary-container: #ffe8e0;
+  --you-secondary: #38bdf8;    /** bright cyan */
+  --you-secondary-container: #e0f7ff;
+  --you-tertiary: #6c5ce7;     /** vivid purple */
+  --you-on-primary: #ffffff;
+  --you-on-primary-container: #1a1a1a;
+  --you-on-surface: #101214;
+  --you-on-surface-variant: #4a4a4a;
+  --you-surface: #fafafa;
+  --you-surface-low: #f5f5f5;
+  --you-surface-high: #e8e8e8;
+  --you-outline: #7a7a7a;
+  --you-outline-variant: #a0a0a0;
+  --you-secondary-container: #d1e8ff;
+  --you-error: #ff4d4d;
+}
+
+/* ---- Selection & focus ---- */
+.theme-you ::selection {
+  background: color-mix(in srgb, var(--you-primary) 30%, transparent);
+}
+.theme-you :is(button, a, [role="button"], input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--you-primary) 70%, transparent);
+  outline-offset: 3px;
+}
+
+/* ---- Scrollbar ---- */
+.theme-you ::-webkit-scrollbar { width: 9px; height: 9px; }
+.theme-you ::-webkit-scrollbar-track { background: transparent; }
+.theme-you ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--you-outline) 50%, transparent);
+  border-radius: 999px;
+}
+.theme-you ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--you-outline) 75%, transparent);
+}
+
+/* ---- Backdrop: intense aurora + dot grid ---- */
+.theme-you .you-backdrop {
+  animation: you-backdrop-in 0.7s cubic-bezier(0.16, 1.2, 0.36, 1) both;
+  position: relative;
+}
+.theme-you .you-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: -8%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 50% 40% at 25% 20%, var(--you-primary) 0%, transparent 50%),
+    radial-gradient(ellipse 50% 40% at 75% 20%, var(--you-secondary) 0%, transparent 50%),
+    radial-gradient(ellipse 50% 40% at 50% 80%, var(--you-tertiary) 0%, transparent 50%);
+  filter: blur(80px);
+  animation: you-aurora 20s ease-in-out infinite alternate;
+  opacity: 0.7;
+}
+.theme-you .you-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-conic-gradient(from 0deg, var(--you-on-surface-variant) 0deg 3deg, transparent 0deg 6deg);
+  background-size: 3px 3px;
+  opacity: 0.4;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 100%);
+}
+
+/* ---- You blob + animated shapes ---- */
+.theme-you .you-blob {
+  filter: blur(64px);
+  opacity: 0.5;
+  position: absolute;
+  pointer-events: none;
+  animation: you-blob-drift 18s ease-in-out infinite;
+}
+@keyframes you-blob-drift {
+  0%,100% { transform: translate(0,0) scale(1); }
+  33% { transform: translate(30px,-20px) scale(1.05); }
+  66% { transform: translate(-20px,30px) scale(0.95); }
+}
+
+/* ---- Seed-based background classes (applied by JS) ---- */
+.theme-you .you-amber {
+  position: absolute; right: -16vmax; bottom: -16vmax; width: 60vmax; height: 60vmax;
+  opacity: 0.45; pointer-events: none;
+}
+.theme-you .you-amber span {
+  position: absolute; inset: 0; border-radius: 24%;
+  border: 2vmax solid color-mix(in srgb, var(--you-secondary) 20%, transparent);
+  animation: you-spin-slow 90s linear infinite;
+}
+.theme-you .you-amber span:nth-child(1) { border-color: color-mix(in srgb, var(--you-primary) 18%, transparent); }
+.theme-you .you-amber span:nth-child(2) { border-style: dashed; border-color: color-mix(in srgb, var(--you-tertiary) 18%, transparent); }
+.theme-you .you-amber span:nth-child(3) { inset: -8vmax; border-color: color-mix(in srgb, var(--you-primary) 12%, transparent); }
+.theme-you .you-amber i {
+  position: absolute; left: 50%; top: 50%; width: 7vmax; height: 7vmax; margin: -3.5vmax;
+  border-radius: 9999px; background: var(--you-tertiary);
+  box-shadow: 0 0 32px color-mix(in srgb, var(--you-tertiary) 70%, transparent);
+}
+
+/* Sakura petals */
+.theme-you .you-petals-sakura { top: -16vmax; }
+.theme-you .you-petals-sakura span {
+  background: color-mix(in srgb, var(--you-primary) 55%, var(--you-surface));
+  width: 8px; height: 8px; border-radius: 50%; position: absolute;
+  animation: you-petal-fall 12s ease-in-out infinite;
+}
+@keyframes you-petal-fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(360deg); opacity: 0; }
+}
+
+/* Cosmos planet */
+.theme-you .you-planet {
+  position: absolute; right: 8vmax; top: 10vmax; width: 30vmax; height: 30vmax;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 40%, var(--you-primary) 0%, var(--you-tertiary) 50%, transparent 70%);
+  filter: blur(3px); opacity: 0.9; pointer-events: none;
+}
+
+/* Graphite grid */
+.theme-you .you-gridlines {
+  position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, var(--you-outline) 0% 3px, transparent 3px 30vmax);
+}
+
+/* Rings */
+.theme-you .you-rings { position: absolute; inset: 0; pointer-events: none; }
+.theme-you .you-rings span {
+  position: absolute; border-radius: 9999px;
+  border: 1.6vmax dashed color-mix(in srgb, var(--you-primary) 20%, transparent);
+  animation: you-spin-slow 55s linear infinite;
+}
+.theme-you .you-rings span:nth-child(1) { inset: 0; border-color: color-mix(in srgb, var(--you-primary) 25%, transparent); }
+.theme-you .you-rings span:nth-child(2) { inset: 10vmax; border-color: color-mix(in srgb, var(--you-tertiary) 20%, transparent); animation-duration: 40s; }
+.theme-you .you-rings span:nth-child(3) { inset: 20vmax; border-color: color-mix(in srgb, var(--you-secondary) 18%, transparent); animation-duration: 30s; }
+
+/* Prism */
+.theme-you .you-prism { position: absolute; left: -12vmax; top: -12vmax; width: 48vmax; height: 48vmax; opacity: 0.4; pointer-events: none; }
+.theme-you .you-prism span {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, var(--you-primary) 0%, var(--you-secondary) 25%, var(--you-tertiary) 50%, var(--you-primary) 75%, var(--you-primary) 100%);
+  animation: you-spin-slow 65s linear infinite;
+}
+
+/* ---- Shell / Sidebar / Appbar / Botombar ---- */
+.theme-you .you-shell {
+  background:
+    radial-gradient(ellipse 60% 50% at 100% -8%, color-mix(in srgb, var(--you-primary) 18%, transparent), transparent 50%),
+    radial-gradient(ellipse 55% 50% at 0% 110%, color-mix(in srgb, var(--you-tertiary) 16%, transparent), transparent 50%),
+    var(--you-surface);
+  border-radius: 20px;
+}
+.theme-you .you-sidebar {
+  background: color-mix(in srgb, var(--you-surface-low) 80%, transparent);
+  border-radius: 20px 0 0 20px;
+}
+.theme-you .you-chat {
+  background:
+    radial-gradient(ellipse 80% 50% at 90% -15%, color-mix(in srgb, var(--you-primary) 6%, transparent), transparent 50%),
+    radial-gradient(ellipse 70% 50% at 0% 100%, color-mix(in srgb, var(--you-tertiary) 8%, transparent), transparent 50%),
+    var(--you-surface);
+  border-radius: 0 20px 20px 0;
+  overflow: hidden;
+}
+
+/* Appbar — floating pill, strong shadow */
+.theme-you .you-appbar {
+  margin: 10px 14px 6px;
+  border-radius: 30px;
+  border: 1px solid color-mix(in srgb, var(--you-outline-variant) 60%, transparent);
+  background:
+    color-mix(in srgb, var(--you-surface-low) 82%, transparent),
+    radial-gradient(ellipse 40% 30% at 80% -10%, var(--you-primary) 0%, transparent 50%);
+  backdrop-filter: blur(32px) saturate(1.6);
+  -webkit-backdrop-filter: blur(32px) saturate(1.6);
+  box-shadow:
+    0 20px 50px -28px color-mix(in srgb, var(--you-primary) 60%, transparent),
+    inset 0 1px 0 rgba(255,255,255,0.3);
+}
+
+/* Botombar */
+.theme-you .you-bottombar {
+  margin: 6px 14px 10px;
+  border-radius: 30px;
+  border: 1px solid color-mix(in srgb, var(--you-outline-variant) 60%, transparent);
+  background:
+    color-mix(in srgb, var(--you-surface-low) 82%, transparent),
+    radial-gradient(ellipse 40% 30% at 0% -10%, var(--you-secondary) 0%, transparent 50%);
+  backdrop-filter: blur(32px) saturate(1.6);
+  -webkit-backdrop-filter: blur(32px) saturate(1.6);
+  box-shadow:
+    0 20px 50px -28px color-mix(in srgb, var(--you-primary) 60%, transparent),
+    inset 0 1px 0 rgba(255,255,255,0.3);
+}
+
+/* Logo */
+.theme-you .you-logo {
+  box-shadow:
+    0 20px 40px -14px color-mix(in srgb, var(--you-primary) 70%, transparent),
+    inset 0 1px 0 rgba(255,255,255,0.4);
+}
+
+/* ---- Row selection ---- */
+.theme-you .you-row-selected {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--you-primary) 18%, transparent), color-mix(in srgb, var(--you-primary-container) 80%, transparent));
+  color: var(--you-on-primary-container);
+  border-radius: var(--you-r, 16px);
+  box-shadow:
+    0 12px 32px -20px color-mix(in srgb, var(--you-primary) 70%, transparent),
+    inset 0 1px 0 rgba(255,255,255,0.4);
+}
+.theme-you .you-row-selected::before {
+  content: ""; position: absolute; left: 0; top: 50%; width: 5px; height: 65%; translate: 0 -50%;
+  border-radius: 9999px; background: linear-gradient(180deg, var(--you-primary), var(--you-secondary));
+}
+
+/* ---- Messages ---- */
+.theme-you .you-msg-own {
+  background: linear-gradient(135deg, var(--you-primary) 0%, color-mix(in srgb, var(--you-primary) 50%, var(--you-secondary)) 55%, color-mix(in srgb, var(--you-primary) 80%, var(--you-secondary)) 100%);
+  color: var(--you-on-primary);
+  box-shadow:
+    0 16px 36px -18px color-mix(in srgb, var(--you-primary) 90%, transparent),
+    inset 0 1px 0 rgba(255,255,255,0.2);
+  border-radius: 20px;
+}
+.theme-you .you-msg-own .you-bubble-label {
+  background: color-mix(in srgb, var(--you-on-primary) 90%, transparent);
+  color: var(--you-on-primary);
+}
+.theme-you .you-msg-other {
+  background: var(--you-surface-high);
+  color: var(--you-on-surface);
+  border: 1px solid color-mix(in srgb, var(--you-outline-variant) 45%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.4),
+    0 8px 22px -12px color-mix(in srgb, var(--you-on-surface) 30%, transparent);
+  border-radius: 20px;
+}
+.theme-you .you-msg-other .you-bubble-label {
+  background: color-mix(in srgb, var(--you-on-surface) 90%, transparent);
+  color: var(--you-on-surface);
+}
+
+/* ---- Chips ---- */
+.theme-you .you-date-chip {
+  background: var(--you-secondary-container);
+  color: var(--you-on-secondary-container);
+  border-radius: var(--you-r, 16px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);
+}
+
+/* ---- Composer ---- */
+.theme-you .you-composer {
+  box-shadow: 0 18px 44px -22px color-mix(in srgb, var(--you-primary) 50%, transparent);
+}
+.theme-you .you-composer:focus-within {
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--you-primary) 20%, transparent),
+    0 22px 48px -18px color-mix(in srgb, var(--you-primary) 75%, transparent);
+}
+
+/* ---- Dock (mobile) ---- */
+.theme-you .you-dock {
+  display: none;
+  position: fixed;
+  left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 70; padding: 8px;
+  border-radius: 32px;
+  background: color-mix(in srgb, var(--you-surface-low) 90%, transparent);
+  backdrop-filter: blur(36px) saturate(1.7);
+  -webkit-backdrop-filter: blur(36px) saturate(1.7);
+  border: 1px solid color-mix(in srgb, var(--you-outline-variant) 60%, transparent);
+  box-shadow: 0 24px 52px -22px color-mix(in srgb, var(--you-primary) 50%, transparent);
+}
+.theme-you .you-dock-inner { position: relative; display: grid; gap: 4px; }
+.theme-you .you-dock-slider {
+  position: absolute; top: 8px; left: 8px;
+  height: calc(100% - 16px); border-radius: 28px;
+  background: color-mix(in srgb, var(--you-secondary-container) 90%, transparent);
+  transition: transform 0.5s var(--you-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+.theme-you .you-dock-item {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 0; border: 0; border-radius: 28px;
+  background: transparent;
+  color: var(--you-on-surface-variant);
+  cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.3s var(--you-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), color 0.2s ease;
+}
+.theme-you .you-dock-item.is-active { color: var(--you-on-secondary-container); }
+.theme-you .you-dock-iconwrap { width: 48px; height: 36px; display: grid; place-items: center; }
+.theme-you .you-dock-icon { width: 28px; height: 28px; transition: transform 0.45s var(--you-spring-pop, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+.theme-you .you-dock-item.is-active .you-dock-iconwrap { animation: you-dock-bump 0.4s var(--you-spring-pop, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+.theme-you .you-dock-item.is-active .you-dock-icon { transform: scale(1.12) translateY(-2px); }
+.theme-you .you-dock-label { font-size: 12px; font-weight: 700; }
+.theme-you .you-dock-item:active { transform: scale(0.92); }
+
+@keyframes you-dock-bump {
+  0% { transform: translateY(3px) scale(0.88); }
+  50% { transform: translateY(-3px) scale(1.1); }
+  100% { transform: none; }
+}
+
+/* Mobile dock display */
+@media (max-width: 767px) {
+  .theme-you .you-dock { display: block; }
+  .theme-you .you-mobile-sidebar { padding-bottom: calc(240px + env(safe-area-inset-bottom)); }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .theme-you .you-backdrop::before,
+  .theme-you .you-prism span,
+  .theme-you .you-rings span,
+  .theme-you .you-amber span,
+  .theme-you .you-skel-bubble,
+  .theme-you .you-skel-avatar,
+  .theme-you .you-skel-bar,
+  .theme-you .you-skel-row,
+  .theme-you .you-aurora { animation: none !important; }
+}
+
+/* ---- Keyframes ---- */
+@keyframes you-backdrop-in {
+  from { opacity: 0; transform: scale(1.02); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes you-aurora {
+  from { transform: translate3d(0,0,0) rotate(0deg); }
+  to { transform: translate3d(2%,2%,0) rotate(8deg) scale(1.05); }
+}
+@keyframes you-spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes you-focus-ring {
+  0% { outline-offset: 2px; outline: 2px solid var(--you-primary); }
+  100% { outline-offset: 4px; outline: 2px solid var(--you-secondary); }
+}

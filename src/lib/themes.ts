@@ -39,13 +39,13 @@ export const THEMES = [
     id: "ocean",
     name: "Океан",
     description: "Глубокий тёмный, бирюзовый акцент — спокойствие моря",
-    accent: "#06b6d4",
+    accent: "#0891b2",
     accentSoft: "#ecfeff",
-    chatBg: "#f0fdfa",
+    chatBg: "#eefbfd",
     headerBg: "rgba(255,255,255,0.9)",
-    border: "rgba(0,0,0,0.06)",
-    gradientFrom: "#06b6d4",
-    gradientTo: "#0ea5e9",
+    border: "rgba(8,145,178,0.1)",
+    gradientFrom: "#0891b2",
+    gradientTo: "#22d3ee",
     ownerMsg: "#0c4a6e",
     ownerMsgText: "#ecfeff",
     otherMsg: "#ffffff",
@@ -157,14 +157,14 @@ export const WINPRO_THEMES = [
     id: YOU_THEME_ID,
     name: "Material You",
     description: "Выразительная палитра WinChat You: насыщенные тона, блобы и крупные формы",
-    accent: "#7c4dff",
-    accentSoft: "#e4d7ff",
+    accent: "#6e56ff",
+    accentSoft: "#e3dcff",
     chatBg: "#efe5ff",
     headerBg: "rgba(239,229,255,0.82)",
-    border: "rgba(124,77,255,0.14)",
-    gradientFrom: "#7c4dff",
-    gradientTo: "#ff7a6b",
-    ownerMsg: "#7c4dff",
+    border: "rgba(110,86,255,0.16)",
+    gradientFrom: "#6e56ff",
+    gradientTo: "#ff6fa5",
+    ownerMsg: "#6e56ff",
     ownerMsgText: "#ffffff",
     otherMsg: "#f7f0ff",
     otherMsgText: "#1d1233",
@@ -305,6 +305,8 @@ export function applyTheme(theme: Theme | WinProTheme): void {
     document.documentElement.classList.remove("theme-you");
     delete document.documentElement.dataset.youSeed;
     delete document.documentElement.dataset.youScheme;
+    delete document.documentElement.dataset.youAppearance;
+    delete document.documentElement.dataset.youShape;
     document.documentElement.style.colorScheme = "";
     r.removeProperty("--color-ink");
     r.removeProperty("--color-ink-soft");

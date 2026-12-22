@@ -12,12 +12,15 @@ import {
   Loader2,
   Lock,
   LogOut,
+  Monitor,
+  Moon,
   Palette,
   RefreshCw,
   Rocket,
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Sun,
   Type,
   User,
   X,
@@ -33,14 +36,23 @@ import { cn } from "../utils/cn";
 import { ALL_THEMES, applyTheme, getThemeById, GLASS_THEME_ID, NEWYEAR_THEME_ID, saveThemeId, THEMES, WINPRO_THEMES, YOU_THEME_ID } from "../lib/themes";
 import { Snowflake } from "./NewYearSnow";
 import {
+  CUSTOM_SEED_ID,
+  YOU_APPEARANCES,
   YOU_SEEDS,
   YOU_SHAPES,
   applyYouPalette,
   applyYouShape,
+  buildSeedFromColor,
+  getCustomColor,
+  getYouAppearance,
   getYouSeedId,
   getYouShape,
+  resolveYouSeed,
+  saveCustomColor,
+  saveYouAppearance,
   saveYouSeedId,
   saveYouShape,
+  type YouAppearance,
   type YouShape,
 } from "../lib/materialYou";
 import { navigate } from "../lib/router";
@@ -249,6 +261,21 @@ export default function SettingsModal({
   /* --- WinChat You --- */
   const [youSeed, setYouSeed] = useState<string>(() => getYouSeedId());
   const [youShape, setYouShape] = useState<YouShape>(() => getYouShape());
+  const [youAppearance, setYouAppearance] = useState<YouAppearance>(() => getYouAppearance());
+  const [customColor, setCustomColor] = useState<string>(() => getCustomColor());
+  const customSeed = buildSeedFromColor(customColor);
+  const customPreview = resolveYouSeed(customSeed, youAppearance);
+
+  const activateYouSeed = (id: string) => {
+    saveYouSeedId(id);
+    setYouSeed(id);
+    applyYouPalette(id);
+    if (currentId !== YOU_THEME_ID) {
+      saveThemeId(YOU_THEME_ID);
+      applyTheme(getThemeById(YOU_THEME_ID) ?? THEMES[0]);
+      setCurrentId(YOU_THEME_ID);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -938,46 +965,38 @@ export default function SettingsModal({
                       <div className="wc-set-youseeds">
                         {YOU_SEEDS.map((s, idx) => {
                           const on = youSeed === s.id;
+                          const p = resolveYouSeed(s, youAppearance);
                           const layouts = [
                             <>
-                              <span className="absolute -top-3 -right-2 h-14 w-14 rounded-full opacity-90" style={{ background: s.primary }} />
-                              <span className="absolute bottom-8 left-2 h-5 w-10 rounded-full" style={{ background: s.secondary }} />
-                              <span className="absolute right-2 bottom-8 h-5 w-5 rounded-full" style={{ background: s.tertiary }} />
+                              <span className="absolute -top-3 -right-2 h-14 w-14 rounded-full opacity-90" style={{ background: p.primary }} />
+                              <span className="absolute bottom-8 left-2 h-5 w-10 rounded-full" style={{ background: p.secondary }} />
+                              <span className="absolute right-2 bottom-8 h-5 w-5 rounded-full" style={{ background: p.tertiary }} />
                             </>,
                             <>
-                              <span className="absolute inset-x-2 top-2 h-5 rounded-full" style={{ background: s.primary }} />
-                              <span className="absolute bottom-8 left-2 h-6 w-6 rounded-[10px]" style={{ background: s.secondary }} />
-                              <span className="absolute right-2 bottom-8 h-6 w-10 rounded-full" style={{ background: s.tertiary }} />
+                              <span className="absolute inset-x-2 top-2 h-5 rounded-full" style={{ background: p.primary }} />
+                              <span className="absolute bottom-8 left-2 h-6 w-6 rounded-[10px]" style={{ background: p.secondary }} />
+                              <span className="absolute right-2 bottom-8 h-6 w-10 rounded-full" style={{ background: p.tertiary }} />
                             </>,
                             <>
-                              <span className="absolute top-2 left-2 h-4 w-12 rounded-full" style={{ background: s.primary }} />
-                              <span className="absolute top-7 left-2 h-4 w-8 rounded-full" style={{ background: s.secondary }} />
-                              <span className="absolute right-2 bottom-8 h-8 w-8 rounded-full" style={{ background: s.tertiary, opacity: 0.9 }} />
+                              <span className="absolute top-2 left-2 h-4 w-12 rounded-full" style={{ background: p.primary }} />
+                              <span className="absolute top-7 left-2 h-4 w-8 rounded-full" style={{ background: p.secondary }} />
+                              <span className="absolute right-2 bottom-8 h-8 w-8 rounded-full" style={{ background: p.tertiary, opacity: 0.9 }} />
                             </>,
                             <>
-                              <span className="absolute top-4 -left-2 h-10 w-16 -rotate-12 rounded-full" style={{ background: s.primary }} />
-                              <span className="absolute right-3 bottom-8 h-5 w-5 rounded-full" style={{ background: s.secondary }} />
-                              <span className="absolute top-2 right-2 h-4 w-8 rounded-full" style={{ background: s.tertiary }} />
+                              <span className="absolute top-4 -left-2 h-10 w-16 -rotate-12 rounded-full" style={{ background: p.primary }} />
+                              <span className="absolute right-3 bottom-8 h-5 w-5 rounded-full" style={{ background: p.secondary }} />
+                              <span className="absolute top-2 right-2 h-4 w-8 rounded-full" style={{ background: p.tertiary }} />
                             </>,
                           ];
                           return (
                             <button
                               key={s.id}
                               type="button"
-                              onClick={() => {
-                                saveYouSeedId(s.id);
-                                setYouSeed(s.id);
-                                applyYouPalette(s.id);
-                                if (currentId !== YOU_THEME_ID) {
-                                  saveThemeId(YOU_THEME_ID);
-                                  applyTheme(getThemeById(YOU_THEME_ID) ?? THEMES[0]);
-                                  setCurrentId(YOU_THEME_ID);
-                                }
-                              }}
+                              onClick={() => activateYouSeed(s.id)}
                               aria-label={s.name}
                               className={cn("wc-set-youseed", on && "is-on")}
                               style={{
-                                background: `linear-gradient(160deg, ${s.surfaceLow} 0%, ${s.surface} 55%, ${s.surfaceHigh} 100%)`,
+                                background: `linear-gradient(160deg, ${p.surfaceLow} 0%, ${p.surface} 55%, ${p.surfaceHigh} 100%)`,
                                 borderRadius: "var(--you-r)",
                                 boxShadow: on
                                   ? "0 12px 26px -14px color-mix(in srgb, var(--you-primary) 70%, transparent)"
@@ -986,28 +1005,91 @@ export default function SettingsModal({
                             >
                               <span className="pointer-events-none absolute inset-0">{layouts[idx % layouts.length]}</span>
                               <span className="pointer-events-none absolute right-2 bottom-7 left-2 flex flex-col gap-1">
-                                <span className="ml-auto h-2 w-10 rounded-full" style={{ background: s.primary }} />
+                                <span className="ml-auto h-2 w-10 rounded-full" style={{ background: p.primary }} />
                                 <span
                                   className="h-2 w-8 rounded-full"
                                   style={{
-                                    background: s.surfaceHighest,
-                                    boxShadow: `inset 0 0 0 1px ${s.outlineVariant}`,
+                                    background: p.surfaceHighest,
+                                    boxShadow: `inset 0 0 0 1px ${p.outlineVariant}`,
                                   }}
                                 />
                               </span>
                               <span className="relative">
-                                <span className="block text-[12px] font-extrabold" style={{ color: s.onSurface }}>
+                                <span className="block text-[12px] font-extrabold" style={{ color: p.onSurface }}>
                                   {s.name}
                                 </span>
                                 {on && (
                                   <span
                                     className="mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold"
-                                    style={{ background: s.primaryContainer, color: s.onPrimaryContainer }}
+                                    style={{ background: p.primaryContainer, color: p.onPrimaryContainer }}
                                   >
                                     выбрано
                                   </span>
                                 )}
                               </span>
+                            </button>
+                          );
+                        })}
+
+                        {/* Свой цвет: полный M3-движок из одного оттенка */}
+                        <label
+                          className={cn(
+                            "wc-set-youseed wc-set-youseed-custom",
+                            youSeed === CUSTOM_SEED_ID && "is-on"
+                          )}
+                          style={{
+                            background: `linear-gradient(160deg, ${customPreview.surfaceLow} 0%, ${customPreview.surface} 55%, ${customPreview.surfaceHigh} 100%)`,
+                            borderRadius: "var(--you-r)",
+                          }}
+                        >
+                          <input
+                            type="color"
+                            value={customColor}
+                            onChange={(e) => {
+                              const hex = e.target.value;
+                              setCustomColor(hex);
+                              saveCustomColor(hex);
+                              activateYouSeed(CUSTOM_SEED_ID);
+                            }}
+                            className="wc-set-youseed-picker"
+                            aria-label="Свой цвет"
+                          />
+                          <span className="pointer-events-none absolute -top-4 -right-3 h-16 w-16 rounded-full opacity-90" style={{ background: customPreview.primary }} />
+                          <span className="pointer-events-none absolute top-4 -left-3 h-9 w-14 -rotate-12 rounded-full" style={{ background: customPreview.secondary }} />
+                          <span className="pointer-events-none absolute right-3 bottom-9 h-5 w-5 rounded-full" style={{ background: customPreview.tertiary }} />
+                          <span className="relative flex flex-col gap-0.5">
+                            <span className="flex items-center gap-1 text-[12px] font-extrabold" style={{ color: customPreview.onSurface }}>
+                              <Palette className="h-3.5 w-3.5" style={{ color: customPreview.primary }} />
+                              Свой цвет
+                            </span>
+                            <span className="font-mono text-[9px] font-bold uppercase" style={{ color: customPreview.onSurfaceVariant }}>
+                              {customColor} · нажмите
+                            </span>
+                          </span>
+                        </label>
+                      </div>
+
+                      <p className="mt-4 mb-2 text-[11px] font-bold text-[var(--you-on-surface-variant)]">Оформление</p>
+                      <div className="wc-set-seg wc-set-youappearance" role="group" aria-label="Светлая или тёмная схема">
+                        {YOU_APPEARANCES.map((a) => {
+                          const on = youAppearance === a.id;
+                          const Icon =
+                            a.id === "light" ? Sun : a.id === "dark" ? Moon : a.id === "system" ? Monitor : Palette;
+                          return (
+                            <button
+                              key={a.id}
+                              type="button"
+                              title={a.hint}
+                              aria-pressed={on}
+                              onClick={() => {
+                                saveYouAppearance(a.id);
+                                setYouAppearance(a.id);
+                                applyYouPalette(youSeed);
+                              }}
+                              className={cn("wc-set-segbtn", on && "is-active")}
+                            >
+                              <Icon className="h-3.5 w-3.5" />
+                              {a.name}
                             </button>
                           );
                         })}

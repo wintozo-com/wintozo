@@ -60,7 +60,7 @@ export default function YouBackdrop() {
   }));
 
   return (
-    <div className="you-backdrop" data-seed={seed} aria-hidden>
+    <div key={seed} className="you-backdrop" data-seed={seed} aria-hidden>
       <span className="you-blob you-blob-a" />
       <span className="you-blob you-blob-b" />
       <span className="you-blob you-blob-c" />
@@ -237,6 +237,117 @@ export default function YouBackdrop() {
       {seed === "beige" && (
         <div className="you-arcs">
           <span />
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
+      )}
+
+      {seed === "laguna" && (
+        <>
+          <div className="you-waves you-waves-laguna">
+            <svg viewBox="0 0 1200 320" preserveAspectRatio="none">
+              <path
+                className="you-wave you-wave-a"
+                d="M0 220 C 160 160, 320 280, 470 220 S 760 165, 910 235 S 1100 260, 1200 215 L1200 320 L0 320 Z"
+              />
+              <path
+                className="you-wave you-wave-b"
+                d="M0 260 C 150 210, 290 310, 440 260 S 730 205, 890 270 S 1090 300, 1200 255 L1200 320 L0 320 Z"
+              />
+              <path
+                className="you-wave you-wave-c"
+                d="M0 292 C 175 258, 330 322, 490 292 S 780 252, 940 300 S 1115 318, 1200 292 L1200 320 L0 320 Z"
+              />
+            </svg>
+          </div>
+          <div className="you-bubbles">
+            {bubbles.map((b, i) => (
+              <span
+                key={i}
+                style={{
+                  left: `${b.left}%`,
+                  width: `${b.size}vmax`,
+                  height: `${b.size}vmax`,
+                  animationDelay: `${b.delay}s`,
+                  animationDuration: `${b.duration}s`,
+                }}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      {seed === "amber" && (
+        <div className="you-amber">
+          <span />
+          <span />
+          <span />
+          <span />
+          <i />
+        </div>
+      )}
+
+      {seed === "sakura" && (
+        <div className="you-petals you-petals-sakura">
+          {cherryPetals.map((p, i) => (
+            <span
+              key={i}
+              style={{
+                left: `${p.left}%`,
+                width: `${p.size * 1.1}vmax`,
+                height: `${p.size * 1.6}vmax`,
+                animationDelay: `${p.delay}s`,
+                animationDuration: `${p.duration}s`,
+                rotate: `${p.rotate}deg`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {seed === "cosmos" && (
+        <>
+          <div className="you-stars">
+            {stars.map((s, i) => (
+              <span
+                key={i}
+                style={{
+                  left: `${s.left}%`,
+                  top: `${s.top}%`,
+                  width: `${s.size}vmax`,
+                  height: `${s.size}vmax`,
+                  animationDelay: `${s.delay}s`,
+                  animationDuration: `${s.duration}s`,
+                }}
+              />
+            ))}
+          </div>
+          <div className="you-orbits you-orbits-cosmos">
+            <span />
+            <span />
+            <span />
+            <span />
+            <i />
+          </div>
+          <div className="you-planet" />
+        </>
+      )}
+
+      {seed === "graphite" && (
+        <>
+          <div className="you-gridlines" />
+          <div className="you-rings">
+            <span />
+            <span />
+            <span />
+          </div>
+        </>
+      )}
+
+      {seed === "custom" && (
+        <div className="you-prism">
           <span />
           <span />
           <span />

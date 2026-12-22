@@ -1,0 +1,4070 @@
+
+==========================================================================================
+WINCHAT — ПОЛНОЕ МАСШТАБНОЕ ОПИСАНИЕ ПРОЕКТА
+==========================================================================================
+
+Файл: D:\n\wintozo\winchat.txt
+Дата генерации: 2026-12-22
+Версия приложения (package.json): 10.0.0
+Название пакета: react-vite-tailwind
+Назначение документа: полный обзор проекта WinChat — серверы, конфиги, SQL (таблицы/функции/триггеры/политики/индексы/buckets), фронтенд-модули, темы, компоненты, маршруты, Android/Capacitor/Electron/CI.
+Ограничение из задачи: .github/workflows/apk-android-school.yml и GitHub secrets не изменялись.
+
+==========================================================================================
+1. ОБЗОР ПРОДУКТА
+==========================================================================================
+
+WinChat — мессенджер (веб + Windows Electron + Android Capacitor) на React/TypeScript/Vite/Supabase.
+Ключевые возможности (по README и коду):
+- Личные чаты, группы и каналы, поиск.
+- Текстовые сообщения, ответы/пересылка/редактирование/удаление, реакции/статусы, медиа (фото/аудио/видео/видеокружки), стикеры.
+- Звонки и видеозвонки (сигналинг через отдельный calls-сервер Supabase).
+- Профили, аватары, статусы/WinPro/верификация, настройки.
+- Темы оформления: WinChat Glass (Liquid Glass), WinChat You (Material You), Новогодняя (оверлей поверх Glass), Ocean, Sunset, WinPro-темы.
+- OTA-обновления, приветственные OOBE-экраны (установка/обновление), экран «Это надолго»/offline games.
+- Push-уведомления (web push subscriptions + Android permissions).
+- Админ-панель и админ-терминал (команды/управление).
+- Локальный кэш/оффлайн-хранилище (local chats/accounts/secure store/native storage).
+
+Технологический стек:
+- dependency: @capacitor/android = ^7.4.0
+- dependency: @capacitor/core = ^7.4.0
+- dependency: @supabase/supabase-js = ^2.109.0
+- dependency: clsx = 2.1.1
+- dependency: git = ^0.1.5
+- dependency: lucide-react = ^1.55.0
+- dependency: react = 19.2.6
+- dependency: react-dom = 19.2.6
+- dependency: tailwind-merge = 3.4.0
+- dependency: vercel = ^63.1.2
+- devDependency: @capacitor/cli = ^7.4.0
+- devDependency: @tailwindcss/vite = 4.1.17
+- devDependency: @types/node = 22.19.17
+- devDependency: @types/react = 19.2.7
+- devDependency: @types/react-dom = 19.2.3
+- devDependency: @vitejs/plugin-react = 5.1.1
+- devDependency: electron = ^44.9.0
+- devDependency: electron-builder = ^26.15.3
+- devDependency: esbuild = ^0.28.2
+- devDependency: tailwindcss = 4.1.17
+- devDependency: typescript = 5.9.3
+- devDependency: vite = 7.3.2
+- devDependency: vite-plugin-singlefile = 2.3.0
+
+==========================================================================================
+2. СТРУКТУРА РЕПОЗИТОРИЯ (ВЕРХНИЙ УРОВЕНЬ)
+==========================================================================================
+
+- DIR : .git
+- DIR : .github
+- FILE: .gitignore
+- DIR : .tmp
+- DIR : .vercel
+- FILE: README.md
+- DIR : WinChat_old
+- DIR : android
+- DIR : apk
+- DIR : build
+- FILE: capacitor.config.json
+- DIR : dev
+- DIR : dist
+- DIR : electron
+- FILE: electron-builder.json
+- FILE: index.html
+- DIR : node_modules
+- DIR : old
+- FILE: package-lock.json
+- FILE: package.json
+- DIR : public
+- DIR : school
+- DIR : scripts
+- DIR : sql
+- DIR : src
+- FILE: tsconfig.json
+- FILE: vite.config.ts
+- FILE: vite.preview.tmp.config.ts
+
+==========================================================================================
+3. КОНФИГУРАЦИЯ СБОРКИ / ЗАПУСКА
+==========================================================================================
+
+
+------------------------------------------------------------------------------------------
+3.1 package.json (scripts)
+------------------------------------------------------------------------------------------
+- npm run dev: vite
+- npm run build: vite build
+- npm run preview: vite preview
+- npm run electron:build: electron-builder --win --x64
+- npm run electron:dev: vite --host
+- npm run icons:win: node -e "const{execSync}=require('child_process');execSync('npx --yes sharp-cli convert Icon.png build/icon.ico',{stdio:'inherit'})"
+
+------------------------------------------------------------------------------------------
+3.2 vite.config.ts
+------------------------------------------------------------------------------------------
+  import fs from "fs";
+  import path from "path";
+  import { fileURLToPath } from "url";
+  import tailwindcss from "@tailwindcss/vite";
+  import react from "@vitejs/plugin-react";
+  import { defineConfig } from "vite";
+  
+  const __filename = fileURLToPath(import.meta.url);
+  const __dirname = path.dirname(__filename);
+  
+  // Локальный HTTPS для звонков с телефона: getUserMedia работает только
+  // в безопасном контексте. Сертификат создаётся командой:
+  // npx mkcert create-ca --key certs/ca.key --cert certs/ca.crt
+  // npx mkcert create-cert --ca-key certs/ca.key --ca-cert certs/ca.crt \
+  //   --key certs/dev-key.pem --cert certs/dev-cert.pem \
+  //   --domains 192.168.31.140 localhost 127.0.0.1
+  const certPath = path.resolve(__dirname, "certs/dev-cert.pem");
+  const keyPath = path.resolve(__dirname, "certs/dev-key.pem");
+  const https =
+    fs.existsSync(certPath) && fs.existsSync(keyPath)
+      ? { cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) }
+      : undefined;
+  
+  // https://vite.dev/config/
+  export default defineConfig({
+    // Бандл НЕ сливаем в один файл: на телефонах мобильный инлайн JS+CSS
+    // весит 3.4+ МБ и долго парсится в WebView (показывает белый экран).
+    plugins: [react(), tailwindcss()],
+    server: {
+      host: "0.0.0.0",
+      https,
+      allowedHosts: [".e2b.app", "localhost", "192.168.31.140"],
+    },
+    resolve: {
+      alias: {
+        "@": path.resolve(__dirname, "src"),
+      },
+    },
+  });
+
+------------------------------------------------------------------------------------------
+3.3 tsconfig.json
+------------------------------------------------------------------------------------------
+  {
+    "compilerOptions": {
+      "target": "ES2020",
+      "useDefineForClassFields": true,
+      "lib": ["ES2020", "DOM", "DOM.Iterable"],
+      "module": "ESNext",
+      "skipLibCheck": true,
+      "types": ["node"],
+  
+      /* Bundler mode */
+      "moduleResolution": "bundler",
+      "allowImportingTsExtensions": true,
+      "resolveJsonModule": true,
+      "isolatedModules": true,
+      "noEmit": true,
+      "jsx": "react-jsx",
+  
+      /* Path mapping */
+      "baseUrl": ".",
+      "paths": {
+        "@/*": ["src/*"]
+      },
+  
+      /* Linting */
+      "strict": true,
+      "noUnusedLocals": true,
+      "noUnusedParameters": true,
+      "noFallthroughCasesInSwitch": true
+    },
+    "include": ["src", "vite.config.ts"]
+  }
+
+------------------------------------------------------------------------------------------
+3.4 index.html
+------------------------------------------------------------------------------------------
+  <!doctype html>
+  <html lang="ru">
+    <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+      <link
+        href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
+      <link
+        href="https://fonts.googleapis.com/css2?family=Libre+Franklin:ital,wght@0,100..900;1,100..900&family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap"
+        rel="stylesheet"
+      />
+  
+      <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+      <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+      <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+      <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
+      <title>WinChat</title>
+    </head>
+    <body>
+      <div id="root"></div>
+      <script type="module" src="/src/main.tsx"></script>
+    </body>
+  </html>
+
+------------------------------------------------------------------------------------------
+3.5 src/main.tsx (точка входа)
+------------------------------------------------------------------------------------------
+  import { StrictMode } from "react";
+  import { createRoot } from "react-dom/client";
+  import "./index.css";
+  import "./components/liquid-glass.css";
+  import "./index-you-extra.css";
+  import App from "./App";
+  import { initCustomFont } from "./lib/customFont";
+  
+  /* Возвращаем пользовательский шрифт до первого рендера интерфейса. */
+  void initCustomFont();
+  
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+
+==========================================================================================
+4. СЕРВЕРЫ / ВНЕШНИЕ СЕРВИСЫ / ENDPOINTS
+==========================================================================================
+
+
+------------------------------------------------------------------------------------------
+4.1 Серверы Supabase (основные, src/lib/supabase.ts)
+------------------------------------------------------------------------------------------
+- DATA_SERVER (основной сервер данных/профилей/чатов/сообщений/OTA/RPC): server1
+- SUPABASE_URL (server1): https://iksgubxxxspkjwsazrwq.supabase.co
+- SUPABASE_KEY (server1, publishable): sb_publishable_uEwTj3pmRCCbVg4HaQFeOg_GFmVoaHl
+- SUPABASE_URL_2 (server2, auth/регистрация fallback): https://bjsjvozhkjktowqizidj.supabase.co
+- SUPABASE_KEY_2 (server2, publishable): sb_publishable_pQsDC-YJAlRMTtK1KrZrfg_mANAtL7B
+- CALLS_SUPABASE_URL (отдельный signaling-сервер звонков): https://aldaxgqrzargwjmmhfqp.supabase.co
+- CALLS_SUPABASE_KEY (calls, publishable): sb_publishable_UJdsiEttWw7QvoXpwCl-Vw_MIJybEFw
+- Логика: основной data-клиент всегда server1 (Proxy supabase -> getClient(DATA_SERVER)); server2 используется для auth/регистрации (балансировка батчами по 5) и fallback-логина; calls использует отдельный клиент callSupabase без persistSession.
+- Константы/функции auth routing:
+  - ServerId
+  - WinChatServer
+  - SERVERS
+  - DATA_SERVER
+  - AUTH_SERVER_PREFIX
+  - ACTIVE_SERVER_KEY
+  - REG_COUNT_KEY
+  - REG_BATCH_SIZE
+  - storageGet
+  - storageSet
+  - getActiveServerId
+  - setActiveServerId
+  - getPreferredAuthServer
+  - setPreferredAuthServer
+  - getServer
+  - getClient
+  - getActiveClient
+  - supabase (Proxy)
+  - callSupabase
+  - onAnyAuthStateChange
+  - getRegistrationCount
+  - nextRegistrationServer
+  - bumpRegistrationCount
+  - isUsernameTaken
+
+------------------------------------------------------------------------------------------
+4.2 Логические имена серверов (src/lib/servers.ts)
+------------------------------------------------------------------------------------------
+  /**
+   * Идентификаторы серверов WinChat.
+   *
+   * Единый источник правды: в остальном коде не должно быть «магических»
+   * строк с названиями серверов — импортируйте их отсюда.
+   *
+   *   import { SERVERS } from "../lib/servers";
+   *   // или конкретный сервер:
+   *   import { WINTOZO_SERVER, WINCHAT_MEDIA, CORDY_CALLS } from "../lib/servers";
+   */
+  
+  export const SERVERS = {
+    /** Основной сервер WinChat. */
+    main: "wintozo_server",
+    /** Хранилище медиа. */
+    media: "winchat_media",
+    /** Второе хранилище медиа. */
+    media2: "cordy_media2",
+    /** Хранилище стикеров. */
+    stickers: "stickers_wnchat",
+    /** Сервер звонков. */
+    calls: "cordy_calls",
+  } as const;
+  
+  export type ServerKey = keyof typeof SERVERS;
+  export type ServerId = (typeof SERVERS)[ServerKey];
+  
+  /** Именованные константы — для точечного импорта. */
+  export const WINTOZO_SERVER: ServerId = SERVERS.main;
+  export const WINCHAT_MEDIA: ServerId = SERVERS.media;
+  export const CORDY_MEDIA2: ServerId = SERVERS.media2;
+  export const STICKERS_WNCHAT: ServerId = SERVERS.stickers;
+  export const CORDY_CALLS: ServerId = SERVERS.calls;
+  
+  /**
+   * Имена в нижнем регистре — совместимость с прежними обращениями
+   * к серверам по их «сырому» id.
+   */
+  export const wintozo_server = SERVERS.main;
+  export const winchat_media = SERVERS.media;
+  export const cordy_media2 = SERVERS.media2;
+  export const stickers_wnchat = SERVERS.stickers;
+  export const cordy_calls = SERVERS.calls;
+  
+  /** Получить id сервера по ключу. */
+  export function getServer(key: ServerKey): ServerId {
+    return SERVERS[key];
+  }
+  
+  /** Проверить, что строка — известный id сервера. */
+  export function isServerId(value: string): value is ServerId {
+    return (Object.values(SERVERS) as string[]).includes(value);
+  }
+
+------------------------------------------------------------------------------------------
+4.3 Проекты/серверы, упомянутые в SQL
+------------------------------------------------------------------------------------------
+- Основной проект WinChat (SQL Editor): https://iksgubxxxspkjwsazrwq.supabase.co (server1, main/data).
+- Сервер 2 (auth endpoint): https://bjsjvozhkjktowqizidj.supabase.co (упоминается в коде; SQL файлов отдельно нет).
+- Calls signaling сервер (Cordy calls): https://aldaxgqrzargwjmmhfqp.supabase.co, таблица public.call_signals (sql/cordy_calls_server.sql).
+- Media/files storage проект: https://liprykmtennsmjtfpbuw.supabase.co (sql/winchat_files_setup.sql).
+- Второй media/storage проект: https://ahikheicrjrocnlpurpw.supabase.co (sql/winchat_media_server2.sql).
+- Sticker storage проект (bucket/таблицы packs/items): qscgbkwmbprzbwciyemh (sql/winchat_update_15_stickers_server.sql).
+- Основной data-проект для sticker text column: iksgubxxxspkjwsazrwq (sql/winchat_update_15_stickers_text.sql).
+
+------------------------------------------------------------------------------------------
+4.4 Electron (desktop shell)
+------------------------------------------------------------------------------------------
+  const { app, BrowserWindow } = require("electron");
+  const path = require("path");
+  const isDev = !app.isPackaged;
+  
+  function createWindow() {
+    const win = new BrowserWindow({
+      width: 430,
+      height: 700,
+      minWidth: 360,
+      minHeight: 500,
+      frame: false, // без рамки — кастомный хедер
+      backgroundColor: "#f5f5f2",
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        // Разрешаем микрофон и камеру даже в packaged-режиме
+        webSecurity: true,
+      },
+    });
+  
+    if (isDev) {
+      win.loadURL("http://localhost:5173");
+      win.webContents.openDevTools();
+    } else {
+      // Для GitHub Actions: dist/index.html — singlefile build
+      win.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+    }
+  }
+  
+  app.whenReady().then(createWindow);
+  
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+  
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+
+------------------------------------------------------------------------------------------
+4.5 Capacitor / Android container
+------------------------------------------------------------------------------------------
+capacitor.config.json:
+  {
+    "appId": "org.wintozo.messenger",
+    "appName": "WinChat",
+    "webDir": "dist",
+    "android": {
+      "allowMixedContent": true,
+      "captureInput": true,
+      "webContentsDebuggingEnabled": true,
+      "adjustMarginsForEdgeToEdge": "auto"
+    },
+    "plugins": {
+      "CapacitorHttp": {
+        "enabled": true
+      }
+    }
+  }
+
+AndroidManifest.xml:
+  <?xml version="1.0" encoding="utf-8"?>
+  <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  
+      <application
+          android:allowBackup="true"
+          android:icon="@mipmap/ic_launcher"
+          android:label="@string/app_name"
+          android:roundIcon="@mipmap/ic_launcher_round"
+          android:supportsRtl="true"
+          android:theme="@style/AppTheme">
+  
+          <activity
+              android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+              android:name=".MainActivity"
+              android:label="@string/title_activity_main"
+              android:theme="@style/AppTheme.NoActionBarLaunch"
+              android:launchMode="singleTask"
+              android:exported="true">
+  
+              <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+              </intent-filter>
+  
+          </activity>
+  
+          <provider
+              android:name="androidx.core.content.FileProvider"
+              android:authorities="${applicationId}.fileprovider"
+              android:exported="false"
+              android:grantUriPermissions="true">
+              <meta-data
+                  android:name="android.support.FILE_PROVIDER_PATHS"
+                  android:resource="@xml/file_paths"></meta-data>
+          </provider>
+      </application>
+  
+      <!-- Permissions -->
+  
+      <uses-permission android:name="android.permission.INTERNET" />
+      <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+      <uses-permission android:name="android.permission.RECORD_AUDIO" />
+      <uses-permission android:name="android.permission.CAMERA" />
+      <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+      <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+      <uses-feature android:name="android.hardware.camera" android:required="false" />
+      <uses-feature android:name="android.hardware.microphone" android:required="false" />
+  </manifest>
+
+android/app/build.gradle:
+  apply plugin: 'com.android.application'
+  
+  android {
+      namespace "org.wintozo.messenger"
+      compileSdk rootProject.ext.compileSdkVersion
+  
+      // ── Release-подпись из переменных окружения (задают GitHub Actions) ──
+      // Без keystore release-сборка остаётся неподписанной (app-release-unsigned.apk).
+      def releaseKeystore = System.getenv("KEYSTORE_FILE")
+      def hasReleaseKeystore = releaseKeystore != null && !releaseKeystore.isEmpty() && file(releaseKeystore).exists()
+  
+      signingConfigs {
+          release {
+              if (hasReleaseKeystore) {
+                  storeFile file(releaseKeystore)
+                  storePassword System.getenv("KEYSTORE_PASSWORD")
+                  keyAlias System.getenv("KEY_ALIAS")
+                  keyPassword System.getenv("KEY_PASSWORD")
+              }
+          }
+      }
+  
+      defaultConfig {
+          applicationId "org.wintozo.messenger"
+          minSdkVersion rootProject.ext.minSdkVersion
+          targetSdkVersion rootProject.ext.targetSdkVersion
+          versionCode 1000000
+          versionName "10.0.0"
+          testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+          aaptOptions {
+               // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+               // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+              ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+          }
+      }
+      buildTypes {
+          release {
+              minifyEnabled false
+              proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+              if (hasReleaseKeystore) {
+                  signingConfig signingConfigs.release
+              }
+          }
+      }
+  }
+  
+  repositories {
+      flatDir{
+          dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+      }
+  }
+  
+  dependencies {
+      implementation fileTree(include: ['*.jar'], dir: 'libs')
+      implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+      implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+      implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+      implementation project(':capacitor-android')
+      testImplementation "junit:junit:$junitVersion"
+      androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+      androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+      implementation project(':capacitor-cordova-android-plugins')
+  }
+  
+  apply from: 'capacitor.build.gradle'
+  
+  try {
+      def servicesJSON = file('google-services.json')
+      if (servicesJSON.text) {
+          apply plugin: 'com.google.gms.google-services'
+      }
+  } catch(Exception e) {
+      logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+  }
+
+android/build.gradle:
+  // Top-level build file where you can add configuration options common to all sub-projects/modules.
+  
+  buildscript {
+      
+      repositories {
+          google()
+          mavenCentral()
+      }
+      dependencies {
+          classpath 'com.android.tools.build:gradle:8.7.2'
+          classpath 'com.google.gms:google-services:4.4.2'
+  
+          // NOTE: Do not place your application dependencies here; they belong
+          // in the individual module build.gradle files
+      }
+  }
+  
+  apply from: "variables.gradle"
+  
+  allprojects {
+      repositories {
+          google()
+          mavenCentral()
+      }
+  }
+  
+  task clean(type: Delete) {
+      delete rootProject.buildDir
+  }
+
+android/variables.gradle:
+  ext {
+      minSdkVersion = 26
+      compileSdkVersion = 35
+      targetSdkVersion = 35
+      androidxActivityVersion = '1.9.2'
+      androidxAppCompatVersion = '1.7.0'
+      androidxCoordinatorLayoutVersion = '1.2.0'
+      androidxCoreVersion = '1.15.0'
+      androidxFragmentVersion = '1.8.4'
+      coreSplashScreenVersion = '1.0.1'
+      androidxWebkitVersion = '1.12.1'
+      junitVersion = '4.13.2'
+      androidxJunitVersion = '1.2.1'
+      androidxEspressoCoreVersion = '3.6.1'
+      cordovaAndroidVersion = '10.1.1'
+  }
+
+electron-builder.json:
+  {
+    "appId": "org.wintozo.messenger",
+    "productName": "WinChat",
+    "copyright": "WinChat © 2026",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "WinChat"
+    }
+  }
+
+==========================================================================================
+5. CI/CD WORKFLOWS (GITHUB ACTIONS)
+==========================================================================================
+
+Важно: apk-android-school.yml не изменялся по задаче; secrets не менялись.
+
+------------------------------------------------------------------------------------------
+Workflow: .github/workflows/apk-android-school.yml
+------------------------------------------------------------------------------------------
+Содержимое/основные шаги:
+  # ============================================================
+  #  WinChat — GitHub Actions: сборка APK (Android 8+, Java 21)
+  #  Версия: 3.0.0
+  #  Пакет: org.wintozo.messenger
+  # ============================================================
+  
+  name: Build Android APK (school)
+  
+  on:
+    push:
+      branches: [main, master]
+    pull_request:
+      branches: [main, master]
+    workflow_dispatch:
+  
+  concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+  
+  jobs:
+    build:
+      name: Build APK
+      runs-on: ubuntu-latest
+  
+      # Единый источник параметров подписи для Gradle.
+      # KEYSTORE_FILE указывает на корень репозитория; жёсткий Windows-путь
+      # из gradle.properties больше не используется.
+      env:
+        KEYSTORE_FILE: ${{ github.workspace }}/keystore.jks
+        KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+  
+      steps:
+        - name: Checkout code
+          uses: actions/checkout@v4
+  
+        - name: Setup Node.js
+          uses: actions/setup-node@v4
+          with:
+            node-version: '22'
+            cache: 'npm'
+            cache-dependency-path: school/package-lock.json
+  
+        - name: Install dependencies
+          working-directory: school
+          run: npm ci
+  
+        - name: Build production bundle
+          working-directory: school
+          run: npm run build
+  
+        - name: Setup Java 21
+          uses: actions/setup-java@v4
+          with:
+            distribution: 'temurin'
+            java-version: '21'
+  
+        # ── Android SDK + лицензии ──
+        - name: Setup Android SDK
+          run: |
+            export ANDROID_HOME=/usr/local/lib/android/sdk
+            echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+            echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+            export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+  
+        - name: Setup Gradle
+          uses: gradle/actions/setup-gradle@v4
+          with:
+            gradle-version: '8.11'
+  
+        - name: Sync Capacitor Android
+          working-directory: school
+          run: npx cap sync android
+  
+        # ── Декодируем keystore из секрета (сохраняем В КОРЕНЬ) ──
+        - name: Decode keystore
+          if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+          env:
+            ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          run: |
+            if [ -n "$ANDROID_KEYSTORE" ]; then
+              echo "$ANDROID_KEYSTORE" | base64 -d > keystore.jks
+              echo "KEYSTORE_SAVED=true" >> $GITHUB_ENV
+            else
+              echo "KEYSTORE_SAVED=false" >> $GITHUB_ENV
+              echo "::warning::ANDROID_KEYSTORE secret is not set — release APK will NOT be built"
+            fi
+  
+        - name: Build debug APK
+          run: |
+            cd school/android
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon
+  
+        # ── Release-сборка с подписью (абсолютный путь к keystore в корне) ──
+        - name: Build release APK (signed)
+          if: env.KEYSTORE_SAVED == 'true'
+          run: |
+            cd school/android
+            chmod +x gradlew
+            ./gradlew assembleRelease --no-daemon
+  
+        - name: Upload debug APK
+          uses: actions/upload-artifact@v4
+          with:
+            name: wintozo-debug-apk
+            path: school/android/app/build/outputs/apk/debug/app-debug.apk
+            retention-days: 30
+  
+        - name: Upload release APK
+          if: env.KEYSTORE_SAVED == 'true'
+          uses: actions/upload-artifact@v4
+          with:
+            name: wintozo-release-apk
+            path: school/android/app/build/outputs/apk/release/app-release.apk
+            retention-days: 30
+  
+        - name: Read app version
+          id: ver
+          run: echo "version=$(node -p "require('./school/package.json').version")" >> "$GITHUB_OUTPUT"
+  
+        - name: Create GitHub Release
+          if: github.ref == 'refs/heads/main' && env.KEYSTORE_SAVED == 'true'
+          uses: softprops/action-gh-release@v2
+          with:
+            tag_name: v${{ steps.ver.outputs.version }}
+            name: WinChat v${{ steps.ver.outputs.version }}
+            files: school/android/app/build/outputs/apk/release/app-release.apk
+            body: |
+              **WinChat v${{ steps.ver.outputs.version }}**
+  
+              Android 8+ | org.wintozo.messenger
+  
+              Подписанный APK
+  
+              Новое в 5.0.0:
+              - WinChat Glass (Liquid Glass): прозрачные панели, глубокое размытие, глянцевые блики
+              - Очень крупные скругления и новый шрифт
+              - Отдельный маршрут /themes/glass/chat
+              - WinChat Glass доступен с WinPro
+              - Исправлены баги
+          env:
+            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+------------------------------------------------------------------------------------------
+Workflow: .github/workflows/apk-android.yml
+------------------------------------------------------------------------------------------
+Содержимое/основные шаги:
+  # ============================================================
+  #  WinChat — GitHub Actions: сборка APK (Android 8+, Java 21)
+  #  Версия: 3.0.0
+  #  Пакет: org.wintozo.messenger
+  # ============================================================
+  
+  name: Build Android APK
+  
+  on:
+    push:
+      branches: [main, master]
+    pull_request:
+      branches: [main, master]
+    workflow_dispatch:
+  
+  concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+  
+  jobs:
+    build:
+      name: Build APK
+      runs-on: ubuntu-latest
+  
+      # Единый источник параметров подписи для Gradle.
+      # KEYSTORE_FILE указывает на корень репозитория; жёсткий Windows-путь
+      # из gradle.properties больше не используется.
+      env:
+        KEYSTORE_FILE: ${{ github.workspace }}/keystore.jks
+        KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+  
+      steps:
+        - name: Checkout code
+          uses: actions/checkout@v4
+  
+        - name: Setup Node.js
+          uses: actions/setup-node@v4
+          with:
+            node-version: '22'
+            cache: 'npm'
+  
+        - name: Install dependencies
+          run: npm ci
+  
+        - name: Build production bundle
+          run: npm run build
+  
+        - name: Setup Java 21
+          uses: actions/setup-java@v4
+          with:
+            distribution: 'temurin'
+            java-version: '21'
+  
+        # ── Android SDK + лицензии ──
+        - name: Setup Android SDK
+          run: |
+            export ANDROID_HOME=/usr/local/lib/android/sdk
+            echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+            echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+            export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+  
+        - name: Setup Gradle
+          uses: gradle/actions/setup-gradle@v4
+          with:
+            gradle-version: '8.11'
+  
+        - name: Sync Capacitor Android
+          run: npx cap sync android
+  
+        # ── Декодируем keystore из секрета (сохраняем В КОРЕНЬ) ──
+        - name: Decode keystore
+          if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+          env:
+            ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          run: |
+            if [ -n "$ANDROID_KEYSTORE" ]; then
+              echo "$ANDROID_KEYSTORE" | base64 -d > keystore.jks
+              echo "KEYSTORE_SAVED=true" >> $GITHUB_ENV
+            else
+              echo "KEYSTORE_SAVED=false" >> $GITHUB_ENV
+              echo "::warning::ANDROID_KEYSTORE secret is not set — release APK will NOT be built"
+            fi
+  
+        - name: Build debug APK
+          run: |
+            cd android
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon
+  
+        # ── Release-сборка с подписью (абсолютный путь к keystore в корне) ──
+        - name: Build release APK (signed)
+          if: env.KEYSTORE_SAVED == 'true'
+          run: |
+            cd android
+            chmod +x gradlew
+            ./gradlew assembleRelease --no-daemon
+  
+        # Диагностика: показываем, что реально собралось (ищем все APK).
+        - name: List built APKs
+          if: always()
+          run: |
+            if [ -d android/app/build/outputs/apk ]; then
+              find android/app/build/outputs/apk -name "*.apk" -exec ls -la {} \;
+            else
+              echo "No APK outputs directory"
+            fi
+  
+        # Без keystore Gradle отдаёт app-release-unsigned.apk — такого файла нет
+        # по пути app-release.apk, отсюда и warning "No files were found".
+        - name: Verify signed release APK
+          if: env.KEYSTORE_SAVED == 'true'
+          run: |
+            if [ ! -f android/app/build/outputs/apk/release/app-release.apk ]; then
+              echo "::error::Signed release APK not found at android/app/build/outputs/apk/release/app-release.apk"
+              ls -la android/app/build/outputs/apk/release/ 2>/dev/null || true
+              exit 1
+            fi
+  
+        - name: Upload debug APK
+          uses: actions/upload-artifact@v4
+          with:
+            name: wintozo-debug-apk
+            path: android/app/build/outputs/apk/debug/*.apk
+            retention-days: 30
+  
+        - name: Upload release APK
+          if: env.KEYSTORE_SAVED == 'true'
+          uses: actions/upload-artifact@v4
+          with:
+            name: wintozo-release-apk
+            path: android/app/build/outputs/apk/release/*.apk
+            retention-days: 30
+  
+  
+
+------------------------------------------------------------------------------------------
+Workflow: .github/workflows/create-keystore.yml
+------------------------------------------------------------------------------------------
+Содержимое/основные шаги:
+  name: Generate Keystore (one-time)
+  
+  on:
+    workflow_dispatch:
+  
+  jobs:
+    generate:
+      runs-on: ubuntu-latest
+      steps:
+        - name: Setup Java 21
+          uses: actions/setup-java@v4
+          with:
+            distribution: 'temurin'
+            java-version: '21'
+  
+        - name: Generate keystore
+          run: |
+            keytool -genkey -v -keystore my-release-key.jks \
+              -alias my-key-alias -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "${{ secrets.NEW_KEYSTORE_PASSWORD }}" \
+              -keypass "${{ secrets.NEW_KEYSTORE_PASSWORD }}" \
+              -dname "CN=WinChat, OU=Dev, O=Wintozo, L=Kyiv, ST=Kyiv, C=UA"
+  
+        - name: Check keystore contents
+          run: |
+            keytool -list -v -keystore my-release-key.jks -storepass "${{ secrets.NEW_KEYSTORE_PASSWORD }}"
+  
+        - name: Upload keystore artifact
+          uses: actions/upload-artifact@v4
+          with:
+            name: release-keystore
+            path: my-release-key.jks
+            retention-days: 7
+
+------------------------------------------------------------------------------------------
+Workflow: .github/workflows/windows.yml
+------------------------------------------------------------------------------------------
+Содержимое/основные шаги:
+  # ============================================================
+  #  WinChat — GitHub Actions: сборка EXE (Windows 10 1809+, x64)
+  #  Версия: 2.0.1.14
+  #  Пакет: org.wintozo.messenger
+  # ============================================================
+  
+  name: Build Windows EXE
+  
+  on:
+    push:
+      branches: [main, master]
+    pull_request:
+      branches: [main, master]
+    workflow_dispatch:
+  
+  concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+  
+  jobs:
+    build:
+      name: Build EXE
+      runs-on: windows-latest
+  
+      steps:
+        - name: Checkout code
+          uses: actions/checkout@v4
+  
+        - name: Setup Node.js
+          uses: actions/setup-node@v4
+          with:
+            node-version: '22'
+            cache: 'npm'
+  
+        - name: Install dependencies
+          run: npm ci
+  
+        # Генерируем build/icon.ico из Icon.png — electron-builder требует ICO для Windows
+        - name: Generate Windows icon (.ico)
+          run: npm run icons:win
+  
+        - name: Build production bundle
+          run: npm run build
+  
+        - name: Build Electron EXE (portable)
+          run: npx electron-builder --win --x64 --config.electronDist=false
+          env:
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  
+        # Артефакты из папки dist-electron
+        - name: Upload installer EXE
+          uses: actions/upload-artifact@v4
+          with:
+            name: wintozo-installer-exe
+            path: dist-electron/*.exe
+            retention-days: 30
+  
+        - name: Upload portable EXE
+          uses: actions/upload-artifact@v4
+          with:
+            name: wintozo-portable-exe
+            path: dist-electron/win-unpacked/WinChat.exe
+            if-no-files-found: ignore
+            retention-days: 30
+  
+  
+
+==========================================================================================
+6. МАРШРУТИЗАЦИЯ / СОСТОЯНИЕ ПРИЛОЖЕНИЯ (src/App.tsx)
+==========================================================================================
+
+
+------------------------------------------------------------------------------------------
+6.1 Константы маршрутов/ключей
+------------------------------------------------------------------------------------------
+- LEGACY_PREFIX = "/events/themes/wintozo"
+- YOU_PREFIX = "/themes/you"
+- YOU_PREV_THEME_KEY = "winchat_you_prev_theme"
+- GLASS_PREFIX = "/themes/glass"
+- GLASS_PREV_THEME_KEY = "winchat_glass_prev_theme"
+- NEWYEAR_PREFIX = "/themes/newyear"
+- NEWYEAR_PREV_THEME_KEY = "winchat_newyear_prev_theme"
+- BOOT_LONG_VERSION_KEY = "winchat_boot_long_version"
+
+------------------------------------------------------------------------------------------
+6.2 Поведение маршрутизации (по коду)
+------------------------------------------------------------------------------------------
+- navigate() меняет history.pushState и диспатчит popstate.
+- useRoute() слушает popstate и хранит window.location.pathname.
+- /themes/you/* -> You-режим (Material You), /themes/you/chat/:id поддерживается.
+- /themes/glass/* -> Glass-режим (Liquid Glass), /themes/glass/chat/:id поддерживается.
+- /themes/newyear/* -> Новогодний режим (оверлей поверх glass), /themes/newyear/chat/:id поддерживается.
+- Пути /channel/invite/:code и /group/invite/:code открывают чат по invite-коду (RPC get_chat_by_invite) после логина.
+- /oobe_update, /cordy_8_oobe, /oobe_install, /install_oobe управляют OOBE-потоками.
+- /offline-games и состояние offlineOpen показывают GamesHub (оффлайн-игры).
+- /__preview/settings и /__preview/glass — preview-экраны.
+- /settings, /settings/status/winpro, /themes/*/settings, /themes/*/winpro, /setting_phone* открывают настройки/WinPro/phone settings.
+- Legacy-экран включается через applyLegacyGate()/isLegacyUi() и маршруты /events/themes/wintozo/*.
+- При отсутствии сессии не-auth роуты редиректятся на /login или /registration.
+- При входе в You без WinPro (и не you-only app) показывается YouLocked.
+- Android back обрабатывается через installAndroidBackBridge/registerAndroidBack.
+- Boot-экран выбирается по bootAnimation/appVariant (You/Glass/classic/dots), есть long-boot версия по APP_VERSION.
+
+------------------------------------------------------------------------------------------
+6.3 Ключевые импорты/подсистемы App.tsx
+------------------------------------------------------------------------------------------
+- import: react
+- import: @supabase/supabase-js
+- import: ./lib/adminApi
+- import: ./lib/animations
+- import: ./lib/secureAccountStore
+- import: ./lib/ota
+- import: ./lib/router
+- import: ./lib/callPreviewMedia
+- import: ./lib/androidBack
+- import: ./lib/devLogs
+- import: ./lib/appVariant
+- import: ./components/Auth
+- import: ./components/BootAnimation
+- import: ./components/BootAnimation_you
+- import: ./components/BootAnimationGlass
+- import: ./components/YouBootPrompt
+- import: ./components/Messenger
+- import: ./components/SettingsModal
+- import: ./components/LegacyScreen
+- import: ./components/YouLocked
+- import: ./components/winchat/system/oobe/OobeUpdate10
+- import: ./components/winchat/system/oobe/OobeInstall10
+- import: ./components/winchat/system/games/offline/GamesHub
+- import: ./components/NewYearSnow
+- import: ./components/NewYearIntro
+- import: lucide-react
+
+==========================================================================================
+7. ТЕМЫ ОФОРМЛЕНИЯ (КАЖДАЯ ТЕМА / ДВИЖОК)
+==========================================================================================
+
+
+------------------------------------------------------------------------------------------
+7.1 Реестр тем (src/lib/themes.ts)
+------------------------------------------------------------------------------------------
+Константы:
+- YOU_THEME_ID = material-you
+- GLASS_THEME_ID = glass
+- NEWYEAR_THEME_ID = newyear
+
+Базовые темы (THEMES):
+- id=GLASS_THEME_ID | name=WinChat Glass | accent=#3f6df6 | description=Прозрачное «жидкое стекло»: размытие, глянцевые блики и очень крупные скругления
+- id="ocean" | name=Океан | accent=#0891b2 | description=Глубокий тёмный, бирюзовый акцент — спокойствие моря
+- id="sunset" | name=Закат | accent=#f97316 | description=Тёплый оранжево-розовый — энергия и тепло
+- id=NEWYEAR_THEME_ID | name=Новогодняя | accent=#0284c7 | description=WinChat Glass в зимней ночи: снегопад, гирлянды, луна и морозное стекло
+
+WinPro темы (WINPRO_THEMES):
+- id="midnight-gold" | name=Золотой люкс | accent=#b8860b | description=Кремовый фон и золотые акценты — премиум-стиль
+- id="neon-aurora" | name=Неоновая аура | accent=#00a86b | description=Свежий мятный фон с неоново-изумрудным акцентом
+- id="royal-purple" | name=Королевский фиолет | accent=#7c3aed | description=Лавандовый фон и глубокий фиолетовый акцент
+- id=YOU_THEME_ID | name=Material You | accent=#6e56ff | description=Выразительная палитра WinChat You: насыщенные тона, блобы и крупные формы
+
+Функции/экспорты тем:
+- function getAllThemes
+- function getThemeById
+- function isWinProTheme
+- function isYouTheme
+- function isGlassTheme
+- function isNewYearTheme
+- function getChatThemeColors
+- function getCurrentTheme
+- function saveThemeId
+- function applyTheme
+- const YOU_THEME_ID
+- const GLASS_THEME_ID
+- const NEWYEAR_THEME_ID
+- const THEMES
+- const WINPRO_THEMES
+- const ALL_THEMES
+- type Theme
+- type WinProTheme
+- type ChatThemeColors
+
+------------------------------------------------------------------------------------------
+7.2 Material You / WinChat You движок (src/lib/materialYou.ts)
+------------------------------------------------------------------------------------------
+Экспорты:
+- function buildSeedFromColor
+- function deriveScheme
+- function getYouSeedId
+- function saveYouSeedId
+- function getYouAppearance
+- function saveYouAppearance
+- function getCustomColor
+- function saveCustomColor
+- function getYouSeed
+- function resolveYouScheme
+- function resolveYouSeed
+- function getYouShape
+- function saveYouShape
+- function applyYouShape
+- function youPaletteVars
+- function applyYouPalette
+- const CUSTOM_SEED_ID
+- const CUSTOM_SEED_NAME
+- type YouSeed
+- type YouAppearance
+
+Режимы appearance (YouAppearance):
+- seed: Палитра — Как задумано в выбранной палитре
+- light: Светлая — Светлая схема из выбранного цвета
+- dark: Тёмная — Тёмная схема из выбранного цвета
+- system: Система — Как в настройках устройства
+
+Seed-палитры (встроенные):
+- seed id=lavender | name=Лаванда | seed=#7c4dff
+- seed id=ocean | name=Океан | seed=#0077b6
+- seed id=laguna | name=Лагуна | seed=#00897b
+- seed id=forest | name=Лес | seed=#2e7d32
+- seed id=sunset | name=Закат | seed=#e65100
+- seed id=cherry | name=Вишня | seed=#d81b60
+- seed id=indigo | name=Индиго | seed=#5b5bff
+- seed id=red | name=Красный | seed=#cf2e3c
+- seed id=orange | name=Оранжевый | seed=#ee7b1d
+- seed id=beige | name=Бежевый | seed=#7c4a20
+- seed id=amber | name=Янтарь | seed=#c98a00
+- seed id=sakura | name=Сакура | seed=#b03a63
+- seed id=dark | name=Тёмный | seed=#8b7cf6
+- seed id=cosmos | name=Космос | seed=#8f79ff
+- seed id=graphite | name=Графит | seed=#7aa7f0
+- Дополнительно: custom seed (CUSTOM_SEED_ID='custom'), пользовательский цвет хранится в localStorage.
+- Движок: deriveScheme/buildSeedFromColor/resolveYouSeed/applyYouPalette, поддержка light/dark/system, data-you-* атрибуты, событие winchat-you-seed-change.
+
+------------------------------------------------------------------------------------------
+7.3 Формы Material You (src/lib/youShapes.ts)
+------------------------------------------------------------------------------------------
+Экспорты:
+- function lerpSpec
+- function shapePath
+- function shapeClip
+- function getYouShapeOption
+- function normalizeYouShape
+- const h
+- type ExpressiveYouShape
+- type ClassicYouShape
+- type YouShape
+- type YouShapeGroup
+- type Harmonic
+- type ShapeSpec
+- type YouShapeOption
+Варианты форм:
+- shape id=pill | name=Пилюли
+- shape id=rounded | name=Закруглённая
+- shape id=soft | name=Мягкая
+- shape id=square | name=Квадратная
+- shape id=squircle | name=Плитка
+- shape id=arch | name=Арка
+- shape id=diamond | name=Ромб
+- shape id=circle | name=Круг
+- shape id=cookie4 | name=Печенье
+- shape id=clover4 | name=Клевер
+- shape id=cookie7 | name=Звезда
+- shape id=burst | name=Вспышка
+- shape id=cookie9 | name=Цветок
+
+------------------------------------------------------------------------------------------
+7.4 CSS темы/слои
+------------------------------------------------------------------------------------------
+- src/index.css — основной слой стилей, базовые темы, You/общие компоненты, переменные.
+- src/index-you-extra.css — дополнительный слой WinChat You 3.0 Expressive (aurora/dot-grid/blob/dock/skeletons/seed backgrounds/reduced-motion). Подключается последним в main.tsx.
+- src/components/liquid-glass.css — Liquid Glass (theme-glass), mobile dock/nav/surfaces, admin terminal (lg-term-*), responsive/reduced-motion.
+- src/components/newyear.css — новогодний оверлей/эффекты (theme-newyear поверх glass).
+- src/components/auth-glass.css — glass-стили auth.
+- src/components/settings-glass.css — glass/you стили настроек.
+- src/components/settings-winchat10.css — стили настроек WinChat 10/OOBE-related settings variant.
+- src/components/boot.css / Glass_boot.css / You_boot.css — boot-анимации.
+
+==========================================================================================
+8. FRONTEND: КОМПОНЕНТЫ (КАЖДЫЙ ФАЙЛ)
+==========================================================================================
+
+
+------------------------------------------------------------------------------------------
+src/components/AdminPanel.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function AdminPanel
+Назначение: Админ-панель управления пользователями/настройками (desktop/panel UI).
+Строк: 573
+
+------------------------------------------------------------------------------------------
+src/components/AdminTerminal.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function AdminTerminal
+Назначение: Админ-терминал с командами (/...) и логами, стилизован под Liquid Glass (lg-term-*).
+Строк: 1098
+
+------------------------------------------------------------------------------------------
+src/components/AudioMessage.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function AudioMessage
+Назначение: Отображение/проигрывание аудио-сообщения, прогресс/played state.
+Строк: 128
+
+------------------------------------------------------------------------------------------
+src/components/Auth.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function mapAuthError
+- default function Auth
+Назначение: Экран входа/регистрации/восстановления (Supabase auth + WinPass/серверы).
+Строк: 424
+
+------------------------------------------------------------------------------------------
+src/components/Avatar.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function Avatar
+Назначение: Аватар пользователя/чата с fallback.
+Строк: 124
+
+------------------------------------------------------------------------------------------
+src/components/BootAnimation.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function BootAnimation
+Назначение: Классическая boot-анимация (варианты classic/dots).
+Строк: 193
+
+------------------------------------------------------------------------------------------
+src/components/BootAnimationGlass.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function BootAnimationGlass
+Назначение: Boot-анимация для WinChat Glass / liquid style.
+Строк: 121
+
+------------------------------------------------------------------------------------------
+src/components/BootAnimation_you.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function BootAnimationYou
+Назначение: Boot-анимация для WinChat You.
+Строк: 255
+
+------------------------------------------------------------------------------------------
+src/components/CallLogOverlay.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function CallLogOverlay
+Назначение: Оверлей истории звонков.
+Строк: 30
+
+------------------------------------------------------------------------------------------
+src/components/CallOverlay.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function CallOverlay
+Назначение: Оверлей активного звонка (аудио/видео, управление).
+Строк: 413
+
+------------------------------------------------------------------------------------------
+src/components/CallPreviewVideo.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function CallPreviewVideo
+Назначение: Превью/подготовка видео для звонка/экрана.
+Строк: 94
+
+------------------------------------------------------------------------------------------
+src/components/ChatInfoModal.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function ChatInfoModal
+Назначение: Модалка информации о чате/канале/группе, участники/настройки.
+Строк: 700
+
+------------------------------------------------------------------------------------------
+src/components/ChatView.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function ChatView
+Назначение: Основной экран чата: сообщения, ввод, вложения, звонки, реакции, загрузка истории.
+Строк: 1959
+
+------------------------------------------------------------------------------------------
+src/components/CheckVersion.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function CheckVersion
+Назначение: Проверка версии/legacy gating/обновления (UI-логика вокруг checkVersion).
+Строк: 232
+
+------------------------------------------------------------------------------------------
+src/components/CreateGroupModal.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function CreateGroupModal
+Назначение: Создание группы/канала/чата.
+Строк: 357
+
+------------------------------------------------------------------------------------------
+src/components/Crown.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function Crown
+Назначение: Иконка/бейдж короны (WinPro/статус).
+Строк: 45
+
+------------------------------------------------------------------------------------------
+src/components/GlassLocked.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function GlassLocked
+Назначение: Экран блокировки/ограничения для Glass-сценариев.
+Строк: 100
+
+------------------------------------------------------------------------------------------
+src/components/Glass_boot.css
+------------------------------------------------------------------------------------------
+Тип: CSS
+Экспорты: (нет явных export / файл стилей)
+Назначение: Стили boot-анимации Glass.
+Строк: 484
+
+------------------------------------------------------------------------------------------
+src/components/LegacyScreen.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function getLegacyPassword
+- function rememberLegacyPassword
+- default function LegacyScreen
+Назначение: Экран старого UI (Wintozo legacy) и выбор остаться/вернуться.
+Строк: 279
+
+------------------------------------------------------------------------------------------
+src/components/Messenger.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function Messenger
+Назначение: Главный контейнер мессенджера: сайдбар + чат + модалки + роутинг внутри приложения.
+Строк: 665
+
+------------------------------------------------------------------------------------------
+src/components/NewYearIntro.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function NewYearIntro
+Назначение: Интро новогодней темы.
+Строк: 492
+
+------------------------------------------------------------------------------------------
+src/components/NewYearSnow.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function Snowflake
+- function NewYearSnow
+Назначение: Снежный эффект для новогодней темы.
+Строк: 167
+
+------------------------------------------------------------------------------------------
+src/components/OobeInstall.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function OobeInstall
+Назначение: OOBE установка (старый/общий вариант).
+Строк: 480
+
+------------------------------------------------------------------------------------------
+src/components/OobeThemeChooser.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- type OobeVariant
+- default function OobeThemeChooser
+Назначение: OOBE выбор темы.
+Строк: 82
+
+------------------------------------------------------------------------------------------
+src/components/OobeUpdate.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function OobeButton
+- default function OobeUpdate
+Назначение: OOBE обновление (старый/общий вариант).
+Строк: 322
+
+------------------------------------------------------------------------------------------
+src/components/SettingsModal.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function SettingsModal
+Назначение: Модалка настроек (профиль, кастомизация, безопасность, WinPro, обновления, аккаунты, темы).
+Строк: 1783
+
+------------------------------------------------------------------------------------------
+src/components/Sidebar.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function Sidebar
+Назначение: Сайдбар чатов/поиска/навигации, mobile dock (Glass/You).
+Строк: 864
+
+------------------------------------------------------------------------------------------
+src/components/StickerPanel.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function StickerPanel
+Назначение: Панель стикеров/паков/отправки стикера.
+Строк: 415
+
+------------------------------------------------------------------------------------------
+src/components/Verified.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function Verified
+Назначение: Бейдж верификации.
+Строк: 55
+
+------------------------------------------------------------------------------------------
+src/components/VideoCircle.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function VideoCircle
+Назначение: Запись/отображение видеокружка.
+Строк: 197
+
+------------------------------------------------------------------------------------------
+src/components/VideoFullscreen.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function VideoFullscreen
+Назначение: Полноэкранный просмотр видео.
+Строк: 46
+
+------------------------------------------------------------------------------------------
+src/components/VideoMessage.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function VideoMessage
+Назначение: Отображение видео-сообщения.
+Строк: 107
+
+------------------------------------------------------------------------------------------
+src/components/YouBackdrop.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function YouBackdrop
+Назначение: Фон WinChat You (seed-композиции/анимации).
+Строк: 359
+
+------------------------------------------------------------------------------------------
+src/components/YouBootPrompt.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function YouBootPrompt
+Назначение: Промпт предложения включить You boot/style.
+Строк: 79
+
+------------------------------------------------------------------------------------------
+src/components/YouLocked.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function YouLocked
+Назначение: Экран блокировки You-функций без WinPro.
+Строк: 93
+
+------------------------------------------------------------------------------------------
+src/components/You_boot.css
+------------------------------------------------------------------------------------------
+Тип: CSS
+Экспорты: (нет явных export / файл стилей)
+Назначение: Стили boot-анимации You.
+Строк: 426
+
+------------------------------------------------------------------------------------------
+src/components/auth-glass.css
+------------------------------------------------------------------------------------------
+Тип: CSS
+Экспорты: (нет явных export / файл стилей)
+Назначение: Стили Liquid Glass для auth-экрана.
+Строк: 641
+
+------------------------------------------------------------------------------------------
+src/components/boot.css
+------------------------------------------------------------------------------------------
+Тип: CSS
+Экспорты: (нет явных export / файл стилей)
+Назначение: Общие стили boot-анимации.
+Строк: 820
+
+------------------------------------------------------------------------------------------
+src/components/glass/LiquidGlassBackdrop.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function LiquidGlassBackdrop
+Назначение: Backdrop-компонент Liquid Glass (подпапка glass).
+Строк: 59
+
+------------------------------------------------------------------------------------------
+src/components/glass/LiquidNav.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- type LiquidNavKey
+- default function LiquidNav
+Назначение: Навигация Liquid Glass (подпапка glass).
+Строк: 78
+
+------------------------------------------------------------------------------------------
+src/components/liquid-glass.css
+------------------------------------------------------------------------------------------
+Тип: CSS
+Экспорты: (нет явных export / файл стилей)
+Назначение: Основной CSS Liquid Glass темы и glass-компонентов.
+Строк: 1153
+
+------------------------------------------------------------------------------------------
+src/components/newyear.css
+------------------------------------------------------------------------------------------
+Тип: CSS
+Экспорты: (нет явных export / файл стилей)
+Назначение: CSS новогодней темы.
+Строк: 741
+
+------------------------------------------------------------------------------------------
+src/components/settings-glass.css
+------------------------------------------------------------------------------------------
+Тип: CSS
+Экспорты: (нет явных export / файл стилей)
+Назначение: CSS настроек в glass/you стиле.
+Строк: 3155
+
+------------------------------------------------------------------------------------------
+src/components/settings-winchat10.css
+------------------------------------------------------------------------------------------
+Тип: CSS
+Экспорты: (нет явных export / файл стилей)
+Назначение: CSS настроек WinChat 10.
+Строк: 352
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/games/offline/BlockBlast.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function getBlockBlastBest
+- default function BlockBlast
+Строк: 895
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/games/offline/Game2048.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function get2048Best
+- default function Game2048
+Строк: 340
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/games/offline/GamesHub.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function GamesHub
+Строк: 242
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/games/offline/MathSprint.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function getMathBest
+- default function MathSprint
+Строк: 266
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/games/offline/Memory.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function getMemoryBest
+- default function Memory
+Строк: 300
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/games/offline/Snake.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function getSnakeBest
+- default function Snake
+Строк: 347
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/games/offline/WinchatClicker.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function getClickerSummary
+- default function WinchatClicker
+Строк: 441
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/games/offline/games.css
+------------------------------------------------------------------------------------------
+Тип: CSS
+Экспорты: (нет явных export / файл стилей)
+Строк: 172
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/games/offline/games.ts
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function buildGamesChat
+- function formatNumber
+- function loadGameJson
+- function saveGameJson
+- const GAMES_CHAT_ID
+- const gameStorageKey
+Строк: 69
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/games/offline/index.ts
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты: (нет явных export / файл стилей)
+Строк: 2
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/oobe/Oobe10Shared.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- function Oobe10Aurora
+- function Oobe10Hero
+- function Oobe10Button
+- function Oobe10Steps
+Строк: 182
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/oobe/OobeInstall10.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function OobeInstall10
+Строк: 583
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/oobe/OobeUpdate10.tsx
+------------------------------------------------------------------------------------------
+Тип: TS/TSX компонент/модуль
+Экспорты:
+- default function OobeUpdate10
+Строк: 207
+
+------------------------------------------------------------------------------------------
+src/components/winchat/system/oobe/oobe10.css
+------------------------------------------------------------------------------------------
+Тип: CSS
+Экспорты: (нет явных export / файл стилей)
+Строк: 1994
+
+==========================================================================================
+9. FRONTEND: БИБЛИОТЕКИ/МОДУЛИ (src/lib, КАЖДЫЙ ФАЙЛ)
+==========================================================================================
+
+
+------------------------------------------------------------------------------------------
+src/lib/accounts.ts
+------------------------------------------------------------------------------------------
+Экспортов: 7
+- function getDeviceAccounts
+- function rememberDeviceAccount
+- function updateDeviceAccountSession
+- function saveDeviceAccountCreds
+- function syncDeviceAccounts
+- function loadDeviceAccounts
+- type DeviceAccount
+Назначение: Локальные аккаунты устройства, переключение/синхронизация аккаунтов.
+Строк: 240
+
+------------------------------------------------------------------------------------------
+src/lib/adminApi.ts
+------------------------------------------------------------------------------------------
+Экспортов: 8
+- function adminGetUsers
+- function adminBan
+- function adminDeleteUser
+- function adminEditProfile
+- function adminImpersonate
+- function adminResign
+- function adminGetAudit
+- function checkBanned
+Назначение: API вызовы админ-функций (бан/верификация/редактирование/аудит и т.п.).
+Строк: 106
+
+------------------------------------------------------------------------------------------
+src/lib/androidBack.ts
+------------------------------------------------------------------------------------------
+Экспортов: 3
+- function registerAndroidBack
+- function installAndroidBackBridge
+- type AndroidBackHandler
+Назначение: Интеграция Android back button/bridge.
+Строк: 70
+
+------------------------------------------------------------------------------------------
+src/lib/animations.ts
+------------------------------------------------------------------------------------------
+Экспортов: 3
+- function getAnimationId
+- function saveAnimationId
+- type WinProAnimation
+Назначение: Настройки WinPro-анимаций фона.
+Строк: 90
+
+------------------------------------------------------------------------------------------
+src/lib/appVariant.ts
+------------------------------------------------------------------------------------------
+Экспортов: 5
+- const isStoreApp
+- const isYouOnlyApp
+- const APP_BRAND
+- const APP_PACKAGE_ID
+- type AppVariant
+Назначение: Варианты приложения/бренд (store/you-only и т.д.).
+Строк: 22
+
+------------------------------------------------------------------------------------------
+src/lib/audioDevices.ts
+------------------------------------------------------------------------------------------
+Экспортов: 5
+- function getSelectedAudioInput
+- function saveSelectedAudioInput
+- function listAudioInputs
+- function requestAudioInputAccess
+- function audioInputLabel
+Назначение: Работа с аудиоустройствами.
+Строк: 44
+
+------------------------------------------------------------------------------------------
+src/lib/badges.ts
+------------------------------------------------------------------------------------------
+Экспортов: 4
+- function badgeCodes
+- function hasBadge
+- function badgeLabel
+- type AppBadge
+Назначение: Логика бейджей/значков.
+Строк: 51
+
+------------------------------------------------------------------------------------------
+src/lib/blobStorage.ts
+------------------------------------------------------------------------------------------
+Экспортов: 6
+- function filesPublicUrl
+- function filesUpload
+- function filesRemove
+- function filesPathFromUrl
+- const filesClient
+- type FilesBucket
+Назначение: Хранилище blob/кэш медиа (основной).
+Строк: 102
+
+------------------------------------------------------------------------------------------
+src/lib/blobStorage2.ts
+------------------------------------------------------------------------------------------
+Экспортов: 2
+- function files2PublicUrl
+- function files2Upload
+Назначение: Дополнительное blob-хранилище/резервный слой.
+Строк: 32
+
+------------------------------------------------------------------------------------------
+src/lib/bootAnimation.ts
+------------------------------------------------------------------------------------------
+Экспортов: 7
+- function getBootStyleNumber
+- function getBootStyle
+- function saveBootStyle
+- function isYouBootAsked
+- function markYouBootAsked
+- const BOOT_STYLE_KEY
+- type BootStyle
+Назначение: Выбор/сохранение стиля boot-анимации.
+Строк: 96
+
+------------------------------------------------------------------------------------------
+src/lib/callLogs.ts
+------------------------------------------------------------------------------------------
+Экспортов: 3
+- function pushCallLog
+- function getCallLogLines
+- function subscribeCallLogs
+Назначение: Локальные логи звонков.
+Строк: 39
+
+------------------------------------------------------------------------------------------
+src/lib/callMessages.ts
+------------------------------------------------------------------------------------------
+Экспортов: 9
+- function encodeCallContent
+- function parseCallContent
+- function callLogView
+- function callLogPreview
+- type CallLogKind
+- type CallLogStatus
+- type CallLogEntry
+- type CallLogDirection
+- type CallLogView
+Назначение: Сервисные сообщения/события звонков в чате.
+Строк: 112
+
+------------------------------------------------------------------------------------------
+src/lib/callPreviewMedia.ts
+------------------------------------------------------------------------------------------
+Экспортов: 6
+- function isNativeCallMedia
+- function resolveCallPreviewSources
+- function prepareCallPreviewInBackground
+- const CALL_PREVIEW_URL
+- const CALL_PREVIEW_FILE
+- const CALL_PREVIEW_DEVICE_PATH
+Назначение: Подготовка preview-медиа для звонков.
+Строк: 127
+
+------------------------------------------------------------------------------------------
+src/lib/checkVersion.ts
+------------------------------------------------------------------------------------------
+Экспортов: 19
+- function isVersionNewer
+- function isLegacyRange
+- function isLegacyUi
+- function setLegacyUi
+- function chooseLegacyUi
+- function resetLegacyChoice
+- function getCachedServerVersion
+- function setCachedServerVersion
+- function fetchLatestVersion
+- function applyLegacyGate
+- function declineLegacyUi
+- function getChangelog
+- function shouldShowUpdateBanner
+- function dismissUpdateBanner
+- function shouldShowWhatsNew
+- function markWhatsNewSeen
+- const APP_VERSION
+- const DOWNLOAD_URL
+- type ChangelogEntry
+Назначение: Проверка версии, legacy gate, OTA/OOBE связанные флаги.
+Строк: 285
+
+------------------------------------------------------------------------------------------
+src/lib/cordyRelay.ts
+------------------------------------------------------------------------------------------
+Экспортов: 2
+- type RelayPacket
+- class CordyRelay
+Назначение: Релейная логика звонков/сигналинга (Cordy).
+Строк: 167
+
+------------------------------------------------------------------------------------------
+src/lib/customFont.ts
+------------------------------------------------------------------------------------------
+Экспортов: 8
+- function getBuiltinFontId
+- function getCustomFontName
+- function saveCustomFont
+- function applyBuiltinFont
+- function applyStoredCustomFont
+- function clearCustomFont
+- function initCustomFont
+- type BuiltInFont
+Назначение: Загрузка/применение пользовательского шрифта.
+Строк: 260
+
+------------------------------------------------------------------------------------------
+src/lib/devLogs.ts
+------------------------------------------------------------------------------------------
+Экспортов: 9
+- function devLog
+- function devServerConnect
+- function getLogLines
+- function getLogText
+- function clearLogs
+- function subscribeLogs
+- function initDevLogs
+- function saveLogs
+- type SaveLogsOutcome
+Назначение: Dev-логирование и диагностические события.
+Строк: 265
+
+------------------------------------------------------------------------------------------
+src/lib/devicePerf.ts
+------------------------------------------------------------------------------------------
+Экспортов: 2
+- function prefersLiteMotion
+- function useLiteMotion
+Назначение: Определение производительности устройства/режимов.
+Строк: 44
+
+------------------------------------------------------------------------------------------
+src/lib/iceServers.ts
+------------------------------------------------------------------------------------------
+Экспортов: 4
+- function getTurnCredentialsUrl
+- function saveTurnCredentialsUrl
+- function testTurnCredentialsUrl
+- function getIceServers
+Назначение: ICE/STUN/TURN конфигурация для WebRTC.
+Строк: 179
+
+------------------------------------------------------------------------------------------
+src/lib/localChats.ts
+------------------------------------------------------------------------------------------
+Экспортов: 21
+- function loadLocalFile
+- function writeLocalFile
+- function initLocalChatsFromFile
+- function saveLocalAccount
+- function getLocalAccount
+- function saveChatsCache
+- function getChatsCache
+- function cacheMessages
+- function getCachedMessages
+- function getPending
+- function queuePending
+- function removePending
+- function pendingToMessage
+- function flushOutbox
+- const OFFLINE_FALLBACK_MS
+- const OUTBOX_SENT_EVENT
+- const OUTBOX_CHANGED_EVENT
+- const pendingMessageId
+- const isPendingMessageId
+- type PendingMessage
+- type LocalChatsFile
+Назначение: Локальный кэш чатов/аккаунта/оффлайн fallback.
+Строк: 296
+
+------------------------------------------------------------------------------------------
+src/lib/materialYou.ts
+------------------------------------------------------------------------------------------
+Экспортов: 20
+- function buildSeedFromColor
+- function deriveScheme
+- function getYouSeedId
+- function saveYouSeedId
+- function getYouAppearance
+- function saveYouAppearance
+- function getCustomColor
+- function saveCustomColor
+- function getYouSeed
+- function resolveYouScheme
+- function resolveYouSeed
+- function getYouShape
+- function saveYouShape
+- function applyYouShape
+- function youPaletteVars
+- function applyYouPalette
+- const CUSTOM_SEED_ID
+- const CUSTOM_SEED_NAME
+- type YouSeed
+- type YouAppearance
+Назначение: Движок Material You (seed/appearance/palette).
+Строк: 906
+
+------------------------------------------------------------------------------------------
+src/lib/mediaDownload.ts
+------------------------------------------------------------------------------------------
+Экспортов: 2
+- function downloadMedia
+- type DownloadOutcome
+Назначение: Скачивание медиа.
+Строк: 119
+
+------------------------------------------------------------------------------------------
+src/lib/nativeCalls.ts
+------------------------------------------------------------------------------------------
+Экспортов: 2
+- function startCallWatch
+- function stopCallWatch
+Назначение: Нативные вызовы/интеграция звонков на устройствах.
+Строк: 28
+
+------------------------------------------------------------------------------------------
+src/lib/nativeNotify.ts
+------------------------------------------------------------------------------------------
+Экспортов: 4
+- function isNativeNotifyAvailable
+- function requestNativeNotifyPermission
+- function showNativeNotification
+- function cancelNativeNotification
+Назначение: Нативные уведомления.
+Строк: 65
+
+------------------------------------------------------------------------------------------
+src/lib/nativeStorage.ts
+------------------------------------------------------------------------------------------
+Экспортов: 14
+- function isNativeStorageAvailable
+- function ensureWinChatFolders
+- function saveMediaNative
+- function saveSettingsNative
+- function loadSettingsNative
+- function clearSettingsNative
+- function saveAccountsNative
+- function loadAccountsNative
+- function saveLocalChatsNative
+- function loadLocalChatsNative
+- function clearAccountsNative
+- function saveLogsNative
+- type StoredFolderInfo
+- type SaveMediaResult
+Назначение: Доступ к нативному хранилищу (Capacitor/Android).
+Строк: 178
+
+------------------------------------------------------------------------------------------
+src/lib/notify.ts
+------------------------------------------------------------------------------------------
+Экспортов: 3
+- function requestNotifyPermission
+- function showMessageNotification
+- function showMessageNotificationIfHidden
+Назначение: Уведомления в приложении/браузере.
+Строк: 86
+
+------------------------------------------------------------------------------------------
+src/lib/oobe.ts
+------------------------------------------------------------------------------------------
+Экспортов: 5
+- function isPhoneDevice
+- function markOobeUpdateDone
+- function markOobeInstallDone
+- const OOBE_UPDATE_KEY
+- const OOBE_INSTALL_KEY
+Назначение: Флаги и утилиты OOBE.
+Строк: 49
+
+------------------------------------------------------------------------------------------
+src/lib/ota.ts
+------------------------------------------------------------------------------------------
+Экспортов: 14
+- function canInstallOta
+- function getDeviceInfo
+- function reportDeviceStatus
+- function searchOta
+- function initDeviceOta
+- function installOta
+- function onOtaStatus
+- function isOtaDismissed
+- function dismissOta
+- type OtaState
+- type OtaStatusEvent
+- type DeviceInfo
+- type OtaInfo
+- type OtaInitResult
+Назначение: OTA-проверка/репорт устройства/скачивание обновления.
+Строк: 313
+
+------------------------------------------------------------------------------------------
+src/lib/push.ts
+------------------------------------------------------------------------------------------
+Экспортов: 9
+- function getPlatform
+- function getMyPushSubscriptions
+- function savePushSubscription
+- function removePushSubscription
+- function subscribeWebPush
+- function unsubscribeWebPush
+- function isWebPushSubscribed
+- function registerAndroidPush
+- function initPush
+Назначение: Web push подписки/регистрация.
+Строк: 232
+
+------------------------------------------------------------------------------------------
+src/lib/router.ts
+------------------------------------------------------------------------------------------
+Экспортов: 3
+- function navigate
+- function replaceRoute
+- function currentPath
+Назначение: Хелпер навигации.
+Строк: 21
+
+------------------------------------------------------------------------------------------
+src/lib/savedNotes.ts
+------------------------------------------------------------------------------------------
+Экспортов: 4
+- function loadSavedNotes
+- function persistSavedNotes
+- function notifySavedNotesChanged
+- const SAVED_CHAT_ID
+Назначение: Сохранённые заметки/избранное.
+Строк: 54
+
+------------------------------------------------------------------------------------------
+src/lib/secureAccountStore.ts
+------------------------------------------------------------------------------------------
+Экспортов: 8
+- function persistSecureSettings
+- function scheduleSecureSave
+- function rememberAccount
+- function getRememberedAccount
+- function forgetSecureSession
+- function initSecureAccountStore
+- function getSecureSettingsPath
+- type SecureAccountMeta
+Назначение: Безопасное хранение аккаунтов/сессий.
+Строк: 236
+
+------------------------------------------------------------------------------------------
+src/lib/servers.ts
+------------------------------------------------------------------------------------------
+Экспортов: 10
+- function getServer
+- function isServerId
+- const SERVERS
+- const wintozo_server
+- const winchat_media
+- const cordy_media2
+- const stickers_wnchat
+- const cordy_calls
+- type ServerKey
+- type ServerId
+Назначение: Логические ID серверов (main/media/calls/stickers).
+Строк: 53
+
+------------------------------------------------------------------------------------------
+src/lib/sounds.ts
+------------------------------------------------------------------------------------------
+Экспортов: 5
+- function unlockSounds
+- function startRingtone
+- function stopRingtone
+- function playCallConnected
+- function playMessageSound
+Назначение: Звуки UI/уведомлений/звонков.
+Строк: 99
+
+------------------------------------------------------------------------------------------
+src/lib/stickerStorage.ts
+------------------------------------------------------------------------------------------
+Экспортов: 15
+- function uploadSticker
+- function listStickerPacks
+- function createStickerPack
+- function addStickerToPack
+- function removeStickerItem
+- function ensureSavedPack
+- function saveStickerToPack
+- const STICKER_URL
+- const STICKER_KEY
+- const STICKER_BUCKET
+- const STICKER_MAX_BYTES
+- const SAVED_PACK_NAME
+- const stickerClient
+- type StickerItem
+- type StickerPack
+Назначение: Хранилище стикеров/паков/кэш.
+Строк: 197
+
+------------------------------------------------------------------------------------------
+src/lib/supabase.ts
+------------------------------------------------------------------------------------------
+Экспортов: 56
+- function getActiveServerId
+- function setActiveServerId
+- function getPreferredAuthServer
+- function setPreferredAuthServer
+- function getServer
+- function getClient
+- function getActiveClient
+- function onAnyAuthStateChange
+- function getRegistrationCount
+- function nextRegistrationServer
+- function isUsernameTaken
+- function registerAccount
+- function loginAccount
+- function getImpersonateSession
+- function setImpersonateSession
+- function clearImpersonateSession
+- function isImpersonating
+- function getEffectiveUserId
+- function findWinpass
+- function getChatByInvite
+- function genInviteCode
+- function loginByWinpass
+- function normalizeWinpass
+- function getMyWinpass
+- function regenerateWinpass
+- function verifyPasswordFor
+- const SUPABASE_URL
+- const SUPABASE_KEY
+- const SUPABASE_URL_2
+- const SUPABASE_KEY_2
+- const CALLS_SUPABASE_URL
+- const CALLS_SUPABASE_KEY
+- const emailFor
+- const supabase
+- const callSupabase
+- const ALWAYS_VERIFIED
+- const isWinProActive
+- const isGlassGranted
+- const isWinChatLegacy
+- const verifyLevel
+- const isVerified
+- const isGlobalAdmin
+- const canPostInChat
+- const canManageChat
+- const chatSeed
+- type ServerId
+- type WinChatServer
+- type RegisterAccountResult
+- type LoginAccountResult
+- type VerifyLevel
+- type Profile
+- type Message
+- type ChatRow
+- type ChatItem
+- type UserRow
+- type AuditEntry
+Назначение: Клиенты Supabase, auth, server routing, RPC helpers, модели данных.
+Строк: 762
+
+------------------------------------------------------------------------------------------
+src/lib/themes.ts
+------------------------------------------------------------------------------------------
+Экспортов: 19
+- function getAllThemes
+- function getThemeById
+- function isWinProTheme
+- function isYouTheme
+- function isGlassTheme
+- function isNewYearTheme
+- function getChatThemeColors
+- function getCurrentTheme
+- function saveThemeId
+- function applyTheme
+- const YOU_THEME_ID
+- const GLASS_THEME_ID
+- const NEWYEAR_THEME_ID
+- const THEMES
+- const WINPRO_THEMES
+- const ALL_THEMES
+- type Theme
+- type WinProTheme
+- type ChatThemeColors
+Назначение: Реестр тем и применение темы.
+Строк: 316
+
+------------------------------------------------------------------------------------------
+src/lib/utils.ts
+------------------------------------------------------------------------------------------
+Экспортов: 17
+- function validateNickname
+- function validateUsername
+- function validatePassword
+- function formatTime
+- function sameDay
+- function dateLabel
+- function formatDuration
+- function waveform
+- function validateBio
+- function validateGroupTitle
+- function avatarGradient
+- function initials
+- function directKey
+- function isCircleVideoUrl
+- function generateWinpass
+- function normalizeWinpass
+- function uuid
+Назначение: Общие утилиты форматирования/классов/времени и т.п.
+Строк: 195
+
+------------------------------------------------------------------------------------------
+src/lib/videoCompress.ts
+------------------------------------------------------------------------------------------
+Экспортов: 2
+- function compressVideo
+- type CompressedVideo
+Назначение: Сжатие видео перед отправкой.
+Строк: 281
+
+------------------------------------------------------------------------------------------
+src/lib/winpro.ts
+------------------------------------------------------------------------------------------
+Экспортов: 3
+- function hasWinPro
+- function winproDaysLeft
+- function winproExpiresLabel
+Назначение: Логика WinPro статуса/фич.
+Строк: 21
+
+------------------------------------------------------------------------------------------
+src/lib/youShapes.ts
+------------------------------------------------------------------------------------------
+Экспортов: 13
+- function lerpSpec
+- function shapePath
+- function shapeClip
+- function getYouShapeOption
+- function normalizeYouShape
+- const h
+- type ExpressiveYouShape
+- type ClassicYouShape
+- type YouShape
+- type YouShapeGroup
+- type Harmonic
+- type ShapeSpec
+- type YouShapeOption
+Назначение: Формы/скругления Material You.
+Строк: 439
+
+==========================================================================================
+10. SQL / БАЗА ДАННЫХ (КАЖДЫЙ ФАЙЛ, КАЖДАЯ ТАБЛИЦА/ФУНКЦИЯ/ТРИГГЕР/POLICY/INDEX/BUCKET)
+==========================================================================================
+
+Источник: папка sql/. Ниже перечислены объекты, извлечённые из SQL-файлов проекта.
+
+------------------------------------------------------------------------------------------
+SQL: sql/cordy_calls_server.sql
+------------------------------------------------------------------------------------------
+Назначение: Отдельный signaling-сервер звонков Cordy: таблица call_signals, RLS, политики, индексы realtime.
+Строк: 76
+Объектов (извлечено): 9
+  [TABLE]
+  - public.call_signals
+  [POLICY]
+  - call_signals_select ON public.call_signals
+  - call_signals_insert ON public.call_signals
+  - call_signals_delete ON public.call_signals
+  [INDEX]
+  - call_signals_chat_created_idx ON public.call_signals(chat_id, created_at desc)
+  - call_signals_call_id_idx ON public.call_signals(call_id)
+  [COLUMN_ADD]
+  - public.call_signals.role text
+  - public.call_signals.source text default 'web'
+  [RLS_ENABLE]
+  - public.call_signals
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_files_setup.sql
+------------------------------------------------------------------------------------------
+Назначение: Настройка storage buckets/policies для файлового Supabase-проекта.
+Строк: 51
+Объектов (извлечено): 7
+  [POLICY]
+  - files_read ON storage.objects
+  - files_insert ON storage.objects
+  - files_update ON storage.objects
+  - files_delete ON storage.objects
+  [STORAGE_BUCKET]
+  - 'avatars', 'avatars', true
+  - 'attachments', 'attachments', true
+  - 'video-attachments', 'video-attachments', true
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_media_server2.sql
+------------------------------------------------------------------------------------------
+Назначение: Настройка storage buckets/policies для второго media Supabase-проекта.
+Строк: 51
+Объектов (извлечено): 7
+  [POLICY]
+  - public_read_attachments ON storage.objects
+  - anon_insert_attachments ON storage.objects
+  - anon_update_attachments ON storage.objects
+  - anon_delete_attachments ON storage.objects
+  [STORAGE_BUCKET]
+  - 'avatars', 'avatars', true, 5242880, array['image/png','image/jpeg','image/webp','image/gif']
+  - 'attachments', 'attachments', true, 31457280, array['image/png','image/jpeg','image/webp','image/gif','audio/webm','audio/ogg','video/mp4','video/webm']
+  - 'video-attachments', 'video-attachments', true, 62914560, array['video/webm','video/mp4']
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_setup.sql
+------------------------------------------------------------------------------------------
+Назначение: Базовая схема WinChat: profiles/chats/chat_members/messages, RLS, storage avatars/attachments, триггеры.
+Строк: 228
+Объектов (извлечено): 36
+  [TABLE]
+  - public.profiles
+  - public.chats
+  - public.chat_members
+  - public.messages
+  [FUNCTION]
+  - public.handle_new_user() -> ...
+  - public.touch_chat() -> ...
+  - public.is_chat_member(chat_uuid uuid) -> ...
+  [POLICY]
+  - profiles_select ON public.profiles
+  - profiles_insert ON public.profiles
+  - profiles_update ON public.profiles
+  - chats_select ON public.chats
+  - chats_insert ON public.chats
+  - chats_update ON public.chats
+  - chat_members_select ON public.chat_members
+  - chat_members_insert ON public.chat_members
+  - messages_select ON public.messages
+  - messages_insert ON public.messages
+  - messages_delete ON public.messages
+  - chat_members_delete ON public.chat_members
+  - avatars_read ON storage.objects
+  - avatars_insert ON storage.objects
+  - avatars_update ON storage.objects
+  - avatars_delete ON storage.objects
+  - attachments_read ON storage.objects
+  - attachments_insert ON storage.objects
+  [TRIGGER]
+  - on_auth_user_created ON auth.users
+  - on_message_created ON public.messages
+  [INDEX]
+  - messages_chat_idx ON public.messages(chat_id, created_at)
+  - chat_members_user_idx ON public.chat_members(user_id)
+  - profiles_username_idx ON public.profiles(username)
+  [STORAGE_BUCKET]
+  - 'avatars', 'avatars', true
+  - 'attachments', 'attachments', true
+  [RLS_ENABLE]
+  - public.profiles
+  - public.chats
+  - public.chat_members
+  - public.messages
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_10_ota.sql
+------------------------------------------------------------------------------------------
+Назначение: OTA/устройства: winchat_devices, winchat_ota, RPC report/search/set/get OTA и check_version.
+Строк: 354
+Объектов (извлечено): 12
+  [TABLE]
+  - public.winchat_devices
+  - public.winchat_ota
+  [FUNCTION]
+  - public.winchat_report_device(_device_id text, _is_wintozo_web boolean, _platform text default null, _app_version text default null, _model text default null, _manufacturer text default null, _os_version text default null) -> ...
+  - public.winchat_search_ota(_device_id text) -> ...
+  - public.check_version() -> ...
+  - public.set_winchat_ota(_admin_id uuid, _url text, _version text default null, _target text default null) -> ...
+  - public.get_winchat_ota(_admin_id uuid) -> ...
+  - public.get_winchat_ota_devices(_admin_id uuid, _limit integer default 50) -> ...
+  [INDEX]
+  - winchat_devices_last_seen_idx ON public.winchat_devices(last_seen desc)
+  [COLUMN_ADD]
+  - public.winchat_devices.status text not null default 'is_wintozo_web_true'
+  [RLS_ENABLE]
+  - public.winchat_devices
+  - public.winchat_ota
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_10_push.sql
+------------------------------------------------------------------------------------------
+Назначение: Web push подписки: таблица push_subscriptions, RPC save/remove/get/send.
+Строк: 138
+Объектов (извлечено): 10
+  [TABLE]
+  - public.push_subscriptions
+  [FUNCTION]
+  - public.save_push_subscription(_endpoint text, _p256dh text, _auth text, _user_agent text) -> ...
+  - public.remove_push_subscription(_endpoint text) -> ...
+  - public.get_my_push_subscriptions() -> ...
+  - public.send_push_to_user(_target_user_id uuid, _title text, _body text) -> ...
+  [POLICY]
+  - push_subscriptions_select ON public.push_subscriptions
+  - push_subscriptions_insert ON public.push_subscriptions
+  - push_subscriptions_update ON public.push_subscriptions
+  - push_subscriptions_delete ON public.push_subscriptions
+  [RLS_ENABLE]
+  - public.push_subscriptions
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_12_cleanup.sql
+------------------------------------------------------------------------------------------
+Назначение: Админская очистка релизных данных (release_cleanup).
+Строк: 30
+Объектов (извлечено): 1
+  [FUNCTION]
+  - public.release_cleanup(_admin_id uuid, _kept_group_id text) -> ...
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_13_channels.sql
+------------------------------------------------------------------------------------------
+Назначение: Каналы/официальность/верификация чатов, редактирование сообщений/каналов, RPC create/delete/edit/list.
+Строк: 541
+Объектов (извлечено): 28
+  [FUNCTION]
+  - public.is_global_admin(_user_id uuid) -> ...
+  - public.is_chat_channel(_chat_id uuid) -> ...
+  - public.is_chat_official(_chat_id uuid) -> ...
+  - public.is_chat_admin(_chat_id uuid, _user_id uuid) -> ...
+  - public.protect_chat_flags() -> ...
+  - public.protect_chat_owner_role() -> ...
+  - public.create_winchat_ch(_creator_id uuid, _title text, _description text default null, _avatar_url text default null) -> ...
+  - public.delete_winchat_ch(_user_id uuid, _chat_id uuid) -> ...
+  - public.edit_wintozo_channel(_user_id uuid, _chat_id uuid, _title text default null, _description text default null, _avatar_url text default null, _verified boolean default null, _is_official boolean default null) -> ...
+  - public.edit_wintozo_message(_user_id uuid, _message_id uuid, _content text) -> ...
+  - public.list_winchat_channels(_user_id uuid) -> ...
+  - public.handle_new_user() -> ...
+  [POLICY]
+  - chats_insert ON public.chats
+  - chats_update ON public.chats
+  - chat_members_insert ON public.chat_members
+  - chat_members_update ON public.chat_members
+  - chat_members_delete ON public.chat_members
+  - messages_insert ON public.messages
+  - messages_update ON public.messages
+  [TRIGGER]
+  - protect_chat_flags_trg ON public.chats
+  - protect_chat_owner_role_trg ON public.chat_members
+  - on_auth_user_created ON auth.users
+  [INDEX]
+  - chats_channel_idx ON public.chats(is_channel)
+  - chat_members_role_idx ON public.chat_members(chat_id, role)
+  [COLUMN_ADD]
+  - public.chats.is_channel boolean not null default false
+  - public.chats.is_official boolean not null default false
+  - public.chats.verified boolean not null default false
+  - public.messages.edited_at timestamptz
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_14_ota_prerelease.sql
+------------------------------------------------------------------------------------------
+Назначение: Поддержка prerelease версий в OTA/version RPC.
+Строк: 140
+Объектов (извлечено): 2
+  [FUNCTION]
+  - public.set_wintozo_version(_admin_id uuid, _version text) -> ...
+  - public.set_winchat_ota(_admin_id uuid, _url text, _version text default null, _target text default null) -> ...
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_15_stickers_server.sql
+------------------------------------------------------------------------------------------
+Назначение: Sticker-сервер: buckets + таблицы sticker_packs/sticker_items + RLS/policies.
+Строк: 132
+Объектов (извлечено): 19
+  [TABLE]
+  - public.sticker_packs
+  - public.sticker_items
+  [POLICY]
+  - stickers_public_read ON storage.objects
+  - stickers_anon_insert ON storage.objects
+  - stickers_anon_update ON storage.objects
+  - stickers_anon_delete ON storage.objects
+  - sticker_packs_read ON public.sticker_packs
+  - sticker_packs_insert ON public.sticker_packs
+  - sticker_packs_update ON public.sticker_packs
+  - sticker_packs_delete ON public.sticker_packs
+  - sticker_items_read ON public.sticker_items
+  - sticker_items_insert ON public.sticker_items
+  - sticker_items_delete ON public.sticker_items
+  [INDEX]
+  - sticker_packs_owner_idx ON public.sticker_packs(owner_id, created_at)
+  - sticker_items_pack_idx ON public.sticker_items(pack_id, created_at)
+  - sticker_items_unique_url ON public.sticker_items(pack_id, url)
+  [STORAGE_BUCKET]
+  - 'stickers', 'stickers', true, 10485760, -- 10 МБ на стикер array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif']
+  [RLS_ENABLE]
+  - public.sticker_packs
+  - public.sticker_items
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_15_stickers_text.sql
+------------------------------------------------------------------------------------------
+Назначение: Поле sticker_url в messages и индекс для стикеров (основной data проект).
+Строк: 33
+Объектов (извлечено): 4
+  [INDEX]
+  - messages_sticker_idx ON public.messages(chat_id, created_at)
+  [COLUMN_ADD]
+  - public.messages.sticker_url text
+  [CONSTRAINT_DROP]
+  - public.messages.messages_not_empty
+  [CONSTRAINT_ADD]
+  - public.messages.messages_not_empty check ( content is not null or image_url is not null or sticker_url is not null or audio_url is not null or video_url is not null )
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_16_invites.sql
+------------------------------------------------------------------------------------------
+Назначение: Инвайт-коды чатов/каналов и RPC get_chat_by_invite/regen_chat_invite.
+Строк: 88
+Объектов (извлечено): 4
+  [FUNCTION]
+  - public.get_chat_by_invite(_invite_code text) -> ...
+  - public.regen_chat_invite(_chat_id uuid) -> ...
+  [INDEX]
+  - chats_invite_code_key ON public.chats(invite_code)
+  [COLUMN_ADD]
+  - public.chats.invite_code text
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_2.sql
+------------------------------------------------------------------------------------------
+Назначение: Расширение базовой схемы (поля профиля/чатов/сообщений), индексы, триггеры, политики обновлены.
+Строк: 111
+Объектов (извлечено): 28
+  [FUNCTION]
+  - public.touch_chat() -> ...
+  [POLICY]
+  - chats_update ON public.chats
+  - chat_members_delete ON public.chat_members
+  [TRIGGER]
+  - on_message_created ON public.messages
+  [INDEX]
+  - chats_direct_key_key ON public.chats(direct_key)
+  - messages_chat_idx ON public.messages(chat_id, created_at)
+  - chat_members_user_idx ON public.chat_members(user_id)
+  - profiles_username_idx ON public.profiles(username)
+  [COLUMN_ADD]
+  - public.profiles.avatar_url text
+  - public.profiles.bio text
+  - public.profiles.created_at timestamptz not null default now()
+  - public.chats.direct_key text
+  - public.chats.is_group boolean not null default false
+  - public.chats.title text
+  - public.chats.description text
+  - public.chats.avatar_url text
+  - public.chats.created_by uuid references public.profiles(id) on delete set null
+  - public.chats.created_at timestamptz not null default now()
+  - public.chats.updated_at timestamptz not null default now()
+  - public.chat_members.role text not null default 'member'
+  - public.chat_members.joined_at timestamptz not null default now()
+  - public.messages.content text
+  - public.messages.image_url text
+  - public.messages.audio_url text
+  - public.messages.audio_duration integer
+  - public.messages.created_at timestamptz not null default now()
+  [CONSTRAINT_DROP]
+  - public.messages.messages_not_empty
+  [CONSTRAINT_ADD]
+  - public.messages.messages_not_empty check (content is not null or image_url is not null or audio_url is not null)
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_3.sql
+------------------------------------------------------------------------------------------
+Назначение: Верификация профилей (verified) и политика обновления.
+Строк: 48
+Объектов (извлечено): 2
+  [POLICY]
+  - profiles_update ON public.profiles
+  [COLUMN_ADD]
+  - public.profiles.verified boolean not null default false
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_4.sql
+------------------------------------------------------------------------------------------
+Назначение: Админ-аудит/бан/удаление/редактирование/impersonate/resign, audit table и RPC.
+Строк: 466
+Объектов (извлечено): 17
+  [TABLE]
+  - public.admin_audit
+  [FUNCTION]
+  - public.check_banned(user_uuid uuid) -> ...
+  - public.is_admin(user_uuid uuid) -> ...
+  - public.admin_ban(target_uuid uuid, reason text, do_ban boolean) -> ...
+  - public.admin_delete_user(target_uuid uuid) -> ...
+  - public.admin_edit_profile(target_uuid uuid, new_nickname text, new_username text, new_verified boolean) -> ...
+  - public.admin_impersonate(target_uuid uuid) -> ...
+  - public.admin_resign() -> ...
+  - public.admin_get_users(page integer default 1, per_page integer default 50, search text default '') -> ...
+  - public.admin_get_audit(page integer default 1, per_page integer default 50) -> ...
+  [POLICY]
+  - admin_audit_select ON public.admin_audit
+  [INDEX]
+  - admin_audit_target_idx ON public.admin_audit(target_id)
+  - admin_audit_admin_idx ON public.admin_audit(admin_id)
+  - admin_audit_created_idx ON public.admin_audit(created_at desc)
+  [COLUMN_ADD]
+  - public.profiles.banned_at timestamptz
+  - public.profiles.ban_reason text
+  [RLS_ENABLE]
+  - public.admin_audit
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_4_fix.sql
+------------------------------------------------------------------------------------------
+Назначение: Фиксы admin RPC (admin_username и т.п.).
+Строк: 246
+Объектов (извлечено): 5
+  [FUNCTION]
+  - public.admin_ban(target_uuid uuid, reason text, do_ban boolean) -> ...
+  - public.admin_delete_user(target_uuid uuid) -> ...
+  - public.admin_edit_profile(target_uuid uuid, new_nickname text, new_username text, new_verified boolean) -> ...
+  - public.admin_impersonate(target_uuid uuid) -> ...
+  - public.admin_get_users(page integer default 1, per_page integer default 50, search text default '') -> ...
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_5.sql
+------------------------------------------------------------------------------------------
+Назначение: Видео-вложения: video_url/video_duration, constraint, storage bucket/policies.
+Строк: 34
+Объектов (извлечено): 7
+  [POLICY]
+  - video_attachments_read ON storage.objects
+  - video_attachments_insert ON storage.objects
+  [STORAGE_BUCKET]
+  - 'video-attachments', 'video-attachments', true
+  [COLUMN_ADD]
+  - public.messages.video_url text
+  - public.messages.video_duration integer
+  [CONSTRAINT_DROP]
+  - public.messages.messages_not_empty
+  [CONSTRAINT_ADD]
+  - public.messages.messages_not_empty check ( content is not null or image_url is not null or audio_url is not null or video_url is not null )
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_6.sql
+------------------------------------------------------------------------------------------
+Назначение: Статусы верификации/terminal log/ban by username RPC.
+Строк: 232
+Объектов (извлечено): 7
+  [FUNCTION]
+  - add_verify_status(_admin_id UUID, _target_username TEXT, _level TEXT) -> ...
+  - disverify_status(_admin_id UUID, _target_username TEXT) -> ...
+  - ban_user_by_username(_admin_id UUID, _target_username TEXT, _reason TEXT) -> ...
+  - unban_user_by_username(_admin_id UUID, _target_username TEXT) -> ...
+  - get_verify_status(_admin_id UUID, _target_username TEXT) -> ...
+  [COLUMN_ADD]
+  - profiles.verify_status TEXT NOT NULL DEFAULT 'user'
+  - profiles.terminal_log JSONB NOT NULL DEFAULT '[]'::jsonb
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_7.sql
+------------------------------------------------------------------------------------------
+Назначение: WinPass: генерация/хранение/получение/регенерация/логин по WinPass.
+Строк: 200
+Объектов (извлечено): 7
+  [FUNCTION]
+  - public.generate_winpass() -> ...
+  - public.handle_new_user() -> ...
+  - public.get_my_winpass(_user_id uuid) -> ...
+  - public.regenerate_winpass(_user_id uuid) -> ...
+  - public.admin_get_winpass(_admin_id uuid, _target_username text) -> ...
+  - public.login_by_winpass(_winpass text) -> ...
+  [COLUMN_ADD]
+  - public.profiles.winpass TEXT UNIQUE
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_update_9.sql
+------------------------------------------------------------------------------------------
+Назначение: app_settings (версия приложения), RPC get/set version, политики chat_members.
+Строк: 114
+Объектов (извлечено): 7
+  [TABLE]
+  - public.app_settings
+  [FUNCTION]
+  - public.get_wintozo_version() -> ...
+  - public.set_wintozo_version(_admin_id uuid, _version text) -> ...
+  [POLICY]
+  - app_settings_public_read ON public.app_settings
+  - chat_members_insert ON public.chat_members
+  - chat_members_delete ON public.chat_members
+  [RLS_ENABLE]
+  - public.app_settings
+
+------------------------------------------------------------------------------------------
+SQL: sql/winchat_winpro.sql
+------------------------------------------------------------------------------------------
+Назначение: WinPro: поле winpro_until и RPC give/delete winpro.
+Строк: 93
+Объектов (извлечено): 4
+  [FUNCTION]
+  - public.give_winpro(_admin_id uuid, _target_username text, _days int) -> ...
+  - public.delete_winpro(_admin_id uuid, _target_username text) -> ...
+  [POLICY]
+  - profiles_winpro_select ON public.profiles
+  [COLUMN_ADD]
+  - public.profiles.winpro_until timestamptz
+
+==========================================================================================
+11. STORAGE BUCKETS (СВОДНО)
+==========================================================================================
+
+- winchat_files_setup.sql: 'avatars', 'avatars', true
+- winchat_files_setup.sql: 'attachments', 'attachments', true
+- winchat_files_setup.sql: 'video-attachments', 'video-attachments', true
+- winchat_media_server2.sql: 'avatars', 'avatars', true, 5242880, array['image/png','image/jpeg','image/webp','image/gif']
+- winchat_media_server2.sql: 'attachments', 'attachments', true, 31457280, array['image/png','image/jpeg','image/webp','image/gif','audio/webm','audio/ogg','video/mp4','video/webm']
+- winchat_media_server2.sql: 'video-attachments', 'video-attachments', true, 62914560, array['video/webm','video/mp4']
+- winchat_setup.sql: 'avatars', 'avatars', true
+- winchat_setup.sql: 'attachments', 'attachments', true
+- winchat_update_15_stickers_server.sql: 'stickers', 'stickers', true, 10485760, -- 10 МБ на стикер array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif']
+- winchat_update_5.sql: 'video-attachments', 'video-attachments', true
+
+==========================================================================================
+12. ТАБЛИЦЫ (СВОДНО ПО SQL)
+==========================================================================================
+
+- public.call_signals (объявлена в cordy_calls_server.sql)
+- public.profiles (объявлена в winchat_setup.sql)
+- public.chats (объявлена в winchat_setup.sql)
+- public.chat_members (объявлена в winchat_setup.sql)
+- public.messages (объявлена в winchat_setup.sql)
+- public.winchat_devices (объявлена в winchat_update_10_ota.sql)
+- public.winchat_ota (объявлена в winchat_update_10_ota.sql)
+- public.push_subscriptions (объявлена в winchat_update_10_push.sql)
+- public.sticker_packs (объявлена в winchat_update_15_stickers_server.sql)
+- public.sticker_items (объявлена в winchat_update_15_stickers_server.sql)
+- public.admin_audit (объявлена в winchat_update_4.sql)
+- public.app_settings (объявлена в winchat_update_9.sql)
+
+==========================================================================================
+13. ФУНКЦИИ / RPC (СВОДНО ПО SQL)
+==========================================================================================
+
+- public.handle_new_user() (из winchat_setup.sql)
+- public.touch_chat() (из winchat_setup.sql)
+- public.is_chat_member(chat_uuid uuid) (из winchat_setup.sql)
+- public.winchat_report_device(_device_id text, _is_wintozo_web boolean, _platform text default null, _app_version text default null, _model text default null, _manufacturer text default null, _os_version text default null) (из winchat_update_10_ota.sql)
+- public.winchat_search_ota(_device_id text) (из winchat_update_10_ota.sql)
+- public.check_version() (из winchat_update_10_ota.sql)
+- public.set_winchat_ota(_admin_id uuid, _url text, _version text default null, _target text default null) (из winchat_update_10_ota.sql)
+- public.get_winchat_ota(_admin_id uuid) (из winchat_update_10_ota.sql)
+- public.get_winchat_ota_devices(_admin_id uuid, _limit integer default 50) (из winchat_update_10_ota.sql)
+- public.save_push_subscription(_endpoint text, _p256dh text, _auth text, _user_agent text) (из winchat_update_10_push.sql)
+- public.remove_push_subscription(_endpoint text) (из winchat_update_10_push.sql)
+- public.get_my_push_subscriptions() (из winchat_update_10_push.sql)
+- public.send_push_to_user(_target_user_id uuid, _title text, _body text) (из winchat_update_10_push.sql)
+- public.release_cleanup(_admin_id uuid, _kept_group_id text) (из winchat_update_12_cleanup.sql)
+- public.is_global_admin(_user_id uuid) (из winchat_update_13_channels.sql)
+- public.is_chat_channel(_chat_id uuid) (из winchat_update_13_channels.sql)
+- public.is_chat_official(_chat_id uuid) (из winchat_update_13_channels.sql)
+- public.is_chat_admin(_chat_id uuid, _user_id uuid) (из winchat_update_13_channels.sql)
+- public.protect_chat_flags() (из winchat_update_13_channels.sql)
+- public.protect_chat_owner_role() (из winchat_update_13_channels.sql)
+- public.create_winchat_ch(_creator_id uuid, _title text, _description text default null, _avatar_url text default null) (из winchat_update_13_channels.sql)
+- public.delete_winchat_ch(_user_id uuid, _chat_id uuid) (из winchat_update_13_channels.sql)
+- public.edit_wintozo_channel(_user_id uuid, _chat_id uuid, _title text default null, _description text default null, _avatar_url text default null, _verified boolean default null, _is_official boolean default null) (из winchat_update_13_channels.sql)
+- public.edit_wintozo_message(_user_id uuid, _message_id uuid, _content text) (из winchat_update_13_channels.sql)
+- public.list_winchat_channels(_user_id uuid) (из winchat_update_13_channels.sql)
+- public.set_wintozo_version(_admin_id uuid, _version text) (из winchat_update_14_ota_prerelease.sql)
+- public.get_chat_by_invite(_invite_code text) (из winchat_update_16_invites.sql)
+- public.regen_chat_invite(_chat_id uuid) (из winchat_update_16_invites.sql)
+- public.check_banned(user_uuid uuid) (из winchat_update_4.sql)
+- public.is_admin(user_uuid uuid) (из winchat_update_4.sql)
+- public.admin_ban(target_uuid uuid, reason text, do_ban boolean) (из winchat_update_4.sql)
+- public.admin_delete_user(target_uuid uuid) (из winchat_update_4.sql)
+- public.admin_edit_profile(target_uuid uuid, new_nickname text, new_username text, new_verified boolean) (из winchat_update_4.sql)
+- public.admin_impersonate(target_uuid uuid) (из winchat_update_4.sql)
+- public.admin_resign() (из winchat_update_4.sql)
+- public.admin_get_users(page integer default 1, per_page integer default 50, search text default '') (из winchat_update_4.sql)
+- public.admin_get_audit(page integer default 1, per_page integer default 50) (из winchat_update_4.sql)
+- add_verify_status(_admin_id UUID, _target_username TEXT, _level TEXT) (из winchat_update_6.sql)
+- disverify_status(_admin_id UUID, _target_username TEXT) (из winchat_update_6.sql)
+- ban_user_by_username(_admin_id UUID, _target_username TEXT, _reason TEXT) (из winchat_update_6.sql)
+- unban_user_by_username(_admin_id UUID, _target_username TEXT) (из winchat_update_6.sql)
+- get_verify_status(_admin_id UUID, _target_username TEXT) (из winchat_update_6.sql)
+- public.generate_winpass() (из winchat_update_7.sql)
+- public.get_my_winpass(_user_id uuid) (из winchat_update_7.sql)
+- public.regenerate_winpass(_user_id uuid) (из winchat_update_7.sql)
+- public.admin_get_winpass(_admin_id uuid, _target_username text) (из winchat_update_7.sql)
+- public.login_by_winpass(_winpass text) (из winchat_update_7.sql)
+- public.get_wintozo_version() (из winchat_update_9.sql)
+- public.give_winpro(_admin_id uuid, _target_username text, _days int) (из winchat_winpro.sql)
+- public.delete_winpro(_admin_id uuid, _target_username text) (из winchat_winpro.sql)
+
+==========================================================================================
+14. КЛЮЧЕВЫЕ ПОЛЬЗОВАТЕЛЬСКИЕ ФЛОУ / ПОВЕДЕНИЕ
+==========================================================================================
+
+- Запуск: main.tsx подключает стили (index.css, liquid-glass.css, index-you-extra.css последним) и монтирует App.
+- Boot: App показывает BootAnimation/BootAnimationYou/BootAnimationGlass; long-boot включается для новой версии (localStorage token по APP_VERSION).
+- Авторизация: Auth.tsx + supabase.ts (login/register/WinPass), аккаунты запоминаются (secureAccountStore/accounts/localChats/nativeStorage).
+- Сессия: onAnyAuthStateChange + refreshSession; профиль грузится из public.profiles; при отсутствии профиля создаётся upsert по metadata.
+- Оффлайн fallback: через OFFLINE_FALLBACK_MS подставляется локальный профиль/кэш local chats; есть экран offline games.
+- OOBE: для телефонов/форс-маршрутов показываются OobeInstall/OobeUpdate/OobeInstall10/OobeUpdate10; состояние хранится в localStorage и/или profile.oobe_version.
+- Темы: applyTheme(getCurrentTheme()) при старте; You/Glass/NewYear синхронизируются с URL (/themes/*) и localStorage; WinPro-темы требуют активный WinPro.
+- You mode: Material You engine применяет CSS vars/data-атрибуты, поддерживает seed/light/dark/system и custom color; YouBackdrop/Sidebar/ChatView используют you-* классы.
+- Glass mode: theme-glass класс на html + liquid-glass.css; NewYear = theme-glass + theme-newyear.
+- Чаты: Messenger/Sidebar/ChatView работают с Supabase таблицами chats/chat_members/messages/profiles + realtime/локальный кэш.
+- Звонки: сигналинг через CALLS_SUPABASE (call_signals) + WebRTC (iceServers), оверлеи CallOverlay/CallLogOverlay.
+- Стикеры: sticker packs/items на sticker storage сервере + sticker_url в messages.
+- Админка: AdminPanel/AdminTerminal используют RPC (admin_*, verify/winpro/ota/version/channels).
+- OTA: checkVersion/ota.ts + SQL RPC (check_version, winchat_* OTA) и OOBE update экраны.
+- Push: push.ts + SQL push_subscriptions RPC; Android имеет POST_NOTIFICATIONS permission.
+
+==========================================================================================
+15. ANDROID / DESKTOP / WEB ОСОБЕННОСТИ
+==========================================================================================
+
+- Android package/applicationId: org.wintozo.messenger (Capacitor + Gradle).
+- Min SDK 26, Target/Compile SDK 35 (variables.gradle).
+- Разрешения: INTERNET, REQUEST_INSTALL_PACKAGES, RECORD_AUDIO, CAMERA, MODIFY_AUDIO_SETTINGS, POST_NOTIFICATIONS, WRITE_EXTERNAL_STORAGE (maxSdkVersion 32).
+- MainActivity: org.wintozo.messenger.MainActivity, launchMode singleTask, exported true, MAIN/LAUNCHER intent-filter.
+- Capacitor: webDir=dist, allowMixedContent/captureInput/debugging enabled в config.
+- Electron: frameless BrowserWindow 430x700, dev loads http://localhost:5173, prod loads dist/index.html.
+- Windows packaging: electron-builder NSIS x64, productName WinChat, icon build/icon.png, artifact names из workflow.
+- Android APK workflow: Node 22 + Vite build + Java 21 + Gradle + cap sync android; debug APK всегда, release APK только при наличии keystore secrets.
+- Signing: release signingConfig берётся из env KEYSTORE_* при наличии keystore файла; без него release может быть unsigned.
+- Workflow windows.yml собирает EXE на windows-latest; workflow create-keystore.yml генерирует keystore вручную (workflow_dispatch).
+
+==========================================================================================
+16. ОГРАНИЧЕНИЯ / ПРИМЕЧАНИЯ
+==========================================================================================
+
+- Не изменять .github/workflows/apk-android-school.yml и не менять GitHub secrets (требование пользователя).
+- В репозитории есть несвязанные/старые директории (WinChat_old, old, dist, node_modules, .tmp и др.); они не часть runtime-логики исходников src/.
+- Некоторые SQL/комментарии в исходниках содержат mojibake/кракозябры кодировки в тексте, но SQL-идентификаторы/структура читаемы.
+- Тема по умолчанию в реестре — WinChat Glass (первый элемент THEMES). You активируется вручную/по маршруту/настройкам.
+- В коде есть legacy-маршруты/экраны для обратной совместимости (Wintozo legacy).
+
+==========================================================================================
+17. ПРИЛОЖЕНИЕ A — ПОЛНЫЙ СПИСОК ФАЙЛОВ src (ts/tsx/css)
+==========================================================================================
+
+- src/App.tsx
+- src/components/AdminPanel.tsx
+- src/components/AdminTerminal.tsx
+- src/components/AudioMessage.tsx
+- src/components/Auth.tsx
+- src/components/Avatar.tsx
+- src/components/BootAnimation.tsx
+- src/components/BootAnimationGlass.tsx
+- src/components/BootAnimation_you.tsx
+- src/components/CallLogOverlay.tsx
+- src/components/CallOverlay.tsx
+- src/components/CallPreviewVideo.tsx
+- src/components/ChatInfoModal.tsx
+- src/components/ChatView.tsx
+- src/components/CheckVersion.tsx
+- src/components/CreateGroupModal.tsx
+- src/components/Crown.tsx
+- src/components/GlassLocked.tsx
+- src/components/Glass_boot.css
+- src/components/LegacyScreen.tsx
+- src/components/Messenger.tsx
+- src/components/NewYearIntro.tsx
+- src/components/NewYearSnow.tsx
+- src/components/OobeInstall.tsx
+- src/components/OobeThemeChooser.tsx
+- src/components/OobeUpdate.tsx
+- src/components/SettingsModal.tsx
+- src/components/Sidebar.tsx
+- src/components/StickerPanel.tsx
+- src/components/Verified.tsx
+- src/components/VideoCircle.tsx
+- src/components/VideoFullscreen.tsx
+- src/components/VideoMessage.tsx
+- src/components/YouBackdrop.tsx
+- src/components/YouBootPrompt.tsx
+- src/components/YouLocked.tsx
+- src/components/You_boot.css
+- src/components/auth-glass.css
+- src/components/boot.css
+- src/components/glass/LiquidGlassBackdrop.tsx
+- src/components/glass/LiquidNav.tsx
+- src/components/liquid-glass.css
+- src/components/newyear.css
+- src/components/settings-glass.css
+- src/components/settings-winchat10.css
+- src/components/winchat/system/games/offline/BlockBlast.tsx
+- src/components/winchat/system/games/offline/Game2048.tsx
+- src/components/winchat/system/games/offline/GamesHub.tsx
+- src/components/winchat/system/games/offline/MathSprint.tsx
+- src/components/winchat/system/games/offline/Memory.tsx
+- src/components/winchat/system/games/offline/Snake.tsx
+- src/components/winchat/system/games/offline/WinchatClicker.tsx
+- src/components/winchat/system/games/offline/games.css
+- src/components/winchat/system/games/offline/games.ts
+- src/components/winchat/system/games/offline/index.ts
+- src/components/winchat/system/oobe/Oobe10Shared.tsx
+- src/components/winchat/system/oobe/OobeInstall10.tsx
+- src/components/winchat/system/oobe/OobeUpdate10.tsx
+- src/components/winchat/system/oobe/oobe10.css
+- src/context/CallsContext.tsx
+- src/hooks/useCallUnlock.ts
+- src/hooks/useCalls.ts
+- src/index-you-extra.css
+- src/index.css
+- src/lib/accounts.ts
+- src/lib/adminApi.ts
+- src/lib/androidBack.ts
+- src/lib/animations.ts
+- src/lib/appVariant.ts
+- src/lib/audioDevices.ts
+- src/lib/badges.ts
+- src/lib/blobStorage.ts
+- src/lib/blobStorage2.ts
+- src/lib/bootAnimation.ts
+- src/lib/callLogs.ts
+- src/lib/callMessages.ts
+- src/lib/callPreviewMedia.ts
+- src/lib/checkVersion.ts
+- src/lib/cordyRelay.ts
+- src/lib/customFont.ts
+- src/lib/devLogs.ts
+- src/lib/devicePerf.ts
+- src/lib/iceServers.ts
+- src/lib/localChats.ts
+- src/lib/materialYou.ts
+- src/lib/mediaDownload.ts
+- src/lib/nativeCalls.ts
+- src/lib/nativeNotify.ts
+- src/lib/nativeStorage.ts
+- src/lib/notify.ts
+- src/lib/oobe.ts
+- src/lib/ota.ts
+- src/lib/push.ts
+- src/lib/router.ts
+- src/lib/savedNotes.ts
+- src/lib/secureAccountStore.ts
+- src/lib/servers.ts
+- src/lib/sounds.ts
+- src/lib/stickerStorage.ts
+- src/lib/supabase.ts
+- src/lib/themes.ts
+- src/lib/utils.ts
+- src/lib/videoCompress.ts
+- src/lib/winpro.ts
+- src/lib/youShapes.ts
+- src/main.tsx
+- src/utils/cn.ts
+- src/vite-env.d.ts
+
+==========================================================================================
+18. ПРИЛОЖЕНИЕ B — ПОЛНЫЙ СПИСОК SQL ФАЙЛОВ
+==========================================================================================
+
+- sql/cordy_calls_server.sql
+- sql/winchat_files_setup.sql
+- sql/winchat_media_server2.sql
+- sql/winchat_setup.sql
+- sql/winchat_update_10_ota.sql
+- sql/winchat_update_10_push.sql
+- sql/winchat_update_12_cleanup.sql
+- sql/winchat_update_13_channels.sql
+- sql/winchat_update_14_ota_prerelease.sql
+- sql/winchat_update_15_stickers_server.sql
+- sql/winchat_update_15_stickers_text.sql
+- sql/winchat_update_16_invites.sql
+- sql/winchat_update_2.sql
+- sql/winchat_update_3.sql
+- sql/winchat_update_4.sql
+- sql/winchat_update_4_fix.sql
+- sql/winchat_update_5.sql
+- sql/winchat_update_6.sql
+- sql/winchat_update_7.sql
+- sql/winchat_update_9.sql
+- sql/winchat_winpro.sql
+
+==========================================================================================
+19. ПРИЛОЖЕНИЕ C — ДЕТАЛЬНЫЙ ИНДЕКС SQL ОБЪЕКТОВ ПО ФАЙЛАМ (РАЗВЕРНУТО)
+==========================================================================================
+
+### cordy_calls_server.sql
+Путь: sql/cordy_calls_server.sql
+Количество строк: 76
+Объекты:
+001. [TABLE] public.call_signals
+002. [POLICY] call_signals_select ON public.call_signals
+003. [POLICY] call_signals_insert ON public.call_signals
+004. [POLICY] call_signals_delete ON public.call_signals
+005. [INDEX] call_signals_chat_created_idx ON public.call_signals(chat_id, created_at desc)
+006. [INDEX] call_signals_call_id_idx ON public.call_signals(call_id)
+007. [COLUMN_ADD] public.call_signals.role text
+008. [COLUMN_ADD] public.call_signals.source text default 'web'
+009. [RLS_ENABLE] public.call_signals
+
+### winchat_files_setup.sql
+Путь: sql/winchat_files_setup.sql
+Количество строк: 51
+Объекты:
+001. [POLICY] files_read ON storage.objects
+002. [POLICY] files_insert ON storage.objects
+003. [POLICY] files_update ON storage.objects
+004. [POLICY] files_delete ON storage.objects
+005. [STORAGE_BUCKET] 'avatars', 'avatars', true
+006. [STORAGE_BUCKET] 'attachments', 'attachments', true
+007. [STORAGE_BUCKET] 'video-attachments', 'video-attachments', true
+
+### winchat_media_server2.sql
+Путь: sql/winchat_media_server2.sql
+Количество строк: 51
+Объекты:
+001. [POLICY] public_read_attachments ON storage.objects
+002. [POLICY] anon_insert_attachments ON storage.objects
+003. [POLICY] anon_update_attachments ON storage.objects
+004. [POLICY] anon_delete_attachments ON storage.objects
+005. [STORAGE_BUCKET] 'avatars', 'avatars', true, 5242880, array['image/png','image/jpeg','image/webp','image/gif']
+006. [STORAGE_BUCKET] 'attachments', 'attachments', true, 31457280, array['image/png','image/jpeg','image/webp','image/gif','audio/webm','audio/ogg','video/mp4','video/webm']
+007. [STORAGE_BUCKET] 'video-attachments', 'video-attachments', true, 62914560, array['video/webm','video/mp4']
+
+### winchat_setup.sql
+Путь: sql/winchat_setup.sql
+Количество строк: 228
+Объекты:
+001. [TABLE] public.profiles
+002. [TABLE] public.chats
+003. [TABLE] public.chat_members
+004. [TABLE] public.messages
+005. [FUNCTION] public.handle_new_user() -> ...
+006. [FUNCTION] public.touch_chat() -> ...
+007. [FUNCTION] public.is_chat_member(chat_uuid uuid) -> ...
+008. [POLICY] profiles_select ON public.profiles
+009. [POLICY] profiles_insert ON public.profiles
+010. [POLICY] profiles_update ON public.profiles
+011. [POLICY] chats_select ON public.chats
+012. [POLICY] chats_insert ON public.chats
+013. [POLICY] chats_update ON public.chats
+014. [POLICY] chat_members_select ON public.chat_members
+015. [POLICY] chat_members_insert ON public.chat_members
+016. [POLICY] messages_select ON public.messages
+017. [POLICY] messages_insert ON public.messages
+018. [POLICY] messages_delete ON public.messages
+019. [POLICY] chat_members_delete ON public.chat_members
+020. [POLICY] avatars_read ON storage.objects
+021. [POLICY] avatars_insert ON storage.objects
+022. [POLICY] avatars_update ON storage.objects
+023. [POLICY] avatars_delete ON storage.objects
+024. [POLICY] attachments_read ON storage.objects
+025. [POLICY] attachments_insert ON storage.objects
+026. [TRIGGER] on_auth_user_created ON auth.users
+027. [TRIGGER] on_message_created ON public.messages
+028. [INDEX] messages_chat_idx ON public.messages(chat_id, created_at)
+029. [INDEX] chat_members_user_idx ON public.chat_members(user_id)
+030. [INDEX] profiles_username_idx ON public.profiles(username)
+031. [STORAGE_BUCKET] 'avatars', 'avatars', true
+032. [STORAGE_BUCKET] 'attachments', 'attachments', true
+033. [RLS_ENABLE] public.profiles
+034. [RLS_ENABLE] public.chats
+035. [RLS_ENABLE] public.chat_members
+036. [RLS_ENABLE] public.messages
+
+### winchat_update_10_ota.sql
+Путь: sql/winchat_update_10_ota.sql
+Количество строк: 354
+Объекты:
+001. [TABLE] public.winchat_devices
+002. [TABLE] public.winchat_ota
+003. [FUNCTION] public.winchat_report_device(_device_id text, _is_wintozo_web boolean, _platform text default null, _app_version text default null, _model text default null, _manufacturer text default null, _os_version text default null) -> ...
+004. [FUNCTION] public.winchat_search_ota(_device_id text) -> ...
+005. [FUNCTION] public.check_version() -> ...
+006. [FUNCTION] public.set_winchat_ota(_admin_id uuid, _url text, _version text default null, _target text default null) -> ...
+007. [FUNCTION] public.get_winchat_ota(_admin_id uuid) -> ...
+008. [FUNCTION] public.get_winchat_ota_devices(_admin_id uuid, _limit integer default 50) -> ...
+009. [INDEX] winchat_devices_last_seen_idx ON public.winchat_devices(last_seen desc)
+010. [COLUMN_ADD] public.winchat_devices.status text not null default 'is_wintozo_web_true'
+011. [RLS_ENABLE] public.winchat_devices
+012. [RLS_ENABLE] public.winchat_ota
+
+### winchat_update_10_push.sql
+Путь: sql/winchat_update_10_push.sql
+Количество строк: 138
+Объекты:
+001. [TABLE] public.push_subscriptions
+002. [FUNCTION] public.save_push_subscription(_endpoint text, _p256dh text, _auth text, _user_agent text) -> ...
+003. [FUNCTION] public.remove_push_subscription(_endpoint text) -> ...
+004. [FUNCTION] public.get_my_push_subscriptions() -> ...
+005. [FUNCTION] public.send_push_to_user(_target_user_id uuid, _title text, _body text) -> ...
+006. [POLICY] push_subscriptions_select ON public.push_subscriptions
+007. [POLICY] push_subscriptions_insert ON public.push_subscriptions
+008. [POLICY] push_subscriptions_update ON public.push_subscriptions
+009. [POLICY] push_subscriptions_delete ON public.push_subscriptions
+010. [RLS_ENABLE] public.push_subscriptions
+
+### winchat_update_12_cleanup.sql
+Путь: sql/winchat_update_12_cleanup.sql
+Количество строк: 30
+Объекты:
+001. [FUNCTION] public.release_cleanup(_admin_id uuid, _kept_group_id text) -> ...
+
+### winchat_update_13_channels.sql
+Путь: sql/winchat_update_13_channels.sql
+Количество строк: 541
+Объекты:
+001. [FUNCTION] public.is_global_admin(_user_id uuid) -> ...
+002. [FUNCTION] public.is_chat_channel(_chat_id uuid) -> ...
+003. [FUNCTION] public.is_chat_official(_chat_id uuid) -> ...
+004. [FUNCTION] public.is_chat_admin(_chat_id uuid, _user_id uuid) -> ...
+005. [FUNCTION] public.protect_chat_flags() -> ...
+006. [FUNCTION] public.protect_chat_owner_role() -> ...
+007. [FUNCTION] public.create_winchat_ch(_creator_id uuid, _title text, _description text default null, _avatar_url text default null) -> ...
+008. [FUNCTION] public.delete_winchat_ch(_user_id uuid, _chat_id uuid) -> ...
+009. [FUNCTION] public.edit_wintozo_channel(_user_id uuid, _chat_id uuid, _title text default null, _description text default null, _avatar_url text default null, _verified boolean default null, _is_official boolean default null) -> ...
+010. [FUNCTION] public.edit_wintozo_message(_user_id uuid, _message_id uuid, _content text) -> ...
+011. [FUNCTION] public.list_winchat_channels(_user_id uuid) -> ...
+012. [FUNCTION] public.handle_new_user() -> ...
+013. [POLICY] chats_insert ON public.chats
+014. [POLICY] chats_update ON public.chats
+015. [POLICY] chat_members_insert ON public.chat_members
+016. [POLICY] chat_members_update ON public.chat_members
+017. [POLICY] chat_members_delete ON public.chat_members
+018. [POLICY] messages_insert ON public.messages
+019. [POLICY] messages_update ON public.messages
+020. [TRIGGER] protect_chat_flags_trg ON public.chats
+021. [TRIGGER] protect_chat_owner_role_trg ON public.chat_members
+022. [TRIGGER] on_auth_user_created ON auth.users
+023. [INDEX] chats_channel_idx ON public.chats(is_channel)
+024. [INDEX] chat_members_role_idx ON public.chat_members(chat_id, role)
+025. [COLUMN_ADD] public.chats.is_channel boolean not null default false
+026. [COLUMN_ADD] public.chats.is_official boolean not null default false
+027. [COLUMN_ADD] public.chats.verified boolean not null default false
+028. [COLUMN_ADD] public.messages.edited_at timestamptz
+
+### winchat_update_14_ota_prerelease.sql
+Путь: sql/winchat_update_14_ota_prerelease.sql
+Количество строк: 140
+Объекты:
+001. [FUNCTION] public.set_wintozo_version(_admin_id uuid, _version text) -> ...
+002. [FUNCTION] public.set_winchat_ota(_admin_id uuid, _url text, _version text default null, _target text default null) -> ...
+
+### winchat_update_15_stickers_server.sql
+Путь: sql/winchat_update_15_stickers_server.sql
+Количество строк: 132
+Объекты:
+001. [TABLE] public.sticker_packs
+002. [TABLE] public.sticker_items
+003. [POLICY] stickers_public_read ON storage.objects
+004. [POLICY] stickers_anon_insert ON storage.objects
+005. [POLICY] stickers_anon_update ON storage.objects
+006. [POLICY] stickers_anon_delete ON storage.objects
+007. [POLICY] sticker_packs_read ON public.sticker_packs
+008. [POLICY] sticker_packs_insert ON public.sticker_packs
+009. [POLICY] sticker_packs_update ON public.sticker_packs
+010. [POLICY] sticker_packs_delete ON public.sticker_packs
+011. [POLICY] sticker_items_read ON public.sticker_items
+012. [POLICY] sticker_items_insert ON public.sticker_items
+013. [POLICY] sticker_items_delete ON public.sticker_items
+014. [INDEX] sticker_packs_owner_idx ON public.sticker_packs(owner_id, created_at)
+015. [INDEX] sticker_items_pack_idx ON public.sticker_items(pack_id, created_at)
+016. [INDEX] sticker_items_unique_url ON public.sticker_items(pack_id, url)
+017. [STORAGE_BUCKET] 'stickers', 'stickers', true, 10485760, -- 10 МБ на стикер array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif']
+018. [RLS_ENABLE] public.sticker_packs
+019. [RLS_ENABLE] public.sticker_items
+
+### winchat_update_15_stickers_text.sql
+Путь: sql/winchat_update_15_stickers_text.sql
+Количество строк: 33
+Объекты:
+001. [INDEX] messages_sticker_idx ON public.messages(chat_id, created_at)
+002. [COLUMN_ADD] public.messages.sticker_url text
+003. [CONSTRAINT_DROP] public.messages.messages_not_empty
+004. [CONSTRAINT_ADD] public.messages.messages_not_empty check ( content is not null or image_url is not null or sticker_url is not null or audio_url is not null or video_url is not null )
+
+### winchat_update_16_invites.sql
+Путь: sql/winchat_update_16_invites.sql
+Количество строк: 88
+Объекты:
+001. [FUNCTION] public.get_chat_by_invite(_invite_code text) -> ...
+002. [FUNCTION] public.regen_chat_invite(_chat_id uuid) -> ...
+003. [INDEX] chats_invite_code_key ON public.chats(invite_code)
+004. [COLUMN_ADD] public.chats.invite_code text
+
+### winchat_update_2.sql
+Путь: sql/winchat_update_2.sql
+Количество строк: 111
+Объекты:
+001. [FUNCTION] public.touch_chat() -> ...
+002. [POLICY] chats_update ON public.chats
+003. [POLICY] chat_members_delete ON public.chat_members
+004. [TRIGGER] on_message_created ON public.messages
+005. [INDEX] chats_direct_key_key ON public.chats(direct_key)
+006. [INDEX] messages_chat_idx ON public.messages(chat_id, created_at)
+007. [INDEX] chat_members_user_idx ON public.chat_members(user_id)
+008. [INDEX] profiles_username_idx ON public.profiles(username)
+009. [COLUMN_ADD] public.profiles.avatar_url text
+010. [COLUMN_ADD] public.profiles.bio text
+011. [COLUMN_ADD] public.profiles.created_at timestamptz not null default now()
+012. [COLUMN_ADD] public.chats.direct_key text
+013. [COLUMN_ADD] public.chats.is_group boolean not null default false
+014. [COLUMN_ADD] public.chats.title text
+015. [COLUMN_ADD] public.chats.description text
+016. [COLUMN_ADD] public.chats.avatar_url text
+017. [COLUMN_ADD] public.chats.created_by uuid references public.profiles(id) on delete set null
+018. [COLUMN_ADD] public.chats.created_at timestamptz not null default now()
+019. [COLUMN_ADD] public.chats.updated_at timestamptz not null default now()
+020. [COLUMN_ADD] public.chat_members.role text not null default 'member'
+021. [COLUMN_ADD] public.chat_members.joined_at timestamptz not null default now()
+022. [COLUMN_ADD] public.messages.content text
+023. [COLUMN_ADD] public.messages.image_url text
+024. [COLUMN_ADD] public.messages.audio_url text
+025. [COLUMN_ADD] public.messages.audio_duration integer
+026. [COLUMN_ADD] public.messages.created_at timestamptz not null default now()
+027. [CONSTRAINT_DROP] public.messages.messages_not_empty
+028. [CONSTRAINT_ADD] public.messages.messages_not_empty check (content is not null or image_url is not null or audio_url is not null)
+
+### winchat_update_3.sql
+Путь: sql/winchat_update_3.sql
+Количество строк: 48
+Объекты:
+001. [POLICY] profiles_update ON public.profiles
+002. [COLUMN_ADD] public.profiles.verified boolean not null default false
+
+### winchat_update_4.sql
+Путь: sql/winchat_update_4.sql
+Количество строк: 466
+Объекты:
+001. [TABLE] public.admin_audit
+002. [FUNCTION] public.check_banned(user_uuid uuid) -> ...
+003. [FUNCTION] public.is_admin(user_uuid uuid) -> ...
+004. [FUNCTION] public.admin_ban(target_uuid uuid, reason text, do_ban boolean) -> ...
+005. [FUNCTION] public.admin_delete_user(target_uuid uuid) -> ...
+006. [FUNCTION] public.admin_edit_profile(target_uuid uuid, new_nickname text, new_username text, new_verified boolean) -> ...
+007. [FUNCTION] public.admin_impersonate(target_uuid uuid) -> ...
+008. [FUNCTION] public.admin_resign() -> ...
+009. [FUNCTION] public.admin_get_users(page integer default 1, per_page integer default 50, search text default '') -> ...
+010. [FUNCTION] public.admin_get_audit(page integer default 1, per_page integer default 50) -> ...
+011. [POLICY] admin_audit_select ON public.admin_audit
+012. [INDEX] admin_audit_target_idx ON public.admin_audit(target_id)
+013. [INDEX] admin_audit_admin_idx ON public.admin_audit(admin_id)
+014. [INDEX] admin_audit_created_idx ON public.admin_audit(created_at desc)
+015. [COLUMN_ADD] public.profiles.banned_at timestamptz
+016. [COLUMN_ADD] public.profiles.ban_reason text
+017. [RLS_ENABLE] public.admin_audit
+
+### winchat_update_4_fix.sql
+Путь: sql/winchat_update_4_fix.sql
+Количество строк: 246
+Объекты:
+001. [FUNCTION] public.admin_ban(target_uuid uuid, reason text, do_ban boolean) -> ...
+002. [FUNCTION] public.admin_delete_user(target_uuid uuid) -> ...
+003. [FUNCTION] public.admin_edit_profile(target_uuid uuid, new_nickname text, new_username text, new_verified boolean) -> ...
+004. [FUNCTION] public.admin_impersonate(target_uuid uuid) -> ...
+005. [FUNCTION] public.admin_get_users(page integer default 1, per_page integer default 50, search text default '') -> ...
+
+### winchat_update_5.sql
+Путь: sql/winchat_update_5.sql
+Количество строк: 34
+Объекты:
+001. [POLICY] video_attachments_read ON storage.objects
+002. [POLICY] video_attachments_insert ON storage.objects
+003. [STORAGE_BUCKET] 'video-attachments', 'video-attachments', true
+004. [COLUMN_ADD] public.messages.video_url text
+005. [COLUMN_ADD] public.messages.video_duration integer
+006. [CONSTRAINT_DROP] public.messages.messages_not_empty
+007. [CONSTRAINT_ADD] public.messages.messages_not_empty check ( content is not null or image_url is not null or audio_url is not null or video_url is not null )
+
+### winchat_update_6.sql
+Путь: sql/winchat_update_6.sql
+Количество строк: 232
+Объекты:
+001. [FUNCTION] add_verify_status(_admin_id UUID, _target_username TEXT, _level TEXT) -> ...
+002. [FUNCTION] disverify_status(_admin_id UUID, _target_username TEXT) -> ...
+003. [FUNCTION] ban_user_by_username(_admin_id UUID, _target_username TEXT, _reason TEXT) -> ...
+004. [FUNCTION] unban_user_by_username(_admin_id UUID, _target_username TEXT) -> ...
+005. [FUNCTION] get_verify_status(_admin_id UUID, _target_username TEXT) -> ...
+006. [COLUMN_ADD] profiles.verify_status TEXT NOT NULL DEFAULT 'user'
+007. [COLUMN_ADD] profiles.terminal_log JSONB NOT NULL DEFAULT '[]'::jsonb
+
+### winchat_update_7.sql
+Путь: sql/winchat_update_7.sql
+Количество строк: 200
+Объекты:
+001. [FUNCTION] public.generate_winpass() -> ...
+002. [FUNCTION] public.handle_new_user() -> ...
+003. [FUNCTION] public.get_my_winpass(_user_id uuid) -> ...
+004. [FUNCTION] public.regenerate_winpass(_user_id uuid) -> ...
+005. [FUNCTION] public.admin_get_winpass(_admin_id uuid, _target_username text) -> ...
+006. [FUNCTION] public.login_by_winpass(_winpass text) -> ...
+007. [COLUMN_ADD] public.profiles.winpass TEXT UNIQUE
+
+### winchat_update_9.sql
+Путь: sql/winchat_update_9.sql
+Количество строк: 114
+Объекты:
+001. [TABLE] public.app_settings
+002. [FUNCTION] public.get_wintozo_version() -> ...
+003. [FUNCTION] public.set_wintozo_version(_admin_id uuid, _version text) -> ...
+004. [POLICY] app_settings_public_read ON public.app_settings
+005. [POLICY] chat_members_insert ON public.chat_members
+006. [POLICY] chat_members_delete ON public.chat_members
+007. [RLS_ENABLE] public.app_settings
+
+### winchat_winpro.sql
+Путь: sql/winchat_winpro.sql
+Количество строк: 93
+Объекты:
+001. [FUNCTION] public.give_winpro(_admin_id uuid, _target_username text, _days int) -> ...
+002. [FUNCTION] public.delete_winpro(_admin_id uuid, _target_username text) -> ...
+003. [POLICY] profiles_winpro_select ON public.profiles
+004. [COLUMN_ADD] public.profiles.winpro_until timestamptz
+
+
+==========================================================================================
+20. ПРИЛОЖЕНИЕ D — ДЕТАЛЬНЫЙ ИНДЕКС ЭКСПОРТОВ ФРОНТЕНДА
+==========================================================================================
+
+### src/lib/accounts.ts
+001. function getDeviceAccounts
+002. function rememberDeviceAccount
+003. function updateDeviceAccountSession
+004. function saveDeviceAccountCreds
+005. function syncDeviceAccounts
+006. function loadDeviceAccounts
+007. type DeviceAccount
+
+### src/lib/adminApi.ts
+001. function adminGetUsers
+002. function adminBan
+003. function adminDeleteUser
+004. function adminEditProfile
+005. function adminImpersonate
+006. function adminResign
+007. function adminGetAudit
+008. function checkBanned
+
+### src/lib/androidBack.ts
+001. function registerAndroidBack
+002. function installAndroidBackBridge
+003. type AndroidBackHandler
+
+### src/lib/animations.ts
+001. function getAnimationId
+002. function saveAnimationId
+003. type WinProAnimation
+
+### src/lib/appVariant.ts
+001. const isStoreApp
+002. const isYouOnlyApp
+003. const APP_BRAND
+004. const APP_PACKAGE_ID
+005. type AppVariant
+
+### src/lib/audioDevices.ts
+001. function getSelectedAudioInput
+002. function saveSelectedAudioInput
+003. function listAudioInputs
+004. function requestAudioInputAccess
+005. function audioInputLabel
+
+### src/lib/badges.ts
+001. function badgeCodes
+002. function hasBadge
+003. function badgeLabel
+004. type AppBadge
+
+### src/lib/blobStorage.ts
+001. function filesPublicUrl
+002. function filesUpload
+003. function filesRemove
+004. function filesPathFromUrl
+005. const filesClient
+006. type FilesBucket
+
+### src/lib/blobStorage2.ts
+001. function files2PublicUrl
+002. function files2Upload
+
+### src/lib/bootAnimation.ts
+001. function getBootStyleNumber
+002. function getBootStyle
+003. function saveBootStyle
+004. function isYouBootAsked
+005. function markYouBootAsked
+006. const BOOT_STYLE_KEY
+007. type BootStyle
+
+### src/lib/callLogs.ts
+001. function pushCallLog
+002. function getCallLogLines
+003. function subscribeCallLogs
+
+### src/lib/callMessages.ts
+001. function encodeCallContent
+002. function parseCallContent
+003. function callLogView
+004. function callLogPreview
+005. type CallLogKind
+006. type CallLogStatus
+007. type CallLogEntry
+008. type CallLogDirection
+009. type CallLogView
+
+### src/lib/callPreviewMedia.ts
+001. function isNativeCallMedia
+002. function resolveCallPreviewSources
+003. function prepareCallPreviewInBackground
+004. const CALL_PREVIEW_URL
+005. const CALL_PREVIEW_FILE
+006. const CALL_PREVIEW_DEVICE_PATH
+
+### src/lib/checkVersion.ts
+001. function isVersionNewer
+002. function isLegacyRange
+003. function isLegacyUi
+004. function setLegacyUi
+005. function chooseLegacyUi
+006. function resetLegacyChoice
+007. function getCachedServerVersion
+008. function setCachedServerVersion
+009. function fetchLatestVersion
+010. function applyLegacyGate
+011. function declineLegacyUi
+012. function getChangelog
+013. function shouldShowUpdateBanner
+014. function dismissUpdateBanner
+015. function shouldShowWhatsNew
+016. function markWhatsNewSeen
+017. const APP_VERSION
+018. const DOWNLOAD_URL
+019. type ChangelogEntry
+
+### src/lib/cordyRelay.ts
+001. type RelayPacket
+002. class CordyRelay
+
+### src/lib/customFont.ts
+001. function getBuiltinFontId
+002. function getCustomFontName
+003. function saveCustomFont
+004. function applyBuiltinFont
+005. function applyStoredCustomFont
+006. function clearCustomFont
+007. function initCustomFont
+008. type BuiltInFont
+
+### src/lib/devLogs.ts
+001. function devLog
+002. function devServerConnect
+003. function getLogLines
+004. function getLogText
+005. function clearLogs
+006. function subscribeLogs
+007. function initDevLogs
+008. function saveLogs
+009. type SaveLogsOutcome
+
+### src/lib/devicePerf.ts
+001. function prefersLiteMotion
+002. function useLiteMotion
+
+### src/lib/iceServers.ts
+001. function getTurnCredentialsUrl
+002. function saveTurnCredentialsUrl
+003. function testTurnCredentialsUrl
+004. function getIceServers
+
+### src/lib/localChats.ts
+001. function loadLocalFile
+002. function writeLocalFile
+003. function initLocalChatsFromFile
+004. function saveLocalAccount
+005. function getLocalAccount
+006. function saveChatsCache
+007. function getChatsCache
+008. function cacheMessages
+009. function getCachedMessages
+010. function getPending
+011. function queuePending
+012. function removePending
+013. function pendingToMessage
+014. function flushOutbox
+015. const OFFLINE_FALLBACK_MS
+016. const OUTBOX_SENT_EVENT
+017. const OUTBOX_CHANGED_EVENT
+018. const pendingMessageId
+019. const isPendingMessageId
+020. type PendingMessage
+021. type LocalChatsFile
+
+### src/lib/materialYou.ts
+001. function buildSeedFromColor
+002. function deriveScheme
+003. function getYouSeedId
+004. function saveYouSeedId
+005. function getYouAppearance
+006. function saveYouAppearance
+007. function getCustomColor
+008. function saveCustomColor
+009. function getYouSeed
+010. function resolveYouScheme
+011. function resolveYouSeed
+012. function getYouShape
+013. function saveYouShape
+014. function applyYouShape
+015. function youPaletteVars
+016. function applyYouPalette
+017. const CUSTOM_SEED_ID
+018. const CUSTOM_SEED_NAME
+019. type YouSeed
+020. type YouAppearance
+
+### src/lib/mediaDownload.ts
+001. function downloadMedia
+002. type DownloadOutcome
+
+### src/lib/nativeCalls.ts
+001. function startCallWatch
+002. function stopCallWatch
+
+### src/lib/nativeNotify.ts
+001. function isNativeNotifyAvailable
+002. function requestNativeNotifyPermission
+003. function showNativeNotification
+004. function cancelNativeNotification
+
+### src/lib/nativeStorage.ts
+001. function isNativeStorageAvailable
+002. function ensureWinChatFolders
+003. function saveMediaNative
+004. function saveSettingsNative
+005. function loadSettingsNative
+006. function clearSettingsNative
+007. function saveAccountsNative
+008. function loadAccountsNative
+009. function saveLocalChatsNative
+010. function loadLocalChatsNative
+011. function clearAccountsNative
+012. function saveLogsNative
+013. type StoredFolderInfo
+014. type SaveMediaResult
+
+### src/lib/notify.ts
+001. function requestNotifyPermission
+002. function showMessageNotification
+003. function showMessageNotificationIfHidden
+
+### src/lib/oobe.ts
+001. function isPhoneDevice
+002. function markOobeUpdateDone
+003. function markOobeInstallDone
+004. const OOBE_UPDATE_KEY
+005. const OOBE_INSTALL_KEY
+
+### src/lib/ota.ts
+001. function canInstallOta
+002. function getDeviceInfo
+003. function reportDeviceStatus
+004. function searchOta
+005. function initDeviceOta
+006. function installOta
+007. function onOtaStatus
+008. function isOtaDismissed
+009. function dismissOta
+010. type OtaState
+011. type OtaStatusEvent
+012. type DeviceInfo
+013. type OtaInfo
+014. type OtaInitResult
+
+### src/lib/push.ts
+001. function getPlatform
+002. function getMyPushSubscriptions
+003. function savePushSubscription
+004. function removePushSubscription
+005. function subscribeWebPush
+006. function unsubscribeWebPush
+007. function isWebPushSubscribed
+008. function registerAndroidPush
+009. function initPush
+
+### src/lib/router.ts
+001. function navigate
+002. function replaceRoute
+003. function currentPath
+
+### src/lib/savedNotes.ts
+001. function loadSavedNotes
+002. function persistSavedNotes
+003. function notifySavedNotesChanged
+004. const SAVED_CHAT_ID
+
+### src/lib/secureAccountStore.ts
+001. function persistSecureSettings
+002. function scheduleSecureSave
+003. function rememberAccount
+004. function getRememberedAccount
+005. function forgetSecureSession
+006. function initSecureAccountStore
+007. function getSecureSettingsPath
+008. type SecureAccountMeta
+
+### src/lib/servers.ts
+001. function getServer
+002. function isServerId
+003. const SERVERS
+004. const wintozo_server
+005. const winchat_media
+006. const cordy_media2
+007. const stickers_wnchat
+008. const cordy_calls
+009. type ServerKey
+010. type ServerId
+
+### src/lib/sounds.ts
+001. function unlockSounds
+002. function startRingtone
+003. function stopRingtone
+004. function playCallConnected
+005. function playMessageSound
+
+### src/lib/stickerStorage.ts
+001. function uploadSticker
+002. function listStickerPacks
+003. function createStickerPack
+004. function addStickerToPack
+005. function removeStickerItem
+006. function ensureSavedPack
+007. function saveStickerToPack
+008. const STICKER_URL
+009. const STICKER_KEY
+010. const STICKER_BUCKET
+011. const STICKER_MAX_BYTES
+012. const SAVED_PACK_NAME
+013. const stickerClient
+014. type StickerItem
+015. type StickerPack
+
+### src/lib/supabase.ts
+001. function getActiveServerId
+002. function setActiveServerId
+003. function getPreferredAuthServer
+004. function setPreferredAuthServer
+005. function getServer
+006. function getClient
+007. function getActiveClient
+008. function onAnyAuthStateChange
+009. function getRegistrationCount
+010. function nextRegistrationServer
+011. function isUsernameTaken
+012. function registerAccount
+013. function loginAccount
+014. function getImpersonateSession
+015. function setImpersonateSession
+016. function clearImpersonateSession
+017. function isImpersonating
+018. function getEffectiveUserId
+019. function findWinpass
+020. function getChatByInvite
+021. function genInviteCode
+022. function loginByWinpass
+023. function normalizeWinpass
+024. function getMyWinpass
+025. function regenerateWinpass
+026. function verifyPasswordFor
+027. const SUPABASE_URL
+028. const SUPABASE_KEY
+029. const SUPABASE_URL_2
+030. const SUPABASE_KEY_2
+031. const CALLS_SUPABASE_URL
+032. const CALLS_SUPABASE_KEY
+033. const emailFor
+034. const supabase
+035. const callSupabase
+036. const ALWAYS_VERIFIED
+037. const isWinProActive
+038. const isGlassGranted
+039. const isWinChatLegacy
+040. const verifyLevel
+041. const isVerified
+042. const isGlobalAdmin
+043. const canPostInChat
+044. const canManageChat
+045. const chatSeed
+046. type ServerId
+047. type WinChatServer
+048. type RegisterAccountResult
+049. type LoginAccountResult
+050. type VerifyLevel
+051. type Profile
+052. type Message
+053. type ChatRow
+054. type ChatItem
+055. type UserRow
+056. type AuditEntry
+
+### src/lib/themes.ts
+001. function getAllThemes
+002. function getThemeById
+003. function isWinProTheme
+004. function isYouTheme
+005. function isGlassTheme
+006. function isNewYearTheme
+007. function getChatThemeColors
+008. function getCurrentTheme
+009. function saveThemeId
+010. function applyTheme
+011. const YOU_THEME_ID
+012. const GLASS_THEME_ID
+013. const NEWYEAR_THEME_ID
+014. const THEMES
+015. const WINPRO_THEMES
+016. const ALL_THEMES
+017. type Theme
+018. type WinProTheme
+019. type ChatThemeColors
+
+### src/lib/utils.ts
+001. function validateNickname
+002. function validateUsername
+003. function validatePassword
+004. function formatTime
+005. function sameDay
+006. function dateLabel
+007. function formatDuration
+008. function waveform
+009. function validateBio
+010. function validateGroupTitle
+011. function avatarGradient
+012. function initials
+013. function directKey
+014. function isCircleVideoUrl
+015. function generateWinpass
+016. function normalizeWinpass
+017. function uuid
+
+### src/lib/videoCompress.ts
+001. function compressVideo
+002. type CompressedVideo
+
+### src/lib/winpro.ts
+001. function hasWinPro
+002. function winproDaysLeft
+003. function winproExpiresLabel
+
+### src/lib/youShapes.ts
+001. function lerpSpec
+002. function shapePath
+003. function shapeClip
+004. function getYouShapeOption
+005. function normalizeYouShape
+006. const h
+007. type ExpressiveYouShape
+008. type ClassicYouShape
+009. type YouShape
+010. type YouShapeGroup
+011. type Harmonic
+012. type ShapeSpec
+013. type YouShapeOption
+
+### src/components/AdminPanel.tsx
+001. default function AdminPanel
+
+### src/components/AdminTerminal.tsx
+001. default function AdminTerminal
+
+### src/components/AudioMessage.tsx
+001. default function AudioMessage
+
+### src/components/Auth.tsx
+001. function mapAuthError
+002. default function Auth
+
+### src/components/Avatar.tsx
+001. default function Avatar
+
+### src/components/BootAnimation.tsx
+001. default function BootAnimation
+
+### src/components/BootAnimationGlass.tsx
+001. default function BootAnimationGlass
+
+### src/components/BootAnimation_you.tsx
+001. default function BootAnimationYou
+
+### src/components/CallLogOverlay.tsx
+001. default function CallLogOverlay
+
+### src/components/CallOverlay.tsx
+001. default function CallOverlay
+
+### src/components/CallPreviewVideo.tsx
+001. default function CallPreviewVideo
+
+### src/components/ChatInfoModal.tsx
+001. default function ChatInfoModal
+
+### src/components/ChatView.tsx
+001. default function ChatView
+
+### src/components/CheckVersion.tsx
+001. default function CheckVersion
+
+### src/components/CreateGroupModal.tsx
+001. default function CreateGroupModal
+
+### src/components/Crown.tsx
+001. default function Crown
+
+### src/components/GlassLocked.tsx
+001. default function GlassLocked
+
+### src/components/LegacyScreen.tsx
+001. function getLegacyPassword
+002. function rememberLegacyPassword
+003. default function LegacyScreen
+
+### src/components/Messenger.tsx
+001. default function Messenger
+
+### src/components/NewYearIntro.tsx
+001. function NewYearIntro
+
+### src/components/NewYearSnow.tsx
+001. function Snowflake
+002. function NewYearSnow
+
+### src/components/OobeInstall.tsx
+001. default function OobeInstall
+
+### src/components/OobeThemeChooser.tsx
+001. type OobeVariant
+002. default function OobeThemeChooser
+
+### src/components/OobeUpdate.tsx
+001. function OobeButton
+002. default function OobeUpdate
+
+### src/components/SettingsModal.tsx
+001. default function SettingsModal
+
+### src/components/Sidebar.tsx
+001. default function Sidebar
+
+### src/components/StickerPanel.tsx
+001. default function StickerPanel
+
+### src/components/Verified.tsx
+001. default function Verified
+
+### src/components/VideoCircle.tsx
+001. default function VideoCircle
+
+### src/components/VideoFullscreen.tsx
+001. default function VideoFullscreen
+
+### src/components/VideoMessage.tsx
+001. default function VideoMessage
+
+### src/components/YouBackdrop.tsx
+001. default function YouBackdrop
+
+### src/components/YouBootPrompt.tsx
+001. default function YouBootPrompt
+
+### src/components/YouLocked.tsx
+001. default function YouLocked
+
+### src/components/glass/LiquidGlassBackdrop.tsx
+001. default function LiquidGlassBackdrop
+
+### src/components/glass/LiquidNav.tsx
+001. type LiquidNavKey
+002. default function LiquidNav
+
+### src/components/winchat/system/games/offline/BlockBlast.tsx
+001. function getBlockBlastBest
+002. default function BlockBlast
+
+### src/components/winchat/system/games/offline/Game2048.tsx
+001. function get2048Best
+002. default function Game2048
+
+### src/components/winchat/system/games/offline/GamesHub.tsx
+001. default function GamesHub
+
+### src/components/winchat/system/games/offline/MathSprint.tsx
+001. function getMathBest
+002. default function MathSprint
+
+### src/components/winchat/system/games/offline/Memory.tsx
+001. function getMemoryBest
+002. default function Memory
+
+### src/components/winchat/system/games/offline/Snake.tsx
+001. function getSnakeBest
+002. default function Snake
+
+### src/components/winchat/system/games/offline/WinchatClicker.tsx
+001. function getClickerSummary
+002. default function WinchatClicker
+
+### src/components/winchat/system/games/offline/games.ts
+001. function buildGamesChat
+002. function formatNumber
+003. function loadGameJson
+004. function saveGameJson
+005. const GAMES_CHAT_ID
+006. const gameStorageKey
+
+### src/components/winchat/system/games/offline/index.ts
+000. (нет явных экспортов)
+
+### src/components/winchat/system/oobe/Oobe10Shared.tsx
+001. function Oobe10Aurora
+002. function Oobe10Hero
+003. function Oobe10Button
+004. function Oobe10Steps
+
+### src/components/winchat/system/oobe/OobeInstall10.tsx
+001. default function OobeInstall10
+
+### src/components/winchat/system/oobe/OobeUpdate10.tsx
+001. default function OobeUpdate10
+

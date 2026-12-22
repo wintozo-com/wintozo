@@ -80,6 +80,9 @@ export default function Sidebar({
       document.documentElement.classList.contains("theme-glass") &&
       !document.documentElement.classList.contains("theme-newyear")
   );
+  const [isYouTheme, setIsYouTheme] = useState(
+    () => typeof document !== "undefined" && document.documentElement.classList.contains("theme-you")
+  );
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches
   );
@@ -96,11 +99,13 @@ export default function Sidebar({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    const sync = () =>
+    const sync = () => {
       setIsGlassTheme(
         document.documentElement.classList.contains("theme-glass") &&
           !document.documentElement.classList.contains("theme-newyear")
       );
+      setIsYouTheme(document.documentElement.classList.contains("theme-you"));
+    };
     sync();
     window.addEventListener("winchat-theme-change", sync);
     const obs = new MutationObserver(sync);
@@ -109,7 +114,7 @@ export default function Sidebar({
   }, []);
 
   useEffect(() => {
-    if (!isGlassTheme || glassTab !== "calls") return;
+    if ((!isGlassTheme && !isYouTheme) || glassTab !== "calls") return;
     let alive = true;
     (async () => {
       setCallsLoading(true);
@@ -139,7 +144,7 @@ export default function Sidebar({
       }
     })();
     return () => { alive = false; };
-  }, [isGlassTheme, glassTab, chats]);
+  }, [isGlassTheme, isYouTheme, glassTab, chats]);
 
   useEffect(() => {
     const sync = () => setColors(getChatThemeColors());
@@ -189,10 +194,20 @@ export default function Sidebar({
 
   const groupChats = chats.filter((c) => c.isGroup || c.isChannel);
   const showGlassMobile = isGlassTheme && isMobile;
+  const showYouMobile = isYouTheme && isMobile;
+  const showMobileDock = showGlassMobile || showYouMobile;
 
   /* Анимация скользящей пилюли как в school/BottomNav */
   const dockTabs: GlassTab[] = ["chats", "calls", "groups", "settings"];
   const dockIndex = Math.max(0, dockTabs.indexOf(glassTab));
+  /** Лёгкий тик вибрации при тапе по доку (Android; на iOS — тихий no-op). */
+  const dockHaptic = () => {
+    try {
+      navigator.vibrate?.(8);
+    } catch {
+      /* устройства без вибрации — просто игнорируем */
+    }
+  };
 
   function preview(chat: ChatItem): string {
     const m = chat.lastMessage;
@@ -314,7 +329,8 @@ export default function Sidebar({
       className={cn(
         "flex h-full w-full flex-col md:border-r",
         youMode ? "you-sidebar" : "border-black/8",
-        showGlassMobile && "lg-sidebar-glass"
+        showGlassMobile && "lg-sidebar-glass",
+        showYouMobile && "you-mobile-sidebar"
       )}
       style={youMode ? undefined : { background: colors.headerBg, borderColor: colors.border }}
     >
@@ -421,7 +437,7 @@ export default function Sidebar({
 
       {/* Content */}
       <div key={glassTab} className="flex-1 overflow-y-auto px-3 pb-3 lg-sidebar-content lg-tab-fade">
-        {showGlassMobile && glassTab === "calls" && !searchMode ? (
+        {showMobileDock && glassTab === "calls" && !searchMode ? (
           <div className="animate-fade-in">
             <div className="flex items-center justify-between px-3 pt-2 pb-2">
               <p className={cn("text-[18px] font-extrabold tracking-tight", youMode ? "text-[var(--you-on-surface)]" : "text-ink")}>Звонки</p>
@@ -476,7 +492,7 @@ export default function Sidebar({
               </div>
             )}
           </div>
-        ) : showGlassMobile && glassTab === "groups" && !searchMode ? (
+        ) : showMobileDock && glassTab === "groups" && !searchMode ? (
           <div className="animate-fade-in">
             <div className="flex items-center justify-between px-3 pt-2 pb-2">
               <p className={cn("text-[18px] font-extrabold tracking-tight", youMode ? "text-[var(--you-on-surface)]" : "text-ink")}>Группы</p>
@@ -599,23 +615,42 @@ export default function Sidebar({
             )}
           </div>
         ) : loading ? (
-          <div className="space-y-1 px-1 pt-2">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex animate-pulse items-center gap-3 rounded-2xl px-2 py-3">
-                <div className="h-11 w-11 rounded-2xl bg-black/8" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-3 w-2/5 rounded-full bg-black/8" />
-                  <div className="h-2.5 w-3/5 rounded-full bg-black/5" />
+          youMode ? (
+            /* Material You-скелет списка чатов */
+            <div className="space-y-1 px-1 pt-2">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="you-skel-row"
+                  style={{ animationDelay: `${i * 70}ms` }}
+                >
+                  <span className="you-skel-avatar" />
+                  <div className="you-skel-rowtext">
+                    <span className="you-skel-bar" style={{ width: "40%" }} />
+                    <span className="you-skel-bar short" style={{ width: "60%" }} />
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-1 px-1 pt-2">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex animate-pulse items-center gap-3 rounded-2xl px-2 py-3">
+                  <div className="h-11 w-11 rounded-2xl bg-black/8" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3 w-2/5 rounded-full bg-black/8" />
+                    <div className="h-2.5 w-3/5 rounded-full bg-black/5" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
         ) : filteredChats.length ? (
           <div className="space-y-0.5 pt-1">
-            {showGlassMobile && glassTab === "chats" && (
+            {showMobileDock && glassTab === "chats" && (
               <p className={cn("px-3 pt-2 pb-2 text-[18px] font-extrabold tracking-tight lg-mobile-only", youMode ? "text-[var(--you-on-surface)]" : "text-ink")}>Чаты</p>
             )}
-            {(showGlassMobile && glassTab === "chats" ? filteredChats : filteredChats).map(chatRow)}
+            {(showMobileDock && glassTab === "chats" ? filteredChats : filteredChats).map(chatRow)}
           </div>
         ) : (
           <div className="animate-fade-in flex flex-col items-center px-6 pt-16 text-center">
@@ -733,16 +768,16 @@ export default function Sidebar({
         </div>
       )}
 
-      {/* Liquid glass mobile bottom dock */}
-      {showGlassMobile && (
-        <div className="lg-mobile-dock" aria-label="Навигация">
+      {/* Мобильный док: Liquid Glass (стекло) или Material You (M3 Navigation Bar) */}
+      {showMobileDock && (
+        <div className={showYouMobile ? "you-dock" : "lg-mobile-dock"} aria-label="Навигация">
           <div
-            className="lg-mobile-dock-inner"
+            className={showYouMobile ? "you-dock-inner" : "lg-mobile-dock-inner"}
             style={{ gridTemplateColumns: `repeat(${dockTabs.length}, 1fr)` }}
           >
             {/* единая скользящая плашка, как в school */}
             <span
-              className="lg-dock-slider"
+              className={showYouMobile ? "you-dock-slider" : "lg-dock-slider"}
               aria-hidden="true"
               style={{
                 width: `calc((100% - 0.75rem) / ${dockTabs.length})`,
@@ -752,50 +787,74 @@ export default function Sidebar({
 
             <button
               type="button"
-              className={cn("lg-dock-item", glassTab === "chats" && !searchMode && "is-active")}
-              onClick={() => { setGlassTab("chats"); setQuery(""); }}
+              className={cn(
+                showYouMobile ? "you-dock-item" : "lg-dock-item",
+                glassTab === "chats" && !searchMode && "is-active"
+              )}
+              onClick={() => { dockHaptic(); setGlassTab("chats"); setQuery(""); }}
               aria-current={glassTab === "chats" && !searchMode ? "page" : undefined}
             >
-              <span key={glassTab === "chats" && !searchMode ? "on" : "off"} className="lg-dock-iconwrap">
-                <MessageCircle className="lg-dock-icon" />
+              <span
+                key={glassTab === "chats" && !searchMode ? "on" : "off"}
+                className={showYouMobile ? "you-dock-iconwrap" : "lg-dock-iconwrap"}
+              >
+                <MessageCircle className={showYouMobile ? "you-dock-icon" : "lg-dock-icon"} />
               </span>
-              <span className="lg-dock-label">Чаты</span>
+              <span className={showYouMobile ? "you-dock-label" : "lg-dock-label"}>Чаты</span>
             </button>
 
             <button
               type="button"
-              className={cn("lg-dock-item", glassTab === "calls" && !searchMode && "is-active")}
-              onClick={() => { setGlassTab("calls"); setQuery(""); }}
+              className={cn(
+                showYouMobile ? "you-dock-item" : "lg-dock-item",
+                glassTab === "calls" && !searchMode && "is-active"
+              )}
+              onClick={() => { dockHaptic(); setGlassTab("calls"); setQuery(""); }}
               aria-current={glassTab === "calls" && !searchMode ? "page" : undefined}
             >
-              <span key={glassTab === "calls" && !searchMode ? "on" : "off"} className="lg-dock-iconwrap">
-                <Phone className="lg-dock-icon" />
+              <span
+                key={glassTab === "calls" && !searchMode ? "on" : "off"}
+                className={showYouMobile ? "you-dock-iconwrap" : "lg-dock-iconwrap"}
+              >
+                <Phone className={showYouMobile ? "you-dock-icon" : "lg-dock-icon"} />
               </span>
-              <span className="lg-dock-label">Звонки</span>
+              <span className={showYouMobile ? "you-dock-label" : "lg-dock-label"}>Звонки</span>
             </button>
 
             <button
               type="button"
-              className={cn("lg-dock-item", glassTab === "groups" && !searchMode && "is-active")}
-              onClick={() => { setGlassTab("groups"); setQuery(""); }}
+              className={cn(
+                showYouMobile ? "you-dock-item" : "lg-dock-item",
+                glassTab === "groups" && !searchMode && "is-active"
+              )}
+              onClick={() => { dockHaptic(); setGlassTab("groups"); setQuery(""); }}
               aria-current={glassTab === "groups" && !searchMode ? "page" : undefined}
             >
-              <span key={glassTab === "groups" && !searchMode ? "on" : "off"} className="lg-dock-iconwrap">
-                <UsersRound className="lg-dock-icon" />
+              <span
+                key={glassTab === "groups" && !searchMode ? "on" : "off"}
+                className={showYouMobile ? "you-dock-iconwrap" : "lg-dock-iconwrap"}
+              >
+                <UsersRound className={showYouMobile ? "you-dock-icon" : "lg-dock-icon"} />
               </span>
-              <span className="lg-dock-label">Группы</span>
+              <span className={showYouMobile ? "you-dock-label" : "lg-dock-label"}>Группы</span>
             </button>
 
             <button
               type="button"
-              className={cn("lg-dock-item", glassTab === "settings" && "is-active")}
-              onClick={() => { setGlassTab("settings"); onOpenSettings(); }}
+              className={cn(
+                showYouMobile ? "you-dock-item" : "lg-dock-item",
+                glassTab === "settings" && "is-active"
+              )}
+              onClick={() => { dockHaptic(); setGlassTab("settings"); onOpenSettings(); }}
               aria-current={glassTab === "settings" ? "page" : undefined}
             >
-              <span key={glassTab === "settings" ? "on" : "off"} className="lg-dock-iconwrap">
-                <Settings className="lg-dock-icon" />
+              <span
+                key={glassTab === "settings" ? "on" : "off"}
+                className={showYouMobile ? "you-dock-iconwrap" : "lg-dock-iconwrap"}
+              >
+                <Settings className={showYouMobile ? "you-dock-icon" : "lg-dock-icon"} />
               </span>
-              <span className="lg-dock-label">Настройки</span>
+              <span className={showYouMobile ? "you-dock-label" : "lg-dock-label"}>Настройки</span>
             </button>
           </div>
         </div>

@@ -1487,15 +1487,30 @@ export default function ChatView({
       <div ref={boxRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
         <div className="mx-auto max-w-[820px]">
           {loading ? (
-            <div
-              className={cn(
-                "flex items-center justify-center gap-2.5 pt-24 text-sm font-semibold",
-                youMode ? "text-[var(--you-on-surface-variant)]" : "text-black/40"
-              )}
-            >
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Загружаем переписку…
-            </div>
+            youMode ? (
+              /* Material You-скелет загрузки ленты сообщений */
+              <div className="py-6" aria-label="Загружаем переписку">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="you-skel-row"
+                    style={{ animationDelay: `${i * 90}ms` }}
+                  >
+                    <span
+                      className={
+                        i % 2 ? "you-skel-bubble you-skel-bubble-own" : "you-skel-bubble you-skel-bubble-other"
+                      }
+                      style={{ width: i % 2 ? "42%" : "58%" }}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center justify-center gap-2.5 pt-24 text-sm font-semibold">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Загружаем переписку…
+              </div>
+            )
           ) : messages.length === 0 ? (
             <div className="animate-fade-in flex flex-col items-center pt-20 text-center">
               <div

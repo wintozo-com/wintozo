@@ -3679,6 +3679,455 @@ body {
   -webkit-backdrop-filter: blur(18px);
 }
 
+/* ============================================================
+   WINCHAT YOU — волна 2: M3 filled-формы, загрузка чатов, motion
+   Только селекторы .theme-you / .you-* (и you-* keyframes).
+   Новый слой в конце файла: переопределяет ранние you-правила,
+   ничего не переименовывая и не трогая другие темы.
+   ============================================================ */
+
+.theme-you {
+  /* Пружинные кривые M3 Expressive: linear() даёт овершут и затухание,
+     а не монотонное приближение. Фолбэк для движков без linear() —
+     единственный овершут у cubic-bezier. */
+  --you-spring: linear(0, 0.03 4%, 1.12 12%, 0.97 22%, 1.02 32%, 1 45%, 1 100%);
+  --you-spring-pop: linear(0, 0.06 6%, 1.16 18%, 0.94 30%, 1.03 42%, 0.99 55%, 1 100%);
+  /* Нативные контролы (range / date / color) подхватывают акцент You. */
+  accent-color: var(--you-primary);
+}
+
+/* ------------------------------------------------------------
+   1. Формы You — M3 filled: тонированный фон surface-highest,
+   форма --you-r-sm, анимированная обводка-кольцо --you-primary,
+   placeholder, чекбоксы/радио в стиле M3, отклик :active.
+   ------------------------------------------------------------ */
+
+.theme-you
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(.you-search),
+.theme-you textarea:not(.you-composer textarea),
+.theme-you select {
+  min-height: 44px; /* тач-цель M3 */
+  border-width: 1.5px;
+  border-style: solid;
+  border-radius: var(--you-r-sm);
+  background-color: var(--you-surface-highest);
+  color: var(--you-on-surface);
+  caret-color: var(--you-primary);
+  transition:
+    background-color 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.24s ease,
+    border-radius 0.4s var(--you-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.4s cubic-bezier(0.2, 0.9, 0.25, 1.05);
+}
+
+.theme-you
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(.you-search):not(.you-composer input):focus,
+.theme-you textarea:not(.you-composer textarea):focus,
+.theme-you select:focus {
+  outline: none;
+  border-color: var(--you-primary);
+  background-color: var(--you-surface-container);
+  border-radius: calc(var(--you-r-sm) + 6px);
+  /* Обводка «проявляется» из точки: кольцо анимируется через
+     зарегистрированную длину --you-ring (color-mix внутри @keyframes
+     вырезается минификатором, в обычном правиле — остаётся). */
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--you-primary) 65%, transparent),
+    0 0 0 var(--you-ring, 5px) color-mix(in srgb, var(--you-primary) 16%, transparent);
+  animation: you-focus-ring 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.06) both;
+}
+
+@property --you-ring {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 5px;
+}
+
+@keyframes you-focus-ring {
+  0% {
+    --you-ring: 0px;
+  }
+  100% {
+    --you-ring: 5px;
+  }
+}
+
+.theme-you input::placeholder,
+.theme-you textarea::placeholder {
+  color: color-mix(in srgb, var(--you-on-surface-variant) 76%, transparent);
+  opacity: 1;
+  transition: color 0.24s ease;
+}
+
+.theme-you input:focus::placeholder,
+.theme-you textarea:focus::placeholder {
+  color: color-mix(in srgb, var(--you-on-surface-variant) 52%, transparent);
+}
+
+.theme-you input:disabled,
+.theme-you textarea:disabled,
+.theme-you select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* --- Чекбокс M3: квадрат 20px, заливка primary, галочка в on-primary --- */
+.theme-you input[type="checkbox"],
+.theme-you input[type="radio"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid var(--you-outline);
+  background-color: transparent;
+  cursor: pointer;
+  transition:
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.3s ease,
+    transform 0.45s var(--you-spring-pop, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.theme-you input[type="checkbox"] {
+  border-radius: 6px;
+}
+
+.theme-you input[type="radio"] {
+  border-radius: 9999px;
+}
+
+.theme-you input[type="checkbox"]:checked {
+  border-color: var(--you-primary);
+  background-color: var(--you-primary);
+  /* Галочка: белое ядро + тёмный орёл — читается и на светлом,
+     и на тёмном primary (у тёмных сидов primary светлый). */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 12.5l5 5 10-10' stroke='%23000000' stroke-opacity='.45' stroke-width='5'/%3E%3Cpath d='M4.5 12.5l5 5 10-10' stroke='%23ffffff' stroke-width='3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 13px 13px;
+}
+
+.theme-you input[type="checkbox"]:indeterminate {
+  border-color: var(--you-primary);
+  background-color: var(--you-primary);
+  background-image: linear-gradient(
+    90deg,
+    transparent 16%,
+    var(--you-on-primary) 16% 84%,
+    transparent 84%
+  );
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 2.5px;
+}
+
+/* --- Радио M3: кольцо primary + «вмятина» тонального цвета + ядро --- */
+.theme-you input[type="radio"]:checked {
+  border-color: var(--you-primary);
+  background-color: var(--you-primary);
+  box-shadow: inset 0 0 0 3px var(--you-surface-highest);
+}
+
+.theme-you input[type="checkbox"]:focus-visible,
+.theme-you input[type="radio"]:focus-visible {
+  outline: 2.5px solid color-mix(in srgb, var(--you-primary) 70%, transparent);
+  outline-offset: 3px;
+}
+
+/* Пружинный отклик нажатия: сжатие при тапе, возврат с овершутом. */
+.theme-you input[type="checkbox"]:active,
+.theme-you input[type="radio"]:active {
+  transform: scale(0.86);
+}
+
+.theme-you input[type="checkbox"]:disabled,
+.theme-you input[type="radio"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ------------------------------------------------------------
+   2. Загрузка чатов: shimmer вместо пульса в тоналах You,
+   спиннеры в цвете primary, стаггер-появление строк списка.
+   ------------------------------------------------------------ */
+
+/* Шиммер-градиент поверх тональной подложки; лёгкое дыхание opacity
+   сохраняет «живость» мелких точек-индикаторов. */
+.theme-you .animate-pulse,
+.theme-you .animate-pulse > * {
+  background-image: linear-gradient(
+    100deg,
+    transparent 22%,
+    color-mix(in srgb, var(--you-primary) 26%, transparent) 46%,
+    color-mix(in srgb, var(--you-tertiary) 22%, transparent) 58%,
+    transparent 82%
+  );
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  background-position: 150% 0;
+  animation: you-shimmer 1.5s ease-in-out infinite;
+}
+
+/* Без своего bg-* утилита — скелетон получает тональную подложку,
+   а его «прутки» (bg-black/8, bg-black/5) перекрашиваем в тонала You,
+   иначе в тёмной схеме они сливаются с фоном. */
+.theme-you .animate-pulse:not([class*="bg-"]),
+.theme-you .animate-pulse > * {
+  background-color: color-mix(in srgb, var(--you-surface-highest) 72%, transparent);
+}
+
+@keyframes you-shimmer {
+  0% {
+    background-position: 150% 0;
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    background-position: -50% 0;
+    opacity: 0.72;
+  }
+}
+
+/* Спиннеры — в цвете primary You (кроме явно окрашенных и кнопочных,
+   где цвет задан контекстом: on-primary / text-white / text-accent). */
+.theme-you
+  .animate-spin:not([class*="text-"]):not(button .animate-spin):not(a .animate-spin):not([class*="wc-set-"]) {
+  color: var(--you-primary);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--you-primary) 45%, transparent));
+}
+
+/* Кольцевые спиннеры (border-t-*) — грань в primary. */
+.theme-you .animate-spin[class*="border-t-"] {
+  border-top-color: var(--you-primary) !important;
+}
+
+/* Стаггер-появление строк списка (боковой панели / меню). */
+.theme-you .you-row-hover,
+.theme-you .you-row-selected {
+  animation: you-row-in 0.5s cubic-bezier(0.18, 0.9, 0.28, 1.05) both;
+}
+
+.theme-you .you-row-hover:nth-child(1),
+.theme-you .you-row-selected:nth-child(1) { animation-delay: 0ms; }
+.theme-you .you-row-hover:nth-child(2),
+.theme-you .you-row-selected:nth-child(2) { animation-delay: 40ms; }
+.theme-you .you-row-hover:nth-child(3),
+.theme-you .you-row-selected:nth-child(3) { animation-delay: 80ms; }
+.theme-you .you-row-hover:nth-child(4),
+.theme-you .you-row-selected:nth-child(4) { animation-delay: 120ms; }
+.theme-you .you-row-hover:nth-child(5),
+.theme-you .you-row-selected:nth-child(5) { animation-delay: 160ms; }
+.theme-you .you-row-hover:nth-child(6),
+.theme-you .you-row-selected:nth-child(6) { animation-delay: 200ms; }
+.theme-you .you-row-hover:nth-child(7),
+.theme-you .you-row-selected:nth-child(7) { animation-delay: 240ms; }
+.theme-you .you-row-hover:nth-child(8),
+.theme-you .you-row-selected:nth-child(8) { animation-delay: 280ms; }
+.theme-you .you-row-hover:nth-child(9),
+.theme-you .you-row-selected:nth-child(9) { animation-delay: 320ms; }
+.theme-you .you-row-hover:nth-child(10),
+.theme-you .you-row-selected:nth-child(10) { animation-delay: 360ms; }
+.theme-you .you-row-hover:nth-child(11),
+.theme-you .you-row-selected:nth-child(11) { animation-delay: 400ms; }
+.theme-you .you-row-hover:nth-child(12),
+.theme-you .you-row-selected:nth-child(12) { animation-delay: 440ms; }
+
+/* Въезд строки: анимируем свойство translate (а не transform),
+   чтобы hover/active-пружина на transform не конфликтовала. */
+@keyframes you-row-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* ------------------------------------------------------------
+   3. Анимации You: обогащённые you-msg-in / you-page-in /
+   typing-dot + пружинный отклик тапов и ховеров.
+   ------------------------------------------------------------ */
+
+.theme-you .animate-msg-in {
+  animation: you-msg-in 0.54s cubic-bezier(0.16, 1.2, 0.32, 1.02) both;
+}
+
+@keyframes you-msg-in {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.86) rotate(-1.4deg);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.025) rotate(0.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.theme-you .winchat-page-transition {
+  animation: you-page-in 0.5s cubic-bezier(0.18, 1.14, 0.36, 1) both;
+}
+
+@keyframes you-page-in {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.98);
+    filter: blur(4px);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.004);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+/* Точки печати: пружинный подскок в акценте You. */
+.theme-you .typing-dot {
+  background-color: var(--you-primary);
+  box-shadow: 0 0 8px -2px color-mix(in srgb, var(--you-primary) 75%, transparent);
+  animation: you-typing 0.95s cubic-bezier(0.3, 1.35, 0.4, 1) infinite;
+}
+
+.theme-you .typing-dot:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+.theme-you .typing-dot:nth-child(3) {
+  animation-delay: 0.28s;
+}
+
+@keyframes you-typing {
+  0%,
+  62%,
+  100% {
+    transform: translateY(0) scale(0.82);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-7px) scale(1.14);
+    opacity: 1;
+  }
+}
+
+/* Пружинный отклик строк списка: подъём на ховере, сжатие на тапе. */
+.theme-you .you-row-hover,
+.theme-you .you-row-selected {
+  transition:
+    transform 0.45s var(--you-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background-color 0.26s ease,
+    box-shadow 0.3s ease;
+}
+
+.theme-you .you-row-hover:hover,
+.theme-you .you-row-selected:hover {
+  transform: translateY(-1px) scale(1.006);
+}
+
+.theme-you .you-row-hover:active,
+.theme-you .you-row-selected:active {
+  transform: scale(0.982);
+  transition-duration: 0.1s;
+}
+
+/* Кнопки You: пружина на отпускании, быстрый сжим при тапе.
+   Настройки (.wc-set-*) и вход (.wc-auth-*) исключены — там своя
+   волна-1 пружинная логика. */
+.theme-you
+  button:not(.wc-set-root button):not(.wc-auth button),
+.theme-you
+  [role="button"]:not(.wc-set-root [role="button"]):not(.wc-auth [role="button"]) {
+  transition-property: transform, opacity, color, background-color, border-color, box-shadow, filter;
+  transition-duration: 0.45s, 0.2s, 0.2s, 0.24s, 0.24s, 0.3s, 0.24s;
+  transition-timing-function: var(--you-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), ease, ease, ease, ease, ease, ease;
+}
+
+.theme-you
+  button:not(.wc-set-root button):not(.wc-auth button):active,
+.theme-you
+  [role="button"]:not(.wc-set-root [role="button"]):not(.wc-auth [role="button"]):active {
+  transform: scale(0.965);
+  transition-duration: 0.1s;
+}
+
+/* Крупные You-кнопки: ховер-подъём + мягкая тень. */
+.theme-you .you-pill,
+.theme-you .you-pill-primary,
+.theme-you .you-fab,
+.theme-you .you-fab-tonal,
+.theme-you .oobe-you-btn,
+.theme-you .oobe-you-btn-tonal,
+.theme-you .oobe-you-btn-outline {
+  transition:
+    transform 0.45s var(--you-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background-color 0.24s ease,
+    box-shadow 0.3s ease,
+    filter 0.24s ease;
+}
+
+.theme-you .you-pill:hover,
+.theme-you .you-pill-primary:hover,
+.theme-you .oobe-you-btn:hover,
+.theme-you .oobe-you-btn-tonal:hover,
+.theme-you .oobe-you-btn-outline:hover {
+  transform: translateY(-2px);
+}
+
+.theme-you .you-fab:hover,
+.theme-you .you-fab-tonal:hover {
+  transform: translateY(-3px) scale(1.04);
+}
+
+.theme-you .you-pill:active,
+.theme-you .you-pill-primary:active,
+.theme-you .you-fab:active,
+.theme-you .you-fab-tonal:active,
+.theme-you .oobe-you-btn:active,
+.theme-you .oobe-you-btn-tonal:active,
+.theme-you .oobe-you-btn-outline:active {
+  transform: scale(0.95);
+  transition-duration: 0.1s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-you .animate-pulse,
+  .theme-you .animate-pulse > *,
+  .theme-you .you-row-hover,
+  .theme-you .you-row-selected,
+  .theme-you .animate-msg-in,
+  .theme-you .winchat-page-transition,
+  .theme-you .typing-dot,
+  .theme-you input,
+  .theme-you textarea,
+  .theme-you select,
+  .theme-you button,
+  .theme-you [role="button"],
+  .theme-you .you-pill,
+  .theme-you .you-fab {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .theme-you .animate-pulse,
+  .theme-you .animate-pulse > * {
+    background-image: none;
+    opacity: 1;
+  }
+}
+
 /* Color palettes */
 .cordy-call[data-call-theme="ocean"] { --call-accent:#22d3ee; --call-ok:#34d399; --call-panel:rgba(14,59,82,.42); --call-panel-border:rgba(125,211,252,.22); background:#031525; }
 .cordy-call[data-call-theme="ocean"] .cordy-call-bg { background: radial-gradient(circle at 50% 18%, rgba(34,211,238,.2), transparent 38%), radial-gradient(circle at 50% 90%, rgba(14,116,144,.22), transparent 45%), linear-gradient(180deg,#082f49,#031525); }

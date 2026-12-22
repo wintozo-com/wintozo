@@ -99,11 +99,32 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
+      # Диагностика: показываем, что реально собралось (ищем все APK).
+      - name: List built APKs
+        if: always()
+        run: |
+          if [ -d android/app/build/outputs/apk ]; then
+            find android/app/build/outputs/apk -name "*.apk" -exec ls -la {} \;
+          else
+            echo "No APK outputs directory"
+          fi
+
+      # Без keystore Gradle отдаёт app-release-unsigned.apk — такого файла нет
+      # по пути app-release.apk, отсюда и warning "No files were found".
+      - name: Verify signed release APK
+        if: env.KEYSTORE_SAVED == 'true'
+        run: |
+          if [ ! -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            echo "::error::Signed release APK not found at android/app/build/outputs/apk/release/app-release.apk"
+            ls -la android/app/build/outputs/apk/release/ 2>/dev/null || true
+            exit 1
+          fi
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: wintozo-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 30
 
       - name: Upload release APK
@@ -111,7 +132,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wintozo-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/*.apk
           retention-days: 30
 
 
