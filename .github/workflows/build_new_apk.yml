@@ -46,6 +46,13 @@ jobs:
         working-directory: winchat_new
         run: npm ci
 
+      # В package-lock.json нет linux-записей lightningcss/oxide (локфайл
+      # создавался на Windows), а npm ci ставит строго то, что в локфайле.
+      # Качаем недостающие нативные бинарники для Ubuntu-раннера.
+      - name: Install Linux native binaries
+        working-directory: winchat_new
+        run: npm install --no-save lightningcss-linux-x64-gnu@1.30.2 @tailwindcss/oxide-linux-x64-gnu@4.1.17
+
       - name: Build production bundle
         working-directory: winchat_new
         run: npm run build
