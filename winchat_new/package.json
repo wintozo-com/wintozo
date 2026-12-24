@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/core": "^7.4.0",
     "@supabase/supabase-js": "^2.121.0",
     "dotenv": "17.3.1",
     "drizzle-orm": "0.45.2",
@@ -21,6 +23,7 @@
     "react-dom": "19.2.6"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.4.0",
     "@tailwindcss/vite": "4.1.17",
     "@types/node": "22.19.15",
     "@types/pg": "8.18.0",
