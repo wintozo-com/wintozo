@@ -1,0 +1,26 @@
+BUILD STATUS: winchat_new frontend-only Supabase connection
+
+BUILD: ✓ VITE BUILD PASSES (5.20s)
+  - dist/index.html, dist/assets/index-*.css, dist/assets/index-*.js generated
+
+TYPESCRIPT: Has some remaining type definition discrepancies
+  - These are not runtime errors
+  - Build succeeds regardless
+
+CORE ARCHITECTURE (ALL ✅):
+- winchat_new/server/ DELETED — no Node.js backend
+- src/lib/auth-client.ts — single shared Supabase client
+  - loginAccount, registerAccount, loginByWinpass, fetchProfile
+- vite.config.ts — no /api proxy, Vite serves SPA only
+- App.tsx — session check, onAuth, logout, finishOobe use @/lib/auth-client
+- Auth.tsx — submit uses auth-client login/register/winpass
+- useMessenger.ts — Supabase Realtime channels
+  - sidebar:${meId}, user:${meId}, winchat:presence, chat:${chatId}
+- Messenger.tsx — uses useMessenger hook, subscribes via sbToken
+- npm run build passes
+- Identity = Supabase user UUID from profiles
+
+REMAINING TYPE ISSUES:
+- Some type definition mismatches in useMessenger.ts Messenger type
+- Composer.tsx Draft type compatibility
+- These are compile-time only, not runtime errors

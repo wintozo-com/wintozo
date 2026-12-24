@@ -67,7 +67,7 @@ import {
   getCustomFontName,
   saveCustomFont,
 } from "../lib/customFont";
-import { APP_VERSION } from "../lib/checkVersion";
+import { APP_VERSION, DOWNLOAD_URL, isWinchat11ActiveRoute } from "../lib/checkVersion";
 import {
   canInstallOta,
   installOta,
@@ -103,6 +103,13 @@ const badgeLevel = (p?: Profile | null): Exclude<VerifyLevel, "user"> => {
   const lvl = p?.verify_status || "user";
   if (!["grey", "green", "full"].includes(lvl)) return "full";
   return lvl as Exclude<VerifyLevel, "user">;
+};
+
+/** Версия относится к ветке WinChat 11 Aurora? */
+const isV11Version = (version: string | null | undefined): boolean => {
+  if (!version) return false;
+  const major = parseInt(version.trim().replace(/^v/i, "").split(".")[0] ?? "", 10);
+  return major === 11;
 };
 
 export default function SettingsModal({
@@ -424,6 +431,15 @@ export default function SettingsModal({
     setOtaInfo(null);
     setOtaMessage(null);
     try {
+      /* Служебный маршрут /winchat_11_active/: имитируем доступное
+         обновление WinChat 11 Aurora, не трогая серверную OTA. */
+      if (isWinchat11ActiveRoute()) {
+        await new Promise((resolve) => window.setTimeout(resolve, 760));
+        setOtaInfo({ url: DOWNLOAD_URL, version: "11.0.0", target: "*" });
+        setLatestVersion("11.0.0");
+        setUpdateStatus("available");
+        return;
+      }
       // Отправляем устройство на сервер, чтобы OTA была привязана к аккаунту.
       const device = await reportDeviceStatus(true);
       const ota = await searchOta(device.deviceId);
@@ -503,6 +519,11 @@ export default function SettingsModal({
   const phone = phoneMode;
   const myBadges = badgeCodes(me);
   const activeMeta = tabs.find((t) => t.id === activeTab) ?? tabs[0];
+  /* Доступное обновление ветки 11 (реальное или по маршруту /winchat_11_active/). */
+  const v11Available =
+    updateStatus === "available" &&
+    !!otaInfo &&
+    isV11Version(latestVersion ?? otaInfo.version);
 
   const openTab = (t: Tab) => {
     setActiveTab(t);
@@ -1274,91 +1295,178 @@ export default function SettingsModal({
             {/* ===== Обновление ===== */}
             {activeTab === "update" && (
               <div className="wc-set-section">
-                <div className="wc-update-hero">
+                <div className={cn("wc-update-hero", v11Available && "is-v11")}>
                   <span className="wc-update-orb is-one" aria-hidden />
                   <span className="wc-update-orb is-two" aria-hidden />
                   <span className="wc-update-glow" aria-hidden />
 
-                  <div className="wc-update-head">
-                    <span className="wc-update-eyebrow">
-                      <span className="wc-update-dot" aria-hidden />
-                      Обновление
-                    </span>
-                    <span className="wc-update-chip">v{APP_VERSION}</span>
-                  </div>
-
-                  <div className="wc-update-lockup">
-                    <span className="wc-update-ten" aria-hidden>10</span>
-                    <span className="wc-update-brand">WinChat</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={checkUpdates}
-                    disabled={updateStatus === "checking"}
-                    className="wc-update-btn"
-                  >
-                    {updateStatus === "checking" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-4 w-4" />
-                    )}
-                    {updateStatus === "checking" ? "Проверяем обновления…" : "Проверить обновления"}
-                  </button>
-
-                  {updateStatus === "latest" && (
-                    <p className="wc-update-status is-ok">
-                      <Check className="h-3.5 w-3.5" />
-                      OTA-обновлений нет — у вас последняя версия
-                    </p>
-                  )}
-
-                  {updateStatus === "available" && otaInfo && (
-                    <div className="wc-update-available">
-                      <p>
-                        Доступно OTA-обновление
-                        {latestVersion ? (
-                          <>
-                            {" "}
-                            — версия <b>{latestVersion}</b>
-                          </>
-                        ) : null}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={installUpdate}
-                        disabled={otaBusy}
-                        className="wc-update-install"
-                      >
-                        {otaBusy ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Download className="h-4 w-4" />
-                        )}
-                        {otaBusy ? "Готовим установку…" : "Установить обновление"}
-                      </button>
-                      {!canInstallOta() && (
-                        <p className="wc-update-hint">Откроется ссылка на APK для Android.</p>
-                      )}
-                      {otaMessage && (
-                        <p className="wc-update-status">
-                          {otaMessage}
-                        </p>
-                      )}
+                  <div className="wc-update-standard" aria-hidden={v11Available || undefined}>
+                    <div className="wc-update-head">
+                      <span className="wc-update-eyebrow">
+                        <span className="wc-update-dot" aria-hidden />
+                        Обновление
+                      </span>
+                      <span className="wc-update-chip">v{APP_VERSION}</span>
                     </div>
-                  )}
 
-                  {updateStatus === "error" && (
-                    <p className="wc-update-status is-error">
-                      <CircleAlert className="h-3.5 w-3.5" />
-                      Не удалось проверить OTA. Проверьте интернет.
-                    </p>
-                  )}
+                    <div className="wc-update-lockup">
+                      <span className="wc-update-ten" aria-hidden>10</span>
+                      <span className="wc-update-brand">WinChat</span>
+                    </div>
 
-                  {updateStatus === "idle" && (
-                    <p className="wc-update-hint">
-                      Проверим OTA на сервере — обновление прилетит прямо на устройство.
-                    </p>
+                    <button
+                      type="button"
+                      onClick={checkUpdates}
+                      disabled={updateStatus === "checking"}
+                      className="wc-update-btn"
+                    >
+                      {updateStatus === "checking" ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4" />
+                      )}
+                      {updateStatus === "checking" ? "Проверяем обновления…" : "Проверить обновления"}
+                    </button>
+
+                    {updateStatus === "latest" && (
+                      <p className="wc-update-status is-ok">
+                        <Check className="h-3.5 w-3.5" />
+                        OTA-обновлений нет — у вас последняя версия
+                      </p>
+                    )}
+
+                    {updateStatus === "available" && otaInfo && !v11Available && (
+                      <div className="wc-update-available">
+                        <p>
+                          Доступно OTA-обновление
+                          {latestVersion ? (
+                            <>
+                              {" "}
+                              — версия <b>{latestVersion}</b>
+                            </>
+                          ) : null}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={installUpdate}
+                          disabled={otaBusy}
+                          className="wc-update-install"
+                        >
+                          {otaBusy ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Download className="h-4 w-4" />
+                          )}
+                          {otaBusy ? "Готовим установку…" : "Установить обновление"}
+                        </button>
+                        {!canInstallOta() && (
+                          <p className="wc-update-hint">Откроется ссылка на APK для Android.</p>
+                        )}
+                        {otaMessage && (
+                          <p className="wc-update-status">
+                            {otaMessage}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {updateStatus === "error" && (
+                      <p className="wc-update-status is-error">
+                        <CircleAlert className="h-3.5 w-3.5" />
+                        Не удалось проверить OTA. Проверьте интернет.
+                      </p>
+                    )}
+
+                    {updateStatus === "idle" && (
+                      <p className="wc-update-hint">
+                        Проверим OTA на сервере — обновление прилетит прямо на устройство.
+                      </p>
+                    )}
+                  </div>
+
+                  {v11Available && (
+                    <div className="wc-update-aurora" role="status" aria-live="polite">
+                      <div className="wc-update-aurora-bg" aria-hidden>
+                        <span className="wc-update-aurora-orb is-a" />
+                        <span className="wc-update-aurora-orb is-b" />
+                        <span className="wc-update-aurora-orb is-c" />
+                        <span className="wc-update-aurora-orb is-d" />
+                        <span className="wc-update-aurora-sweep" />
+                        <span className="wc-update-aurora-grid" />
+                        <span className="wc-update-aurora-vignette" />
+                        <span className="wc-update-aurora-rings">
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                      </div>
+
+                      <div className="wc-update-aurora-inner">
+                        <div className="wc-update-aurora-top">
+                          <span className="wc-update-aurora-brand">
+                            <svg className="wc-update-aurora-logo" viewBox="0 0 64 64" aria-hidden>
+                              <defs>
+                                <linearGradient id="wc11-logo-a" x1="8" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+                                  <stop offset="0" stopColor="#b08cff" />
+                                  <stop offset=".55" stopColor="#8a9bff" />
+                                  <stop offset="1" stopColor="#6ac4ff" />
+                                </linearGradient>
+                              </defs>
+                              <path
+                                d="M32 5C16.8 5 5 15.9 5 29.4c0 6.5 2.7 12.3 7.2 16.5L9.6 57.4l12-5c3.2 1 6.7 1.5 10.4 1.5 15.2 0 27-10.9 27-24.5S47.2 5 32 5Z"
+                                fill="url(#wc11-logo-a)"
+                              />
+                              <path
+                                d="M17.5 23.5 23.8 38 32 26l8.2 12 6.3-14.5"
+                                fill="none"
+                                stroke="#fff"
+                                strokeWidth="4.6"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                            WinChat
+                          </span>
+                          <span className="wc-update-aurora-pill">
+                            <Sparkles className="h-3.5 w-3.5" />
+                            WinChat {latestVersion ?? otaInfo?.version ?? "11.0.0"} · Aurora
+                          </span>
+                        </div>
+
+                        <div className="wc-update-aurora-lockup">
+                          <span className="wc-update-eleven" aria-hidden>11</span>
+                          <p className="wc-update-aurora-title">
+                            Доступно обновление
+                            <span className="wc-update-aurora-titlegrad">WinChat 11 Aurora</span>
+                          </p>
+                          <p className="wc-update-aurora-desc">
+                            WinChat 11 Aurora — новая кодовая база, новый интерфейс, сервера и функции
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={installUpdate}
+                          disabled={otaBusy}
+                          className="wc-update-aurora-btn"
+                        >
+                          {otaBusy ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Download className="h-4 w-4" />
+                          )}
+                          {otaBusy ? "Готовим установку…" : "Установить WinChat 11 Aurora"}
+                        </button>
+                        {!canInstallOta() && (
+                          <p className="wc-update-aurora-hint">
+                            Откроется ссылка на APK для Android.
+                          </p>
+                        )}
+                        {otaMessage && (
+                          <p className="wc-update-aurora-status">{otaMessage}</p>
+                        )}
+                      </div>
+                    </div>
                   )}
                 </div>
               </div>

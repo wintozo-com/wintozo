@@ -35,6 +35,7 @@ import {
   applyLegacyGate,
   declineLegacyUi,
   isLegacyUi,
+  isWinchat11ActiveRoute,
   resetLegacyChoice,
 } from "./lib/checkVersion";
 import { reportDeviceStatus } from "./lib/ota";
@@ -1098,7 +1099,12 @@ export default function App() {
   if (!session || !profile) {
     const route = path === "/registration" ? "register" : "login";
     // нормализуем адрес, если пользователь открыл корень
-    if (path !== "/login" && path !== "/registration") {
+    // (служебный маршрут WinChat 11 оставляем, чтобы после входа он сработал)
+    if (
+      path !== "/login" &&
+      path !== "/registration" &&
+      !isWinchat11ActiveRoute(path)
+    ) {
       window.history.replaceState({}, "", `/${route}`);
     }
     return <Auth initialMode={route} />;
@@ -1156,6 +1162,7 @@ export default function App() {
   }
 
   /* ---------- /settings, /settings/status/winpro, /themes/{you,glass}/settings ---------- */
+  const winchat11Active = isWinchat11ActiveRoute(path);
   const settingsTab =
     path === "/settings/status/winpro" ||
     path === "/themes/you/winpro" ||
@@ -1187,8 +1194,8 @@ export default function App() {
           resetLegacyChoice(); // сбрасываем «user_declined» — плашка снова доступна
           setLegacyAsk(true);
         }}
-        initialSettingsOpen={!!settingsTab || phoneSettingsRoute}
-        initialSettingsTab={settingsTab ?? undefined}
+        initialSettingsOpen={!!settingsTab || phoneSettingsRoute || winchat11Active}
+        initialSettingsTab={settingsTab ?? (winchat11Active ? "update" : undefined)}
         forcePhoneSettings={phoneSettingsRoute}
         youMode={themedMode}
         initialChatId={youMode ? youChatId : glassMode ? glassChatId : newyearMode ? newyearChatId : null}

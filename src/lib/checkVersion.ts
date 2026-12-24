@@ -8,6 +8,19 @@ import { supabase } from "./supabase";
 /** Текущая версия клиента: 10.0.0. */
 export const APP_VERSION = "10.0.0";
 
+/** Служебный маршрут-активатор проверки обновления WinChat 11 Aurora. */
+export const WINCHAT11_ACTIVE_PATH = "/winchat_11_active";
+
+/** Открыт ли маршрут /winchat_11_active/ (в том числе без слэша). */
+export function isWinchat11ActiveRoute(path?: string): boolean {
+  const p =
+    path ?? (typeof window !== "undefined" ? window.location.pathname : "");
+  return (
+    p === WINCHAT11_ACTIVE_PATH ||
+    p.startsWith(`${WINCHAT11_ACTIVE_PATH}/`)
+  );
+}
+
 /** Ссылка на APK в релизах GitHub. */
 export const DOWNLOAD_URL = "https://github.com/NikitaDev2015/wintozo/releases/latest";
 
